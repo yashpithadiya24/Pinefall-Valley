@@ -1,0 +1,177 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { HERO_ASSET_MANIFEST } from "../map/ValleyAssets.ts";
+import { VALLEY_CAMERA_PRESETS } from "./CameraPresets.ts";
+import { createLightingRig } from "./LightingRig.ts";
+import { TurntableGallery } from "./TurntableGallery.ts";
+import { ValleySceneLoader } from "./ValleySceneLoader.ts";
+import { ViewerHud } from "./ViewerHud.ts";
+
+export class ViewerApp {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly controls: OrbitControls;
+  private readonly lighting: ReturnType<typeof createLightingRig>;
+  private readonly loader = new ValleySceneLoader();
+  private readonly gallery: TurntableGallery;
+  private readonly hud: ViewerHud;
+  private valleyGroup: THREE.Group | null = null;
+  private mode: "valley" | "gallery" = "valley";
+  private lerpGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  private lastTime = performance.now();
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+  private loadedModels = 0;
+
+  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 650);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.maxPolarAngle = Math.PI * 0.49;
+
+    // Cancel preset lerp immediately when the user grabs the camera
+    this.controls.addEventListener("start", () => {
+      this.lerpGoal = null;
+    });
+
+    this.lighting = createLightingRig(this.scene);
+    this.gallery = new TurntableGallery(this.loader);
+    this.gallery.group.visible = false;
+    this.scene.add(this.gallery.group);
+
+    this.hud = new ViewerHud(hudRoot, HERO_ASSET_MANIFEST, {
+      onModeChange: (m) => void this.setMode(m),
+      onPreset: (id) => this.goToPreset(id),
+      onAssetSelect: (p) => void this.selectAsset(p),
+      onSpinToggle: (s) => this.gallery.setSpin(s),
+    });
+
+    this.jumpToPreset("overview");
+    window.addEventListener("resize", () => this.onResize());
+    window.addEventListener("keydown", (e) => this.onKeyDown(e));
+
+    void this.bootstrap();
+    this.renderer.setAnimationLoop(() => this.tick());
+  }
+
+  private async bootstrap(): Promise<void> {
+    try {
+      const loaded = await this.loader.loadValley((msg) => this.hud.setLoading(msg));
+      this.valleyGroup = loaded.group;
+      this.scene.add(loaded.group);
+      this.loadedModels = loaded.loadedModelCount;
+      this.hud.setLoading(null);
+    } catch (err) {
+      console.error(err);
+      this.hud.setLoading(`Load error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  private async setMode(mode: "valley" | "gallery"): Promise<void> {
+    this.mode = mode;
+    this.lighting.setMode(mode);
+    if (this.valleyGroup) this.valleyGroup.visible = mode === "valley";
+    this.gallery.group.visible = mode === "gallery";
+    if (mode === "valley") {
+      this.controls.maxDistance = 320;
+      this.goToPreset("overview");
+      this.hud.setActivePreset("overview");
+    } else {
+      this.controls.maxDistance = 36;
+      const selectEl = document.querySelector<HTMLSelectElement>("#asset-select");
+      await this.selectAsset(selectEl?.value || HERO_ASSET_MANIFEST[0]);
+    }
+  }
+
+  private async selectAsset(relPath: string): Promise<void> {
+    this.hud.setLoading(`Loading ${relPath.split("/").pop()}...`);
+    const { info, frameDist, centerY } = await this.gallery.showAsset(relPath);
+    this.loadedModels = this.loader.cache.size;
+    this.hud.showAssetInfo(info);
+    this.hud.setLoading(null);
+    this.lerpGoal = {
+      pos: new THREE.Vector3(frameDist * 0.78, centerY + frameDist * 0.42, frameDist * 0.85),
+      target: new THREE.Vector3(0, centerY, 0),
+    };
+  }
+
+  private jumpToPreset(id: string): void {
+    const p = VALLEY_CAMERA_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    this.camera.position.set(p.position.x, p.position.y, p.position.z);
+    this.controls.target.set(p.target.x, p.target.y, p.target.z);
+    this.controls.update();
+    this.lerpGoal = null;
+  }
+
+  private goToPreset(id: string): void {
+    const p = VALLEY_CAMERA_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    this.lerpGoal = {
+      pos: new THREE.Vector3(p.position.x, p.position.y, p.position.z),
+      target: new THREE.Vector3(p.target.x, p.target.y, p.target.z),
+    };
+  }
+
+  private onKeyDown(e: KeyboardEvent): void {
+    if (this.mode !== "valley") return;
+    const preset = VALLEY_CAMERA_PRESETS.find((p) => p.hotkey === e.key);
+    if (preset) {
+      this.hud.setActivePreset(preset.id);
+      this.goToPreset(preset.id);
+    }
+  }
+
+  private onResize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  private tick(): void {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    if (this.lerpGoal) {
+      const a = 1 - Math.exp(-dt * 5.5);
+      this.camera.position.lerp(this.lerpGoal.pos, a);
+      this.controls.target.lerp(this.lerpGoal.target, a);
+      if (this.camera.position.distanceTo(this.lerpGoal.pos) < 0.08) {
+        this.camera.position.copy(this.lerpGoal.pos);
+        this.controls.target.copy(this.lerpGoal.target);
+        this.lerpGoal = null;
+      }
+    }
+
+    if (this.mode === "gallery") this.gallery.update(dt);
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+
+    this.fpsAccum += dt;
+    this.fpsFrames += 1;
+    if (this.fpsAccum >= 0.35) {
+      this.hud.updatePerf({
+        fps: this.fpsFrames / this.fpsAccum,
+        drawCalls: this.renderer.info.render.calls,
+        triangles: this.renderer.info.render.triangles,
+        loadedModels: this.loadedModels,
+      });
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+  }
+}
