@@ -209,9 +209,9 @@ windows = union([_ws_glass, _rw_glass, _sw_glass_fl, _sw_glass_fr, _sw_glass_rl,
   | intent("seated")
   | group("trail_pickup")
 
-# --- 5. Cargo Bed Liner Floor (exact floor top Z = 0.68 m) + Bed Side Rail Caps ---
-_liner_base = box(1.348, 1.498, 0.025, z0=bed_floor_z - 0.025) | move(0, 1.18, 0)
-_liner_ribs = [box(0.032, 1.42, 0.010, z0=bed_floor_z) | move(-0.54 + i * 0.135, 1.18, 0) for i in range(9)]
+# --- 5. Cargo Bed Liner Floor (lifted +0.005 m above yellow cavity floor to prevent coplanar bleed) ---
+_liner_base = box(1.348, 1.498, 0.025, z0=bed_floor_z - 0.020) | move(0, 1.18, 0)
+_liner_ribs = [box(0.032, 1.42, 0.010, z0=bed_floor_z + 0.005) | move(-0.54 + i * 0.135, 1.18, 0) for i in range(9)]
 bed_liner = union([_liner_base] + _liner_ribs)
   | mat_liner()
   | flat()
