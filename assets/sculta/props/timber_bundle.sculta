@@ -1,0 +1,90 @@
+# Pinefall Valley — Asset 1B-2.2: Timber Bundle (6-Log 3-2-1 Pyramid)
+# Sculta axes (Z-up, meters): Length along Y (exports to glTF Z), centered on X=0, grounded at Z=0
+# Target envelope: ~2.80 m long x ~1.35 m wide x ~0.85 m tall (fits cleanly inside timber_truck flatbed)
+
+bundle_len = 2.80
+r_log = 0.160   # 3-2-1 pyramid -> ~1.22 m wide x ~0.85 m tall exact, fits timber_truck cleanly!
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_bark(m)   = m | mat("log_bark",     color=(0.39, 0.24, 0.14), metallic=0.0,  roughness=0.86)
+def mat_end(m)    = m | mat("log_endgrain", color=(0.82, 0.67, 0.44), metallic=0.0,  roughness=0.82)
+def mat_ring(m)   = m | mat("log_heartwood",color=(0.66, 0.48, 0.29), metallic=0.0,  roughness=0.84)
+def mat_iron(m)   = m | mat("dark_iron",    color=(0.20, 0.21, 0.23), metallic=0.65, roughness=0.45)
+def mat_amber(m)  = m | mat("amber_strap",  color=(0.86, 0.50, 0.12), metallic=0.10, roughness=0.42)
+
+# Single chunky faceted log along Y with warm pale end-grain caps and subtle heartwood dot
+def make_log(x, z, len_off=0.0, rot_deg=0.0) = (
+  cyl(r_log, bundle_len + len_off - 0.04, segs=10, axis="y")
+    | rot(0, rot_deg, 0)
+    | mat_bark()
+    | flat()
+    | add(
+        cyl(r_log * 0.90, bundle_len + len_off, segs=10, axis="y")
+          | rot(0, rot_deg, 0)
+          | mat_end()
+          | flat()
+      )
+    | add(
+        cyl(r_log * 0.36, bundle_len + len_off + 0.008, segs=8, axis="y")
+          | rot(0, rot_deg, 0)
+          | mat_ring()
+          | flat()
+      )
+    | move(x, 0, z)
+)
+
+# 3-2-1 pyramid coordinates (bottom tangent at z = 0.0, top ~0.82 m, strap top ~0.85 m)
+_dx = 0.395
+_dz = 0.256
+_z0 = r_log
+_z1 = _z0 + _dz
+_z2 = _z1 + _dz
+
+log_b1 = make_log(-_dx,  _z0,  0.00,  6)  | group("timber_bundle")
+log_b2 = make_log( 0.0,  _z0,  0.04, 18)  | group("timber_bundle")
+log_b3 = make_log( _dx,  _z0, -0.02, 11)  | group("timber_bundle")
+log_m1 = make_log(-0.198, _z1, -0.03, 14) | group("timber_bundle")
+log_m2 = make_log( 0.198, _z1,  0.02, 24) | group("timber_bundle")
+log_t1 = make_log( 0.0,   _z2,  0.00,  9) | group("timber_bundle")
+
+# --- 2 Dark-Iron Tension Bands + Amber Ratchet Buckles hugging the 3-2-1 pyramid ---
+_band_outer = fillet2d([
+  (-0.575, 0.08, 0.06),
+  ( 0.575, 0.08, 0.06),
+  ( 0.575, 0.23, 0.06),
+  ( 0.13,  0.848, 0.09),
+  (-0.13,  0.848, 0.09),
+  (-0.575, 0.23, 0.06)
+], segs=3)
+_band_inner = fillet2d([
+  (-0.525, 0.125, 0.05),
+  ( 0.525, 0.125, 0.05),
+  ( 0.525, 0.21,  0.05),
+  ( 0.10,  0.802, 0.07),
+  (-0.10,  0.802, 0.07),
+  (-0.525, 0.21,  0.05)
+], segs=3)
+
+_strap_shape = extrude2d(_band_outer, -0.045, 0.045, holes=[_band_inner], plane="xz")
+iron_bands = union([
+  _strap_shape | move(0, -0.78, 0),
+  _strap_shape | move(0,  0.78, 0)
+])
+  | mat_iron()
+  | flat()
+  | intent("seated")
+  | group("timber_bundle")
+
+# Amber tension buckles seated on top-front of each iron band
+_buckle_f = box(0.13, 0.11, 0.042) | bevel(all, 0.009, segs=1) | move(0, -0.78, 0.845)
+_buckle_b = box(0.13, 0.11, 0.042) | bevel(all, 0.009, segs=1) | move(0,  0.78, 0.845)
+_tag_l = box(0.042, 0.11, 0.095) | rot(0, 42, 0) | move( 0.36, -0.78, 0.52)
+_tag_r = box(0.042, 0.11, 0.095) | rot(0, -42, 0) | move(-0.36, -0.78, 0.52)
+amber_buckles = union([_buckle_f, _buckle_b, _tag_l, _tag_r])
+  | mat_amber()
+  | flat()
+  | intent("seated")
+  | group("timber_bundle")
+
+# --- Spatial Contracts ---
+assert grounded(log_b2, z=0.0, tol=0.002), "Bottom logs must sit flush at z=0"

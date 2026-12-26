@@ -1,0 +1,83 @@
+# Pinefall Valley — Asset 1B-2.7: Trail Fork Signpost
+# Sculta axes (Z-up, meters): Centered on X=0, front = -Y (glTF +Z), grounded flush at Z=0
+# Target envelope: ~1.6 m wide x ~0.5 m deep x ~2.4 m tall
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_post(m)   = m | mat("weathered_post", color=(0.48, 0.34, 0.22), metallic=0.0,  roughness=0.86)
+def mat_sign1(m)  = m | mat("sign_honey",     color=(0.79, 0.57, 0.32), metallic=0.0,  roughness=0.78)
+def mat_sign2(m)  = m | mat("sign_cedar",     color=(0.68, 0.44, 0.25), metallic=0.0,  roughness=0.80)
+def mat_stone(m)  = m | mat("cairn_stone",    color=(0.56, 0.55, 0.52), metallic=0.0,  roughness=0.90)
+def mat_iron(m)   = m | mat("bolt_iron",      color=(0.24, 0.25, 0.28), metallic=0.72, roughness=0.40)
+
+# --- 1. Faceted Base Stone Cluster (grounded flush at Z = 0.0) ---
+_st1 = icosphere(0.20, subdiv=1) | scale(1.25, 1.05, 0.65) | move(-0.22, -0.05, 0.11)
+_st2 = icosphere(0.18, subdiv=1) | scale(1.15, 1.00, 0.62) | move( 0.20,  0.08, 0.10)
+_st3 = icosphere(0.16, subdiv=1) | scale(1.10, 1.15, 0.60) | move( 0.06, -0.17, 0.09)
+_st4 = icosphere(0.15, subdiv=1) | scale(1.20, 0.95, 0.55) | move(-0.10,  0.18, 0.08)
+_st5 = icosphere(0.13, subdiv=1) | scale(1.05, 1.10, 0.50) | move( 0.28, -0.12, 0.06)
+_stone_plinth = union([_st1, _st2, _st3, _st4, _st5]) | intersect(box(1.4, 1.4, 1.0, z0=0.0))
+
+base_stones = _stone_plinth
+  | mat_stone()
+  | flat()
+  | intent("seated")
+  | group("fork_signpost")
+
+# --- 2. Chunky Weathered-Timber Vertical Post (Z = 0.0 .. 2.40 m exact) ---
+_post_shaft = box(0.18, 0.18, 2.30, z0=0.0) | bevel(vertical, 0.022, segs=1)
+_post_cap   = cone(0.125, 0.025, 0.10, segs=4) | rot(0, 0, 45) | move(0, 0, 2.35)
+timber_post = _post_shaft | add(_post_cap)
+  | mat_post()
+  | flat()
+  | intent("seated")
+  | group("fork_signpost")
+
+# --- 3. Two Offset Angled Pointed Directional Signboards (-X left, +X right) ---
+# Upper board points -X (reaching X = -0.80 m!)
+_arrow_l_prof = fillet2d([
+  ( 0.16, -0.14, 0.015),
+  (-0.56, -0.14, 0.010),
+  (-0.80,  0.00, 0.012),
+  (-0.56,  0.14, 0.010),
+  ( 0.16,  0.14, 0.015)
+], segs=1)
+sign_left = extrude2d(_arrow_l_prof, -0.028, 0.028, plane="xz")
+  | rot(0, 0, 6)
+  | move(0, -0.10, 2.02)
+  | mat_sign1()
+  | flat()
+  | intent("seated")
+  | group("fork_signpost")
+
+# Lower board points +X (reaching X = +0.80 m!)
+_arrow_r_prof = fillet2d([
+  (-0.16, -0.135, 0.015),
+  ( 0.56, -0.135, 0.010),
+  ( 0.80,  0.00,  0.012),
+  ( 0.56,  0.135, 0.010),
+  (-0.16,  0.135, 0.015)
+], segs=1)
+sign_right = extrude2d(_arrow_r_prof, -0.028, 0.028, plane="xz")
+  | rot(0, 0, -5)
+  | move(0, -0.10, 1.60)
+  | mat_sign2()
+  | flat()
+  | intent("seated")
+  | group("fork_signpost")
+
+# Small metal bolt studs securing signboards to vertical post
+_bolts = [
+  cyl(0.018, 0.032, segs=6, axis="y") | move(-0.04, -0.135, 2.07),
+  cyl(0.018, 0.032, segs=6, axis="y") | move( 0.04, -0.135, 1.97),
+  cyl(0.018, 0.032, segs=6, axis="y") | move(-0.04, -0.135, 1.65),
+  cyl(0.018, 0.032, segs=6, axis="y") | move( 0.04, -0.135, 1.55)
+]
+bolt_studs = union(_bolts)
+  | mat_iron()
+  | flat()
+  | intent("seated")
+  | group("fork_signpost")
+
+# --- Spatial Contracts ---
+assert grounded(timber_post, z=0.0, tol=0.001), "Signpost shaft must rest flush at z=0"
+assert grounded(base_stones, z=0.0, tol=0.001), "Base stones must rest flush at z=0"

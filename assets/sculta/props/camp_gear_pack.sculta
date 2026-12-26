@@ -1,0 +1,115 @@
+# Pinefall Valley — Asset 1B-2.3: Camp Gear Pack (Overland Cargo Cluster)
+# Sculta axes (Z-up, meters): Centered on X=0, grounded flush at Z=0, front = -Y (glTF +Z)
+# Target envelope: ~0.90 m wide x ~0.75 m deep x ~0.65 m tall
+# Sized to ride neatly alongside supply_crate.glb in trail_pickup and mud_buggy.
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_cobalt(m)  = m | mat("cooler_cobalt", color=(0.17, 0.42, 0.74), metallic=0.05, roughness=0.38)
+def mat_white(m)   = m | mat("cooler_white",  color=(0.93, 0.92, 0.89), metallic=0.02, roughness=0.34)
+def mat_red(m)     = m | mat("jerrycan_red",  color=(0.80, 0.16, 0.14), metallic=0.14, roughness=0.36)
+def mat_canvas(m)  = m | mat("bedroll_tan",   color=(0.76, 0.65, 0.46), metallic=0.0,  roughness=0.86)
+def mat_spiral(m)  = m | mat("bedroll_inner", color=(0.56, 0.46, 0.32), metallic=0.0,  roughness=0.88)
+def mat_leather(m) = m | mat("strap_leather", color=(0.35, 0.21, 0.12), metallic=0.0,  roughness=0.68)
+def mat_steel(m)   = m | mat("brushed_steel", color=(0.72, 0.74, 0.78), metallic=0.85, roughness=0.28)
+def mat_brass(m)   = m | mat("brass_cap",     color=(0.85, 0.68, 0.26), metallic=0.82, roughness=0.28)
+def mat_mat(m)     = m | mat("base_tarp",     color=(0.24, 0.26, 0.28), metallic=0.0,  roughness=0.88)
+
+# --- 1. Thin Dark Utility Mat Base (grounds the cluster cleanly into a single 0.90 x 0.75 m footprint) ---
+base_mat = box(0.90, 0.72, 0.025, z0=0.0) | bevel(top_rim, 0.010, segs=1)
+  | mat_mat()
+  | flat()
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# --- 2. Cobalt-Blue Cooler with White Beveled Lid, Handles & Latches ---
+_cx = 0.14
+_cy = 0.02
+cooler_body = box(0.58, 0.44, 0.33, z0=0.02) | bevel(all, 0.028, segs=2) | move(_cx, _cy, 0)
+  | mat_cobalt()
+  | smooth(36)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+_lid_main = box(0.60, 0.46, 0.085, z0=0.335) | bevel(all, 0.022, segs=2) | move(_cx, _cy, 0)
+_hdl_l = box(0.055, 0.20, 0.032) | bevel(all, 0.008, segs=1) | move(_cx + 0.305, _cy, 0.27)
+_hdl_r = box(0.055, 0.20, 0.032) | bevel(all, 0.008, segs=1) | move(_cx - 0.305, _cy, 0.27)
+cooler_lid = union([_lid_main, _hdl_l, _hdl_r])
+  | mat_white()
+  | smooth(36)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+_latch_l = box(0.055, 0.035, 0.095) | bevel(all, 0.008, segs=1) | move(_cx + 0.17, _cy - 0.225, 0.32)
+_latch_r = box(0.055, 0.035, 0.095) | bevel(all, 0.008, segs=1) | move(_cx - 0.17, _cy - 0.225, 0.32)
+cooler_latches = union([_latch_l, _latch_r])
+  | mat_steel()
+  | smooth(30)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# --- 3. Bright Red Jerrycan with Handle, Recessed X-Sides & Brass Cap ---
+_jx = -0.31
+_jy = -0.04
+_can_body = box(0.22, 0.36, 0.40, z0=0.02) | bevel(all, 0.028, segs=2)
+_can_x_cut_l = box(0.03, 0.20, 0.035) | rot(45, 0, 0) | move( 0.11, 0, 0.20)
+_can_x_cut_r = box(0.03, 0.20, 0.035) | rot(-45, 0, 0) | move( 0.11, 0, 0.20)
+_can_x_cut_l2 = box(0.03, 0.20, 0.035) | rot(45, 0, 0) | move(-0.11, 0, 0.20)
+_can_x_cut_r2 = box(0.03, 0.20, 0.035) | rot(-45, 0, 0) | move(-0.11, 0, 0.20)
+_can_hdl = box(0.14, 0.24, 0.075, z0=0.40) | cut(box(0.18, 0.16, 0.045, z0=0.40)) | move(0, 0.03, 0)
+_can_neck = cyl(0.034, 0.055, segs=10) | rot(26, 0, 0) | move(0, -0.115, 0.425)
+
+jerrycan = _can_body
+  | cut(_can_x_cut_l) | cut(_can_x_cut_r) | cut(_can_x_cut_l2) | cut(_can_x_cut_r2)
+  | add(_can_hdl)
+  | add(_can_neck)
+  | move(_jx, _jy, 0)
+  | mat_red()
+  | smooth(34)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+jerrycan_cap = cyl(0.042, 0.032, segs=8) | rot(26, 0, 0) | move(_jx, _jy - 0.130, 0.452)
+  | mat_brass()
+  | flat()
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# --- 4. Rolled Tan Canvas Bedroll strapped neatly on top of the cooler (apex Z = 0.65 m) ---
+_bx = _cx - 0.02
+_by = _cy + 0.01
+_bz = 0.532
+_br = 0.118
+
+_roll_outer = cyl(_br, 0.54, segs=14, axis="x") | move(_bx, _by, _bz)
+bedroll = _roll_outer
+  | mat_canvas()
+  | smooth(42)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+bedroll_core = cyl(_br * 0.62, 0.548, segs=12, axis="x") | move(_bx, _by, _bz)
+  | mat_spiral()
+  | smooth(36)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# Dark leather straps wrapping bedroll and anchoring to cooler lid
+_st_l = pipe(_br + 0.014, _br - 0.008, 0.040, segs=14) | rot(0, 90, 0) | move(_bx - 0.16, _by, _bz)
+_st_r = pipe(_br + 0.014, _br - 0.008, 0.040, segs=14) | rot(0, 90, 0) | move(_bx + 0.16, _by, _bz)
+_tie_l = box(0.040, 0.43, 0.022) | move(_bx - 0.16, _by, 0.422)
+_tie_r = box(0.040, 0.43, 0.022) | move(_bx + 0.16, _by, 0.422)
+bedroll_straps = union([_st_l, _st_r, _tie_l, _tie_r])
+  | mat_leather()
+  | smooth(32)
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# Small camp ammo tin tucked neatly behind the cooler for a balanced overland silhouette
+ammo_tin = box(0.32, 0.14, 0.22, z0=0.02) | bevel(all, 0.018, segs=1) | move(0.14, 0.275, 0)
+  | mat_leather()
+  | flat()
+  | intent("seated")
+  | group("camp_gear_pack")
+
+# --- Spatial Contracts ---
+assert grounded(base_mat, z=0.0, tol=0.001), "Base mat must rest flush on z=0"

@@ -1,0 +1,111 @@
+# Pinefall Valley — Asset 1B-2.6: Industrial Outpost Cargo Crane
+# Sculta axes (Z-up, meters): Centered on X=0, boom reaches forward (-Y -> glTF +Z), grounded at Z=0
+# Target envelope: ~2.2 m x 2.2 m base footprint x ~5.0 m tall
+# CRITICAL SEPARATE ANIMATED NODES:
+#   crane_base   (fixed pedestal grounded at Z=0)
+#   crane_turret (pivots at (0, 0, 1.18) -> glTF (0, 1.18, 0) around Y to slew)
+#   crane_boom   (pivots at (0, -0.22, 1.65) -> glTF (0, 1.65, +0.22) around X to luff)
+#   crane_hook   (pivots at (0, -1.68, 4.86) -> glTF (0, 4.86, +1.68) to hoist)
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_yellow(m)  = m | mat("crane_yellow",  color=(0.91, 0.67, 0.14), metallic=0.12, roughness=0.40)
+def mat_steel(m)   = m | mat("dark_steel",    color=(0.20, 0.22, 0.26), metallic=0.52, roughness=0.50)
+def mat_cable(m)   = m | mat("hoist_cable",   color=(0.35, 0.37, 0.41), metallic=0.72, roughness=0.42)
+def mat_iron(m)    = m | mat("forged_iron",   color=(0.14, 0.15, 0.17), metallic=0.68, roughness=0.44)
+def mat_glass(m)   = m | mat("window_glass",  color=(0.22, 0.35, 0.46), metallic=0.18, roughness=0.10)
+def mat_amber(m)   = m | mat("amber_beacon",  color=(0.96, 0.56, 0.12), metallic=0.05, roughness=0.22, emissive=(0.45, 0.20, 0.02))
+
+# --- 1. crane_base (fixed 2.2 x 2.2 m pedestal grounded flush at Z = 0.0) ---
+_pad = box(2.20, 2.20, 0.24, z0=0.0) | bevel(top_rim, 0.03, segs=1)
+_bolts = [cyl(0.055, 0.08, segs=6, z0=0.23) | move(sx * 0.90, sy * 0.90, 0) for sx in [-1, 1] for sy in [-1, 1]]
+_pedestal = cyl(0.62, 0.80, segs=14, z0=0.22)
+_gussets = [
+  box(0.14, 0.62, 0.52) | move(0, 0.62, 0.46) | rot(0, 0, i * 90)
+  for i in range(4)
+]
+_slew_ring = cyl(0.76, 0.18, segs=16, z0=1.00)
+
+crane_base = union([_pad, _pedestal, _slew_ring] + _bolts + _gussets)
+  | mat_steel()
+  | smooth(32)
+  | intent("seated")
+  | group("cargo_crane")
+
+# --- 2. crane_turret (rotating cab, machinery deck, counterweight & boom ears; pivot at Z=1.18) ---
+_deck = box(1.36, 1.88, 0.24, z0=1.18) | bevel(vertical, 0.05, segs=1) | move(0, 0.14, 0) | mat_yellow()
+_cab = box(0.72, 1.06, 1.24, z0=1.40) | bevel(all, 0.04, segs=1) | move(0.38, -0.18, 0)
+  | cut(box(0.54, 0.22, 0.64) | move(0.38, -0.68, 2.12))
+  | cut(box(0.22, 0.64, 0.58) | move(0.72, -0.26, 2.12))
+  | mat_yellow()
+_cab_gl = union([
+  box(0.52, 0.05, 0.62) | move(0.38, -0.60, 2.12),
+  box(0.05, 0.62, 0.56) | move(0.68, -0.26, 2.12)
+]) | mat_glass()
+_counterweight = box(1.34, 0.62, 0.88, z0=1.38) | bevel(all, 0.04, segs=1) | move(0, 0.90, 0) | mat_steel()
+_cw_stripe = box(1.36, 0.08, 0.22) | move(0, 1.20, 1.72) | mat_yellow()
+_housing = box(0.56, 0.96, 0.62, z0=1.40) | bevel(top_rim, 0.03, segs=1) | move(-0.28, 0.12, 0) | mat_yellow()
+_ear_l = box(0.10, 0.42, 0.52) | bevel(top_rim, 0.03, segs=1) | move(-0.12, -0.22, 1.66) | mat_steel()
+_ear_r = box(0.10, 0.42, 0.52) | bevel(top_rim, 0.03, segs=1) | move(-0.44, -0.22, 1.66) | mat_steel()
+_beacon = cyl(0.075, 0.14, segs=10, z0=2.62) | move(0.38, -0.10, 0) | mat_amber()
+
+crane_turret = _deck
+  | add(_cab)
+  | add(_cab_gl)
+  | add(_counterweight)
+  | add(_cw_stripe)
+  | add(_housing)
+  | add(_ear_l)
+  | add(_ear_r)
+  | add(_beacon)
+  | pivot((0, 0, 1.18))
+  | smooth(32)
+  | intent("seated")
+  | group("cargo_crane")
+
+# --- 3. crane_boom (angled lattice/box arm rising from (0,-0.22,1.65) to (-0.28,-1.68,4.86)) ---
+# Actually keep crane boom centered along X = -0.28 (matching ears) or center X = 0 for clean symmetry!
+# Wait: align ears & boom nicely along X = -0.28 so it clears the operator cab at X = +0.38!
+_boom_len = 3.55
+_boom_dir = (0, -1.46, 3.21) # atan2(1.46, 3.21) = 24.46 deg forward tilt!
+_chord_fl = box(0.075, 0.075, _boom_len) | move(-0.14, -0.14, _boom_len/2)
+_chord_fr = box(0.075, 0.075, _boom_len) | move( 0.14, -0.14, _boom_len/2)
+_chord_bl = box(0.075, 0.075, _boom_len) | move(-0.14,  0.14, _boom_len/2)
+_chord_br = box(0.075, 0.075, _boom_len) | move( 0.14,  0.14, _boom_len/2)
+_rungs_x = [box(0.32, 0.06, 0.06) | move(0, -0.14, 0.25 + i * 0.62) for i in range(6)]
+_rungs_b = [box(0.32, 0.06, 0.06) | move(0,  0.14, 0.25 + i * 0.62) for i in range(6)]
+_rungs_l = [box(0.06, 0.32, 0.06) | move(-0.14, 0, 0.25 + i * 0.62) for i in range(6)]
+_rungs_r = [box(0.06, 0.32, 0.06) | move( 0.14, 0, 0.25 + i * 0.62) for i in range(6)]
+_boom_foot = box(0.36, 0.36, 0.32) | move(0, 0, 0.14)
+_boom_head = box(0.38, 0.56, 0.30) | bevel(all, 0.03, segs=1) | move(0, -0.12, _boom_len + 0.04)
+_pulley = cyl(0.18, 0.14, segs=14, axis="x") | move(0, -0.22, _boom_len + 0.12) | mat_steel()
+
+crane_boom = union([_chord_fl, _chord_fr, _chord_bl, _chord_br, _boom_foot, _boom_head] + _rungs_x + _rungs_b + _rungs_l + _rungs_r)
+  | mat_yellow()
+  | add(_pulley)
+  | rot(24.5, 0, 0)
+  | move(-0.28, -0.22, 1.65)
+  | pivot((-0.28, -0.22, 1.65))
+  | smooth(32)
+  | intent("seated")
+  | group("cargo_crane")
+
+# --- 4. crane_hook (hoist cable + heavy sheave block + forged iron J-hook; pivot at boom tip) ---
+_hx = -0.28
+_hy = -1.78
+_hz_top = 4.86
+_cable = cyl(0.028, 2.02, segs=8) | move(_hx, _hy, _hz_top - 1.01) | mat_cable()
+_block = box(0.28, 0.22, 0.36) | bevel(all, 0.03, segs=1) | move(_hx, _hy, _hz_top - 2.12) | mat_yellow()
+_shank = cyl(0.036, 0.16, segs=8) | move(_hx, _hy, _hz_top - 2.34) | mat_iron()
+_jhook = arc_tube(center=(_hx, _hy, _hz_top - 2.52), rx=0.14, rz=0.14, start=-195, end=25, r=0.040) | mat_iron()
+
+crane_hook = _cable
+  | add(_block)
+  | add(_shank)
+  | add(_jhook)
+  | pivot((_hx, _hy, _hz_top))
+  | smooth(34)
+  | intent("seated")
+  | group("cargo_crane")
+
+# --- Spatial Contracts ---
+assert grounded(crane_base, z=0.0, tol=0.001), "Crane base must rest flush at z=0"

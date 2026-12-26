@@ -1,0 +1,200 @@
+# Pinefall Valley — Asset 1B-2.1: River Cargo Barge (Flat-Deck Ferry)
+# Sculta axes (Z-up, meters): Front bow = -Y (exports to glTF +Z), Left = +X, Up = +Z (exports to glTF +Y)
+# Target envelope: ~9.2 m long x ~4.2 m wide x ~2.8 m tall, hull bottom flush at z = 0.0
+# Flat planked cargo deck: z = 0.85 m (glTF cargo_bed_floor_y = 0.85 m)
+# Clear vehicle/crate bay: x in [-1.70, +1.70] (3.40 m wide), y in [-3.70, +1.70] (5.40 m long)
+# Animated node: ramp_front hinged at bow edge (0, -3.75, 0.85) -> glTF (0, 0.85, +3.75)
+
+deck_z = 0.85
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_hull(m)       = m | mat("hull_slate",    color=(0.24, 0.28, 0.33), metallic=0.35, roughness=0.58)
+def mat_hull_dk(m)    = m | mat("hull_dark",     color=(0.16, 0.18, 0.21), metallic=0.38, roughness=0.62)
+def mat_rust(m)       = m | mat("waterline_rust",color=(0.68, 0.31, 0.21), metallic=0.10, roughness=0.68)
+def mat_plank(m)      = m | mat("timber_plank",  color=(0.74, 0.54, 0.33), metallic=0.0,  roughness=0.80)
+def mat_timber_dk(m)  = m | mat("timber_rub",    color=(0.45, 0.29, 0.18), metallic=0.0,  roughness=0.78)
+def mat_cream(m)      = m | mat("cabin_cream",   color=(0.91, 0.87, 0.78), metallic=0.04, roughness=0.55)
+def mat_glass(m)      = m | mat("window_glass",  color=(0.22, 0.35, 0.46), metallic=0.18, roughness=0.10)
+def mat_yellow(m)     = m | mat("safety_yellow", color=(0.90, 0.68, 0.18), metallic=0.08, roughness=0.45)
+def mat_iron(m)       = m | mat("dark_iron",     color=(0.18, 0.19, 0.22), metallic=0.55, roughness=0.50)
+def mat_steel(m)      = m | mat("brushed_steel", color=(0.68, 0.71, 0.75), metallic=0.82, roughness=0.30)
+def mat_amber(m)      = m | mat("amber_light",   color=(0.96, 0.58, 0.14), metallic=0.05, roughness=0.22, emissive=(0.45, 0.22, 0.04))
+
+# --- 1. Flat-Bottom Steel Scow Hull (Y in [-3.90, +4.60] = 8.5 m hull; ramp brings total to 9.2 m) ---
+# Bottom Z = 0.0 flat; scow bow & stern taper upward smoothly for toy-craft barge silhouette.
+_hull_prof = fillet2d([
+  (-3.90, 0.42, 0.06),
+  (-3.90, 0.82, 0.05),
+  ( 4.60, 0.82, 0.05),
+  ( 4.60, 0.42, 0.06),
+  ( 3.92, 0.00, 0.12),
+  (-3.26, 0.00, 0.12)
+], segs=2)
+_hull_main = extrude2d(_hull_prof, -2.02, 2.02, plane="yz")
+
+# Side steel gunwale coamings along flanks (leaving 3.40 m clear bay x in [-1.70, +1.70])
+_gunwale_l = box(0.32, 8.50, 0.34, z0=0.82) | bevel(top_rim, 0.025, segs=1) | move( 1.86, 0.35, 0)
+_gunwale_r = box(0.32, 8.50, 0.34, z0=0.82) | bevel(top_rim, 0.025, segs=1) | move(-1.86, 0.35, 0)
+# Stern transom low wall
+_transom = box(4.04, 0.28, 0.34, z0=0.82) | bevel(top_rim, 0.025, segs=1) | move(0, 4.46, 0)
+
+hull_steel = union([_hull_main, _gunwale_l, _gunwale_r, _transom])
+  | mat_hull()
+  | smooth(32)
+  | intent("seated")
+  | group("river_barge")
+
+# Warm rust / terracotta waterline trim band around hull sides & bow/stern rakes
+_rust_prof = fillet2d([
+  (-3.91, 0.40, 0.02),
+  (-3.91, 0.56, 0.02),
+  ( 4.61, 0.56, 0.02),
+  ( 4.61, 0.40, 0.02),
+  ( 4.24, 0.18, 0.02),
+  (-3.56, 0.18, 0.02)
+], segs=1)
+waterline_trim = extrude2d(_rust_prof, -2.045, 2.045, plane="yz")
+  | mat_rust()
+  | flat()
+  | intent("seated")
+  | group("river_barge")
+
+# Heavy timber rub-rails / fender beams along outer hull sides (outer +-2.10 m = 4.20 m exact!)
+_rub_l1 = box(0.085, 8.20, 0.13) | bevel(all, 0.015, segs=1) | move( 2.058, 0.35, 0.72)
+_rub_r1 = box(0.085, 8.20, 0.13) | bevel(all, 0.015, segs=1) | move(-2.058, 0.35, 0.72)
+_rub_l2 = box(0.075, 7.60, 0.11) | bevel(all, 0.014, segs=1) | move( 2.052, 0.35, 0.34)
+_rub_r2 = box(0.075, 7.60, 0.11) | bevel(all, 0.014, segs=1) | move(-2.052, 0.35, 0.34)
+# Vertical fender bumpers along flanks
+_fend_y = [-2.60, -0.60, 1.40, 3.40]
+_vf_l = [box(0.08, 0.14, 0.58) | move( 2.06, y, 0.52) for y in _fend_y]
+_vf_r = [box(0.08, 0.14, 0.58) | move(-2.06, y, 0.52) for y in _fend_y]
+
+rub_rails = union([_rub_l1, _rub_r1, _rub_l2, _rub_r2] + _vf_l + _vf_r)
+  | mat_timber_dk()
+  | flat()
+  | intent("seated")
+  | group("river_barge")
+
+# --- 2. Warm Planked Cargo Deck (top surface z = 0.85 m, clear bay 3.40 m x 5.40 m+) ---
+# 10 longitudinal plank boards with crisp 1.5 cm dark gaps between planks
+_planks = [
+  box(0.322, 8.12, 0.06, z0=deck_z - 0.06) | bevel(top_rim, 0.008, segs=1) | move(-1.53 + i * 0.34, 0.24, 0)
+  for i in range(10)
+]
+cargo_deck = union(_planks)
+  | mat_plank()
+  | flat()
+  | intent("seated")
+  | group("river_barge")
+
+# Painted yellow safety guide strips along bay flanks (marking 3.40 m x 5.40 m loading zone)
+_guide_l = box(0.09, 5.40, 0.018, z0=deck_z) | move( 1.56, -1.00, 0)
+_guide_r = box(0.09, 5.40, 0.018, z0=deck_z) | move(-1.56, -1.00, 0)
+_guide_b = box(3.20, 0.09, 0.018, z0=deck_z) | move(0, 1.66, 0)
+deck_stripes = union([_guide_l, _guide_r, _guide_b])
+  | mat_yellow()
+  | flat()
+  | intent("seated")
+  | group("river_barge")
+
+# --- 3. Rear Cream-and-Timber Wheelhouse Cabin (Y in [2.10, 4.10], roof reaches Z = 2.80 m) ---
+# Lower warm timber wainscot base
+_wh_lower = box(2.60, 1.96, 0.62, z0=deck_z) | bevel(vertical, 0.04, segs=1) | move(0, 3.10, 0)
+wheelhouse_base = _wh_lower
+  | mat_timber_dk()
+  | flat()
+  | intent("seated")
+  | group("river_barge")
+
+# Upper cream cabin walls with recessed wrap-around windows
+_wh_upper_raw = box(2.56, 1.92, 0.98, z0=deck_z + 0.62) | bevel(vertical, 0.04, segs=1) | move(0, 3.10, 0)
+_wh_wf = box(2.04, 0.24, 0.56) | move(0, 2.16, deck_z + 1.12)
+_wh_wb = box(1.40, 0.24, 0.52) | move(0, 4.04, deck_z + 1.12)
+_wh_ws = box(2.70, 1.10, 0.54) | move(0, 3.10, deck_z + 1.12)
+
+wheelhouse_walls = _wh_upper_raw
+  | cut(_wh_wf)
+  | cut(_wh_wb)
+  | cut(_wh_ws)
+  | mat_cream()
+  | smooth(30)
+  | intent("seated")
+  | group("river_barge")
+
+# Recessed tinted slate-blue wheelhouse windows
+_gl_f = box(2.02, 0.05, 0.54) | move(0, 2.24, deck_z + 1.12)
+_gl_b = box(1.38, 0.05, 0.50) | move(0, 3.96, deck_z + 1.12)
+_gl_l = box(0.05, 1.08, 0.52) | move( 1.20, 3.10, deck_z + 1.12)
+_gl_r = box(0.05, 1.08, 0.52) | move(-1.20, 3.10, deck_z + 1.12)
+wheelhouse_glass = union([_gl_f, _gl_b, _gl_l, _gl_r])
+  | mat_glass()
+  | smooth(30)
+  | intent("seated")
+  | group("river_barge")
+
+# Overhanging dark-slate roof + roof trim + mast beacon (apex Z = 2.80 m!)
+_roof_slab = box(3.04, 2.38, 0.12, z0=deck_z + 1.58) | bevel(all, 0.025, segs=1) | move(0, 3.04, 0)
+_roof_cap  = box(2.50, 1.84, 0.07, z0=deck_z + 1.70) | bevel(top_rim, 0.020, segs=1) | move(0, 3.10, 0)
+_mast_base = cyl(0.04, 0.12, segs=8, z0=deck_z + 1.77) | move(0, 2.65, 0)
+wheelhouse_roof = union([_roof_slab, _roof_cap, _mast_base])
+  | mat_hull_dk()
+  | smooth(30)
+  | intent("seated")
+  | group("river_barge")
+
+# Amber mast beacon light (top Z = 2.80 m!)
+beacon = cyl(0.055, 0.08, segs=10, z0=deck_z + 1.87) | move(0, 2.65, 0)
+  | mat_amber()
+  | smooth(32)
+  | intent("seated")
+  | group("river_barge")
+
+# --- 4. Deck Hardware: 6 Mooring Bollards, Twin Bow Ramp Stanchions & Hinge Barrels ---
+def make_bollard(x, y) = (
+  union([
+    box(0.28, 0.28, 0.05, z0=1.16) | move(x, y, 0),
+    cyl(0.075, 0.28, segs=10, z0=1.20) | move(x, y, 0),
+    cyl(0.105, 0.045, segs=10, z0=1.45) | move(x, y, 0)
+  ])
+)
+_bollards = [
+  make_bollard( 1.86, -2.90), make_bollard(-1.86, -2.90),
+  make_bollard( 1.86,  0.40), make_bollard(-1.86,  0.40),
+  make_bollard( 1.86,  3.80), make_bollard(-1.86,  3.80)
+]
+# Twin bow cable stanchions flanking the ramp opening (supports raise/lower winch cables)
+_stanch_l = box(0.22, 0.24, 0.78, z0=1.16) | bevel(top_rim, 0.025, segs=1) | move( 1.86, -3.72, 0)
+_stanch_r = box(0.22, 0.24, 0.78, z0=1.16) | bevel(top_rim, 0.025, segs=1) | move(-1.86, -3.72, 0)
+_hinge_l  = cyl(0.068, 0.22, segs=10, axis="x") | move( 1.25, -3.75, deck_z)
+_hinge_m  = cyl(0.068, 0.22, segs=10, axis="x") | move( 0.00, -3.75, deck_z)
+_hinge_r  = cyl(0.068, 0.22, segs=10, axis="x") | move(-1.25, -3.75, deck_z)
+
+deck_hardware = union(_bollards + [_stanch_l, _stanch_r, _hinge_l, _hinge_m, _hinge_r])
+  | mat_iron()
+  | smooth(30)
+  | intent("seated")
+  | group("river_barge")
+
+# --- 5. Separately Named Bow Ramp: ramp_front (hinged at bow edge (0, -3.75, 0.85)) ---
+# Stowed angled upright ~60 deg (extends from y=-3.75,z=0.85 to y=-4.58,z=2.26 -> total length 9.18 m!).
+# In Phase 2 Three.js, rotating ramp_front around local X lowers it flat onto River Station dock.
+_ramp_plate = box(3.26, 1.56, 0.11) | bevel(all, 0.015, segs=1) | move(0, -0.78, 0.02)
+_ramp_curb_l = box(0.14, 1.56, 0.20) | bevel(top_rim, 0.015, segs=1) | move( 1.56, -0.78, 0.07) | mat_yellow()
+_ramp_curb_r = box(0.14, 1.56, 0.20) | bevel(top_rim, 0.015, segs=1) | move(-1.56, -0.78, 0.07) | mat_yellow()
+_ramp_cleats = [box(2.94, 0.075, 0.032) | move(0, -0.22 - i * 0.28, 0.082) | mat_iron() for i in range(5)]
+_ramp_lip = box(3.26, 0.16, 0.06) | rot(10, 0, 0) | move(0, -1.60, 0.0) | mat_steel()
+
+ramp_front = (_ramp_plate | mat_hull_dk())
+  | add(_ramp_curb_l)
+  | add(_ramp_curb_r)
+  | add(_ramp_cleats)
+  | add(_ramp_lip)
+  | rot(-58, 0, 0)
+  | move(0, -3.75, deck_z)
+  | pivot((0, -3.75, deck_z))
+  | smooth(30)
+  | intent("seated")
+  | group("river_barge")
+
+# --- Spatial Contracts ---
+assert grounded(hull_steel, z=0.0, tol=0.002), "Barge hull bottom must rest flush at z=0"
