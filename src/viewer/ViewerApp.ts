@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { HERO_ASSET_MANIFEST } from "../map/ValleyAssets.ts";
@@ -13,10 +14,28 @@ import { TurntableGallery } from "./TurntableGallery.ts";
 import { ValleySceneLoader } from "./ValleySceneLoader.ts";
 import { ViewerHud } from "./ViewerHud.ts";
 
+class SceneInfoCapturePass extends Pass {
+  calls = 0;
+  triangles = 0;
+  private readonly targetRenderer: THREE.WebGLRenderer;
+
+  constructor(renderer: THREE.WebGLRenderer) {
+    super();
+    this.targetRenderer = renderer;
+    this.needsSwap = false;
+  }
+
+  override render(): void {
+    this.calls = this.targetRenderer.info.render.calls;
+    this.triangles = this.targetRenderer.info.render.triangles;
+  }
+}
+
 export class ViewerApp {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly composer: EffectComposer;
   private readonly bloomPass: UnrealBloomPass;
+  private readonly infoCapture: SceneInfoCapturePass;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
@@ -28,7 +47,7 @@ export class ViewerApp {
   private atmosphere: AtmosphereSystem | null = null;
   private water: EnhancedWater | null = null;
   private mode: "valley" | "gallery" = "valley";
-  private bloomEnabled = true;
+  private bloomEnabled = false;
   private lerpGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private lastTime = performance.now();
   private fpsAccum = 0;
@@ -41,7 +60,8 @@ export class ViewerApp {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -56,6 +76,8 @@ export class ViewerApp {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.infoCapture = new SceneInfoCapturePass(this.renderer);
+    this.composer.addPass(this.infoCapture);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.34, 0.92);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -189,10 +211,13 @@ export class ViewerApp {
     }
     this.controls.update();
 
+    this.renderer.info.reset();
     if (this.bloomEnabled) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
+      this.infoCapture.calls = this.renderer.info.render.calls;
+      this.infoCapture.triangles = this.renderer.info.render.triangles;
     }
 
     this.fpsAccum += dt;
@@ -200,8 +225,8 @@ export class ViewerApp {
     if (this.fpsAccum >= 0.35) {
       this.hud.updatePerf({
         fps: this.fpsFrames / this.fpsAccum,
-        drawCalls: this.renderer.info.render.calls,
-        triangles: this.renderer.info.render.triangles,
+        drawCalls: this.infoCapture.calls,
+        triangles: this.infoCapture.triangles,
         loadedModels: this.loadedModels,
       });
       this.fpsAccum = 0;

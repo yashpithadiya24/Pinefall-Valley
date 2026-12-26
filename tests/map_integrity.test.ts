@@ -16,7 +16,7 @@ describe("Pinefall Valley map integrity", () => {
   it("terrain GLB exists, contains terrain_surface & water_surface, and is <= 1.8 MB", () => {
     expect(fs.existsSync(TERRAIN_GLB)).toBe(true);
     const buf = fs.readFileSync(TERRAIN_GLB);
-    expect(buf.length).toBeLessThanOrEqual(1_800_000);
+    expect(buf.length).toBeLessThanOrEqual(1_100_000);
     expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF' magic
     const jsonLen = buf.readUInt32LE(12);
     const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"));
@@ -81,17 +81,21 @@ describe("Pinefall Valley map integrity", () => {
     }
   });
 
-  it("zero pine_tree_a, pine_tree_b, or cliff_rock instances violate >= 4.2 m road clearance", () => {
+  it("zero pine, bush, grass, flower, stone, or rock instances violate clearances", () => {
     const layout = readLayout();
-    const checkList = [
+    const treeRockList = [
       ...layout.instances.pine_tree_a,
       ...layout.instances.pine_tree_b,
       ...layout.instances.cliff_rock,
     ];
     const totalPines = layout.instances.pine_tree_a.length + layout.instances.pine_tree_b.length;
-    expect(totalPines).toBeGreaterThanOrEqual(420);
-    expect(totalPines).toBeLessThanOrEqual(480);
-    for (const inst of checkList) {
+    expect(totalPines).toBeGreaterThanOrEqual(600);
+    expect(layout.instances.bush_cluster.length).toBeGreaterThanOrEqual(240);
+    expect(layout.instances.grass_tuft.length).toBeGreaterThanOrEqual(900);
+    expect(layout.instances.wildflower_patch.length).toBeGreaterThanOrEqual(220);
+    expect(layout.instances.roadside_stone.length).toBeGreaterThanOrEqual(180);
+    expect(layout.instances.cliff_rock.length).toBeGreaterThanOrEqual(80);
+    for (const inst of treeRockList) {
       for (const route of layout.routes) {
         const d = queryNearestOnPolyline(inst.x, inst.z, route.samples).dist;
         expect(d, `Instance (${inst.x},${inst.z}) too close to ${route.id}`).toBeGreaterThanOrEqual(4.2);
@@ -99,6 +103,15 @@ describe("Pinefall Valley map integrity", () => {
       // Zero trees or rocks inside basecamp_dock footprint (+ 3.0 m margin)
       const inDock = inst.x > 12.0 && inst.x < 24.0 && inst.z > 103.0 && inst.z < 121.0;
       expect(inDock, `Instance (${inst.x},${inst.z}) overlaps basecamp_dock`).toBe(false);
+    }
+    for (const inst of [
+      ...layout.instances.bush_cluster,
+      ...layout.instances.grass_tuft,
+      ...layout.instances.wildflower_patch,
+      ...layout.instances.roadside_stone,
+    ]) {
+      const inDock = inst.x > 12.0 && inst.x < 24.0 && inst.z > 103.0 && inst.z < 121.0;
+      expect(inDock, `Undergrowth (${inst.x},${inst.z}) overlaps basecamp_dock`).toBe(false);
     }
   });
 
@@ -116,9 +129,9 @@ describe("Pinefall Valley map integrity", () => {
     expect(slopeDeg).toBeLessThanOrEqual(8);
   });
 
-  it("all 23 hero asset GLB paths in layout manifest exist in public/models/", () => {
+  it("all 27 hero & environment asset GLB paths in layout manifest exist in public/models/", () => {
     const layout = readLayout();
-    expect(layout.assetManifest.length).toBe(23);
+    expect(layout.assetManifest.length).toBe(27);
     for (const rel of layout.assetManifest) {
       expect(fs.existsSync(path.resolve(rel)), `Missing ${rel}`).toBe(true);
     }

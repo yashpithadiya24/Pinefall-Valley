@@ -17,23 +17,8 @@ import {
   queryNearestOnPolyline,
 } from "./valley_routes.ts";
 import { sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
+import { buildWildernessScatter } from "./valley_scatter.ts";
 
-function makeRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const minRoadD = (x: number, z: number, routes: RouteSpline[]) =>
-  Math.min(...routes.map((r) => queryNearestOnPolyline(x, z, r.samples).dist));
-const minOutpostD = (x: number, z: number) =>
-  Math.min(...OUTPOSTS.map((op) => Math.hypot(x - op.x, z - op.z) - op.padRadius));
-const minRiverD = (x: number, z: number, river: RiverSampled) =>
-  Math.min(queryNearestOnPolyline(x, z, river.upper).dist, queryNearestOnPolyline(x, z, river.lower).dist);
 const sampleAtT = (rt: RouteSpline, t: number) =>
   rt.samples[Math.min(rt.samples.length - 1, Math.max(0, Math.round(t * (rt.samples.length - 1))))];
 
@@ -71,7 +56,8 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
 
   [0.36, 0.50, 0.64].forEach((t, i) => {
     const s = sampleAtT(byId.leg1_risky, t);
-    hazards.push({ id: `mud_rut_${i + 1}`, model: "public/models/mud_rut_patch.glb", x: s.x, y: gY(s.x, s.z), z: s.z, rotY: yaw(s.tangentX, s.tangentZ), role: "mud" });
+    // Proud and flush (+0.03 m) inside the Mud Basin gap in road_surface
+    hazards.push({ id: `mud_rut_${i + 1}`, model: "public/models/mud_rut_patch.glb", x: s.x, y: r(sampleHeightfield(hf, s.x, s.z) + 0.03), z: s.z, rotY: yaw(s.tangentX, s.tangentZ), role: "mud" });
   });
   [0.22, 0.78].forEach((t, i) => {
     const s = sampleAtT(byId.leg3_risky, t);
@@ -106,66 +92,7 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     { id: "stag_crossing", model: "public/models/valley_stag.glb", x: -82, y: gY(-82, 23), z: 23, rotY: yaw(0.3, 1), role: "wildlife" },
   ];
 
-  const fenceInst: InstancedPropTransform[] = [];
-  const safe1 = byId.leg1_safe.samples;
-  for (let i = 4; i < safe1.length - 5; i += 2) {
-    const s = safe1[i];
-    const fx = s.x + s.tangentZ * 4.0, fz = s.z - s.tangentX * 4.0;
-    if (minOutpostD(fx, fz) < 2.0) continue;
-    fenceInst.push({ x: r(fx), y: gY(fx, fz), z: r(fz), rotY: yaw(s.tangentZ, -s.tangentX), scale: 1 });
-  }
-
-  const rng = makeRng(20261226);
-  const pineA: InstancedPropTransform[] = [];
-  const pineB: InstancedPropTransform[] = [];
-  const rocks: InstancedPropTransform[] = [
-    { x: -37.2, y: r(sampleHeightfield(hf, -37.2, -33) - 0.2), z: -33, rotY: 0.4, scale: 1.55 },
-    { x: -26.8, y: r(sampleHeightfield(hf, -26.8, -33) - 0.2), z: -33, rotY: 2.1, scale: 1.60 },
-    { x: -38.4, y: r(sampleHeightfield(hf, -38.4, -37.5) - 0.3), z: -37.5, rotY: 1.2, scale: 1.85 },
-    { x: -25.4, y: r(sampleHeightfield(hf, -25.4, -38) - 0.3), z: -38, rotY: 4.1, scale: 1.75 },
-    { x: -35.8, y: r(sampleHeightfield(hf, -35.8, -29.2) - 0.2), z: -29.2, rotY: 3.0, scale: 1.15 },
-    { x: -28.0, y: r(sampleHeightfield(hf, -28.0, -29.5) - 0.2), z: -29.5, rotY: 5.2, scale: 1.20 },
-  ];
-
-  // Exact basecamp_dock footprint (rotated 90 deg -> x in [15,21], z in [106.1,117.9]) + 3.0 m margin
-  const inDockExcl = (x: number, z: number) => x >= 12.0 && x <= 24.0 && z >= 103.0 && z <= 121.0;
-  const clearOfStructs = (x: number, z: number) =>
-    !inDockExcl(x, z) &&
-    structures.every((st) => {
-      const pad = st.role === "outpost" ? 5.8 : st.role === "dock" ? 7.0 : st.role === "ferry" ? 6.5 : 3.6;
-      return Math.hypot(x - st.x, z - st.z) >= pad + 3.0;
-    });
-  const isClear = (x: number, z: number) =>
-    minRoadD(x, z, routes) >= 4.8 &&
-    minOutpostD(x, z) >= 3.2 &&
-    minRiverD(x, z, river) >= 7.8 &&
-    clearOfStructs(x, z);
-
-  for (let tries = 0; tries < 9500 && pineA.length + pineB.length < 446; tries++) {
-    const x = -HALF_WORLD + 8 + rng() * (WORLD_SIZE - 16);
-    const z = -HALF_WORLD + 8 + rng() * (WORLD_SIZE - 16);
-    const y = sampleHeightfield(hf, x, z);
-    if (y < 2.2 || y > 27.5 || !isClear(x, z)) continue;
-    const minSpacing = y > 10 ? 3.8 : 4.3;
-    if ([...pineA, ...pineB].some((p) => Math.hypot(p.x - x, p.z - z) < minSpacing)) continue;
-    const t: InstancedPropTransform = { x: r(x), y: r(y), z: r(z), rotY: r(rng() * Math.PI * 2), scale: r(0.75 + rng() * 0.63) };
-    if (rng() < 0.54) pineA.push(t); else pineB.push(t);
-  }
-  // Backdrop pines framing the waterfall cliff shoulders (446 + 4 = 450 trees!)
-  for (const [px, pz, sc, isA] of [
-    [-42.5, -36, 1.18, true], [-21.5, -36, 1.12, true], [-44.5, -42, 0.96, false], [-20.0, -43, 1.05, false],
-  ] as const) {
-    const t = { x: px, y: gY(px, pz), z: pz, rotY: r(rng() * 6.28), scale: sc };
-    if (isA) pineA.push(t); else pineB.push(t);
-  }
-  for (let tries = 0; tries < 1400 && rocks.length < 68; tries++) {
-    const x = -HALF_WORLD + 10 + rng() * (WORLD_SIZE - 20);
-    const z = -HALF_WORLD + 10 + rng() * (WORLD_SIZE - 20);
-    const y = sampleHeightfield(hf, x, z);
-    if (y < 2.0 || !isClear(x, z)) continue;
-    if (rocks.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5)) continue;
-    rocks.push({ x: r(x), y: r(y), z: r(z), rotY: r(rng() * Math.PI * 2), scale: r(0.75 + rng() * 0.65) });
-  }
+  const instances = buildWildernessScatter(hf, routes, river, structures);
 
   return {
     version: 1,
@@ -178,7 +105,6 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
       upperPoints: river.upper.map((p) => ({ x: r(p.x), y: r(p.y), z: r(p.z) })),
       lowerPoints: river.lower.map((p) => ({ x: r(p.x), y: r(p.y), z: r(p.z) })), widthM: 16,
     },
-    outposts: OUTPOSTS, routes, structures, hazards, hazardZones, wildlife,
-    instances: { pine_tree_a: pineA, pine_tree_b: pineB, cliff_rock: rocks, fence_post_rail: fenceInst },
+    outposts: OUTPOSTS, routes, structures, hazards, hazardZones, wildlife, instances,
   };
 }

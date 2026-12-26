@@ -108,5 +108,9 @@ export interface ValleyLayout {
     pine_tree_b: InstancedPropTransform[];
     cliff_rock: InstancedPropTransform[];
     fence_post_rail: InstancedPropTransform[];
+    bush_cluster: InstancedPropTransform[];
+    grass_tuft: InstancedPropTransform[];
+    wildflower_patch: InstancedPropTransform[];
+    roadside_stone: InstancedPropTransform[];
   };
 }

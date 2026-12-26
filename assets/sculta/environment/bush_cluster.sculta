@@ -1,0 +1,14 @@
+# Pinefall Valley — Environment 1F.1: Stylized Bush Cluster
+# Target: ~1.40 m wide x ~0.95 m tall, grounded flush at Z=0, ultra-lightweight (<= 12 KB)
+
+_l1 = icosphere(0.50, subdiv=0) | scale(1.22, 1.08, 0.96) | move( 0.00,  0.00, 0.42)
+_l2 = icosphere(0.38, subdiv=0) | scale(1.16, 1.04, 0.88) | move(-0.39, -0.07, 0.27)
+_l3 = icosphere(0.36, subdiv=0) | scale(1.12, 1.12, 0.86) | move( 0.39,  0.09, 0.25)
+
+bush_main = union([_l1, _l2, _l3])
+  | intersect(box(2.0, 2.0, 1.2, z0=0.0))
+  | mat("bush_moss", color=(0.24, 0.44, 0.21), metallic=0.0, roughness=0.95)
+  | flat()
+  | group("bush_cluster")
+
+assert grounded(bush_main, z=0.0, tol=0.002), "Bush must sit flush at z=0"

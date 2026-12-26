@@ -32,7 +32,7 @@ export class ViewerHud {
   private readonly loadingEl: HTMLDivElement;
   private readonly bloomBtn: HTMLButtonElement;
   private spin = true;
-  private bloom = true;
+  private bloom = false;
 
   constructor(root: HTMLElement, assetList: string[], cb: HudCallbacks) {
     root.innerHTML = `
@@ -48,7 +48,7 @@ export class ViewerHud {
         <div id="preset-panel">
           <div class="preset-grid" id="preset-grid"></div>
         </div>
-        <button class="btn active" id="btn-bloom">Glow / Bloom: On</button>
+        <button class="btn" id="btn-bloom">Glow / Bloom: Off</button>
         <div class="hud-hint">Drag: Orbit · Scroll: Zoom · Right-drag: Pan · Keys 1–6</div>
       </div>
 

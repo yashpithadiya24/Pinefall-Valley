@@ -7,7 +7,7 @@ import {
   createAnimatedWater,
   enhanceModelMaterials,
   getRoadTextures,
-  getTerrainDetailTexture,
+  loadTerrainPbrMaps,
   type EnhancedWater,
 } from "./MaterialEnhancer.ts";
 
@@ -30,6 +30,8 @@ const STAGED_AT_BASECAMP: ModelPlacement[] = [
 
 // Subtle per-instance multiplicative tints (deep pine, olive-sunlit, blue-spruce; warm/cool rock)
 const PINE_TINTS = [0xffffff, 0xe8f2d8, 0xd8ead8, 0xf2f4d4, 0xd2e6e0, 0xe4ead0];
+const BUSH_TINTS = [0xffffff, 0xe6f0d0, 0xd6e6c8, 0xf0ecc8, 0xd8e4d4];
+const GRASS_TINTS = [0xffffff, 0xf4f0c4, 0xdcecc0, 0xe8efc8, 0xf8e8b8];
 const ROCK_TINTS = [0xffffff, 0xf6efe2, 0xe4e8ea, 0xeee6d8, 0xdedbd4];
 
 export class ValleySceneLoader {
@@ -51,31 +53,33 @@ export class ValleySceneLoader {
     if (!res.ok) throw new Error(`Failed to fetch layout JSON: ${res.status}`);
     const layout = (await res.json()) as ValleyLayout;
 
-    onProgress?.("Loading terrain & 23 hero assets...");
-    const terrainGltf = await this.loadGltf(layout.terrainModel);
-    await Promise.all(layout.assetManifest.map((p) => this.loadGltf(p)));
+    onProgress?.("Loading terrain & 27 hero assets...");
+    const [terrainGltf, pbr] = await Promise.all([
+      this.loadGltf(layout.terrainModel),
+      loadTerrainPbrMaps(),
+      ...layout.assetManifest.map((p) => this.loadGltf(p)),
+    ]);
 
     const group = new THREE.Group();
     group.name = "pinefall_valley_world";
 
     const roadTex = getRoadTextures();
-    const detailTex = getTerrainDetailTexture();
     const water = createAnimatedWater();
 
-    // 1. Terrain, smooth road ribbon, animated turquoise water & distant mountain horizon skirt
+    // 1. Smooth 129x129 CC0 PBR terrain, pure warm sandy-ochre road ribbon, animated water & horizon skirt
     const terrainClone = terrainGltf.scene.clone(true);
     terrainClone.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       if (obj.name === "terrain_surface") {
         obj.material = new THREE.MeshStandardMaterial({
           vertexColors: true,
-          bumpMap: detailTex,
-          bumpScale: 0.08,
-          roughnessMap: detailTex,
+          map: pbr.grassMap,
+          normalMap: pbr.grassNormal,
+          normalScale: new THREE.Vector2(0.55, 0.55),
           roughness: 0.96,
           metalness: 0.0,
-          flatShading: true,
-          envMapIntensity: 0.45,
+          flatShading: false,
+          envMapIntensity: 0.12,
         });
         obj.receiveShadow = true;
         obj.castShadow = false;
@@ -83,10 +87,11 @@ export class ValleySceneLoader {
         obj.material = new THREE.MeshStandardMaterial({
           map: roadTex.map,
           bumpMap: roadTex.bumpMap,
-          bumpScale: 0.09,
+          bumpScale: 0.08,
           roughnessMap: roadTex.roughnessMap,
-          roughness: 0.92,
+          roughness: 0.96,
           metalness: 0.0,
+          envMapIntensity: 0.12,
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
@@ -102,8 +107,8 @@ export class ValleySceneLoader {
           vertexColors: true,
           roughness: 0.96,
           metalness: 0.0,
+          envMapIntensity: 0.10,
           flatShading: true,
-          envMapIntensity: 0.35,
         });
         obj.receiveShadow = false;
         obj.castShadow = false;
@@ -111,18 +116,22 @@ export class ValleySceneLoader {
     });
     group.add(terrainClone);
 
-    // 2. Instanced wilderness props (~530 instances -> ~4 draw calls with per-instance color variation!)
+    // 2. Instanced wilderness props (~2,300+ instances -> < 20 draw calls with per-instance tinting!)
     const instSpecs = [
-      { key: "pine_tree_a", path: "public/models/pine_tree_a.glb", data: layout.instances.pine_tree_a, tints: PINE_TINTS, seed: 11 },
-      { key: "pine_tree_b", path: "public/models/pine_tree_b.glb", data: layout.instances.pine_tree_b, tints: PINE_TINTS, seed: 29 },
-      { key: "cliff_rock", path: "public/models/cliff_rock.glb", data: layout.instances.cliff_rock, tints: ROCK_TINTS, seed: 47 },
-      { key: "fence_post_rail", path: "public/models/fence_post_rail.glb", data: layout.instances.fence_post_rail, tints: undefined, seed: 1 },
+      { key: "pine_tree_a", path: "public/models/pine_tree_a.glb", data: layout.instances.pine_tree_a, shadow: true, tints: PINE_TINTS, seed: 11 },
+      { key: "pine_tree_b", path: "public/models/pine_tree_b.glb", data: layout.instances.pine_tree_b, shadow: true, tints: PINE_TINTS, seed: 29 },
+      { key: "cliff_rock", path: "public/models/cliff_rock.glb", data: layout.instances.cliff_rock, shadow: true, tints: ROCK_TINTS, seed: 47 },
+      { key: "fence_post_rail", path: "public/models/fence_post_rail.glb", data: layout.instances.fence_post_rail, shadow: true, tints: undefined, seed: 1 },
+      { key: "bush_cluster", path: "public/models/bush_cluster.glb", data: layout.instances.bush_cluster, shadow: true, tints: BUSH_TINTS, seed: 61 },
+      { key: "grass_tuft", path: "public/models/grass_tuft.glb", data: layout.instances.grass_tuft, shadow: false, tints: GRASS_TINTS, seed: 73 },
+      { key: "wildflower_patch", path: "public/models/wildflower_patch.glb", data: layout.instances.wildflower_patch, shadow: false, tints: undefined, seed: 89 },
+      { key: "roadside_stone", path: "public/models/roadside_stone.glb", data: layout.instances.roadside_stone, shadow: true, tints: ROCK_TINTS, seed: 97 },
     ] as const;
 
     for (const spec of instSpecs) {
       const proto = this.cache.get(toPublicUrl(spec.path));
       if (!proto) continue;
-      group.add(buildInstancedBatches(proto.scene, spec.data, spec.key, true, spec.tints ? [...spec.tints] : undefined, spec.seed));
+      group.add(buildInstancedBatches(proto.scene, spec.data, spec.key, spec.shadow, spec.tints ? [...spec.tints] : undefined, spec.seed));
     }
 
     // 3. Static placed landmarks, hazards, wildlife & Basecamp staged vehicles (<= 5 draw calls)

@@ -1,0 +1,46 @@
+# Pinefall Valley — Environment 1F.3: Alpine Wildflower Patch
+# Target: ~0.80 m wide x ~0.46 m tall, grounded flush at Z=0, ultra-lightweight (<= 12 KB)
+
+def make_blade(ang, tilt, h, dist) = (
+  cone(0.052, 0.013, h, segs=3)
+    | rot(tilt, 0, ang)
+    | move(dist * cos(ang * pi / 180), dist * sin(ang * pi / 180), h * 0.40)
+)
+
+def make_stem(sx, sy, h) = (
+  cyl(0.018, h, segs=3, z0=0.0) | move(sx, sy, 0.0)
+)
+
+grass_base = union([
+  make_blade( 18, 25, 0.34, 0.14),
+  make_blade(108, 24, 0.36, 0.15),
+  make_blade(198, 27, 0.33, 0.15),
+  make_blade(288, 22, 0.38, 0.12),
+  make_stem(-0.18,  0.12, 0.40),
+  make_stem( 0.20, -0.09, 0.35),
+  make_stem( 0.11,  0.16, 0.42),
+  make_stem(-0.15, -0.14, 0.33)
+])
+  | intersect(box(1.2, 1.2, 0.60, z0=0.0))
+  | mat("grass_meadow", color=(0.35, 0.52, 0.23), metallic=0.0, roughness=0.96)
+  | flat()
+  | intent("seated")
+  | group("wildflower_patch")
+
+_y1 = cone(0.026, 0.088, 0.052, segs=4, z0=0.385) | move(-0.18,  0.12, 0.0)
+_y2 = cone(0.024, 0.082, 0.048, segs=4, z0=0.335) | move( 0.20, -0.09, 0.0)
+blooms_yellow = union([_y1, _y2])
+  | mat("flower_yellow", color=(0.94, 0.78, 0.22), metallic=0.0, roughness=0.90)
+  | flat()
+  | intent("seated")
+  | group("wildflower_patch")
+
+_w1 = cone(0.025, 0.084, 0.050, segs=4, z0=0.405) | move( 0.11,  0.16, 0.0)
+_w2 = cone(0.023, 0.078, 0.046, segs=4, z0=0.315) | move(-0.15, -0.14, 0.0)
+blooms_white = union([_w1, _w2])
+  | mat("flower_white", color=(0.95, 0.94, 0.88), metallic=0.0, roughness=0.90)
+  | flat()
+  | intent("seated")
+  | group("wildflower_patch")
+
+assert grounded(grass_base, z=0.0, tol=0.002), "Wildflower base must sit flush at z=0"

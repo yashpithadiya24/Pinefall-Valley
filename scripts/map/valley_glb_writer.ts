@@ -1,26 +1,27 @@
 import { Document, NodeIO } from "@gltf-transform/core";
 import type { HeightfieldSpec, RouteSpline, Vec3 } from "../../src/map/ValleyTypes.ts";
-import { HF_CELL, HF_COLS, evalTerrainAt, fbm, sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
+import { HF_CELL, HF_COLS, HF_ROWS, evalTerrainAt, fbm, sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
 import { LOWER_WATER_Y, OUTPOSTS, UPPER_WATER_Y, queryNearestOnPolyline } from "./valley_routes.ts";
 
 const srgbByte = (c: number) => Math.round(Math.pow(Math.max(0, Math.min(1, c)), 2.2) * 255);
 const rgb = (r: number, g: number, b: number): [number, number, number, number] => [srgbByte(r), srgbByte(g), srgbByte(b), 255];
 
-function colorForFacet(cx: number, cy: number, cz: number, ny: number, routes: RouteSpline[], river: RiverSampled): [number, number, number, number] {
-  const ev = evalTerrainAt(cx, cz, routes, river);
-  if (ev.riverDist < 8.4 && cy < UPPER_WATER_Y + 0.5) {
-    if (cy < LOWER_WATER_Y + 0.5 || (cz < -30 && cy < UPPER_WATER_Y + 0.4)) return rgb(0.70, 0.63, 0.47);
+// Biome vertex tint multiplied over CC0 meadow_grass albedo (keep meadow values bright so grass stays vivid!)
+function colorForVertex(x: number, y: number, z: number, ny: number, routes: RouteSpline[], river: RiverSampled): [number, number, number, number] {
+  const ev = evalTerrainAt(x, z, routes, river);
+  if (ev.riverDist < 8.4 && y < UPPER_WATER_Y + 0.5 && (y < LOWER_WATER_Y + 0.5 || (z < -30 && y < UPPER_WATER_Y + 0.4))) {
+    return rgb(0.95, 0.84, 0.62); // warm sandy riverbed
   }
   for (const op of OUTPOSTS) {
-    if (Math.hypot(cx - op.x, cz - op.z) < op.padRadius + 1.0) return rgb(0.79, 0.68, 0.49);
+    if (Math.hypot(x - op.x, z - op.z) < op.padRadius + 1.2) return rgb(1.0, 0.88, 0.66);
   }
-  if (ev.mudWeight > 0.35 && ev.roadDist < 10.5 && ev.nearestRoadTier === "risky") return rgb(0.39, 0.27, 0.17);
-  if (cy > 28.0) return rgb(0.92, 0.94, 0.96);
-  if (cy > 24.0 && ny > 0.72) return rgb(0.79, 0.82, 0.86);
-  if (ny < 0.78) return rgb(0.58, 0.54, 0.46);
-  if (cy > 18.0) return rgb(0.45, 0.54, 0.34);
-  if (cy > 10.0) return rgb(0.36, 0.51, 0.27);
-  return rgb(0.47, 0.60, 0.30);
+  if (ev.mudWeight > 0.32 && ev.roadDist < 11.0 && ev.nearestRoadTier === "risky") return rgb(0.46, 0.33, 0.22);
+  if (y > 27.5) return rgb(1.0, 1.0, 1.0); // snow-capped rim
+  if (y > 23.5 && ny > 0.72) return rgb(0.90, 0.90, 0.92);
+  if (ny < 0.80) return rgb(0.84, 0.77, 0.66); // rocky cliffs
+  if (y > 17.5) return rgb(0.86, 0.92, 0.78); // alpine meadow
+  if (y > 9.5) return rgb(0.76, 0.88, 0.68); // pine ridge
+  return rgb(0.90, 0.96, 0.78); // sunlit valley grass
 }
 
 function buildWaterRibbon(pts: Vec3[], y: number, halfW: number, pos: number[], norm: number[], uv: number[]): void {
@@ -56,24 +57,27 @@ function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], river: Rive
   };
 
   for (const rt of routes) {
-    const hw = 3.1; // 6.2 m smooth drivable road ribbon
+    const hw = 3.1;
     const pts = rt.samples;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
       const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;
       const riverD = queryNearestOnPolyline(mx, mz, river.lower).dist;
+      // Leave clean gaps at both wooden bridges AND through the sculpted Mud Basin patches!
       const skipBridge =
         (rt.id === "leg2_risky" && riverD < 9.5 && Math.abs(mz + 8) < 9.0) ||
         (rt.id === "leg2_safe" && riverD < 9.5 && Math.abs(mz - 30) < 8.5);
-      if (skipBridge) continue;
+      const tMid = (a.t + b.t) * 0.5;
+      const skipMud = rt.id === "leg1_risky" && tMid > 0.30 && tMid < 0.70;
+      if (skipBridge || skipMud) continue;
 
-      const nxA = -a.tangentZ, nzA = a.tangentX, nxB = -b.tangentZ, nzB = b.tangentX;
-      const lift = 0.085;
-      const row = (s: typeof a, nx: number, nz: number): [Vec3, Vec3, Vec3, Vec3] => {
+      const lift = 0.04;
+      const row = (s: typeof a): [Vec3, Vec3, Vec3, Vec3] => {
+        const nx = -s.tangentZ, nz = s.tangentX;
         const lx = s.x + nx * hw, lz = s.z + nz * hw;
         const rx = s.x - nx * hw, rz = s.z - nz * hw;
-        const lox = s.x + nx * (hw + 0.55), loz = s.z + nz * (hw + 0.55);
-        const rox = s.x - nx * (hw + 0.55), roz = s.z - nz * (hw + 0.55);
+        const lox = s.x + nx * (hw + 0.5), loz = s.z + nz * (hw + 0.5);
+        const rox = s.x - nx * (hw + 0.5), roz = s.z - nz * (hw + 0.5);
         return [
           { x: lox, y: sampleHeightfield(hf, lox, loz) - 0.14, z: loz },
           { x: lx, y: sampleHeightfield(hf, lx, lz) + lift, z: lz },
@@ -81,7 +85,7 @@ function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], river: Rive
           { x: rox, y: sampleHeightfield(hf, rox, roz) - 0.14, z: roz },
         ];
       };
-      const ra = row(a, nxA, nzA), rb = row(b, nxB, nzB);
+      const ra = row(a), rb = row(b);
       const v0 = a.dist / 8, v1 = b.dist / 8;
       pushQuad(ra[0], ra[1], rb[0], rb[1], 0.0, 0.1, v0, v1);
       pushQuad(ra[1], ra[2], rb[1], rb[2], 0.1, 0.9, v0, v1);
@@ -92,7 +96,6 @@ function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], river: Rive
 }
 
 function buildHorizonSkirt(hf: HeightfieldSpec) {
-  // Extends seamless distant mountains from +-160 m outward to +-340 m so Preset 1 never shows a floating slab!
   const segs = 48;
   const pos: number[] = [], norm: number[] = [], col: number[] = [];
   const edgePt = (i: number, r: number): [number, number] => {
@@ -108,7 +111,7 @@ function buildHorizonSkirt(hf: HeightfieldSpec) {
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
     const cy = (p0[1] + p1[1] + p2[1]) / 3;
-    const c = cy > 44 ? rgb(0.90, 0.93, 0.97) : cy > 26 ? rgb(0.60, 0.64, 0.67) : rgb(0.45, 0.54, 0.36);
+    const c = cy > 44 ? rgb(0.92, 0.94, 0.97) : cy > 26 ? rgb(0.62, 0.65, 0.66) : rgb(0.45, 0.54, 0.35);
     for (const p of [p0, p1, p2]) { pos.push(...p); norm.push(nx, ny, nz); col.push(...c); }
   };
   for (let i = 0; i < segs; i++) {
@@ -138,47 +141,54 @@ export async function writeValleyGlb(
   const buf = doc.createBuffer("valley");
   const scene = doc.createScene("pinefall_valley");
 
-  // 1. Flat-shaded faceted terrain_surface (65 x 65 exact stride-2 subset with world-space UVs)
-  const stride = 2, gN = (HF_COLS - 1) / stride;
-  const vertCount = gN * gN * 6;
-  const positions = new Float32Array(vertCount * 3);
-  const normals = new Float32Array(vertCount * 3);
-  const colors = new Uint8Array(vertCount * 4);
-  const tUv = new Float32Array(vertCount * 2);
-  const getP = (gx: number, gz: number): [number, number, number] => [
-    hf.originX + gx * stride * HF_CELL,
-    hf.heights[gz * stride * hf.cols + gx * stride],
-    hf.originZ + gz * stride * HF_CELL,
-  ];
-  let v = 0;
-  const pushTri = (p0: [number, number, number], p1: [number, number, number], p2: [number, number, number]) => {
-    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
-    const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    nx /= nl; ny /= nl; nz /= nl;
-    const col = colorForFacet((p0[0] + p1[0] + p2[0]) / 3, (p0[1] + p1[1] + p2[1]) / 3, (p0[2] + p1[2] + p2[2]) / 3, ny, routes, river);
-    for (const p of [p0, p1, p2]) {
-      positions.set(p, v * 3); normals.set([nx, ny, nz], v * 3); colors.set(col, v * 4);
-      tUv[v * 2] = p[0] / 24; tUv[v * 2 + 1] = p[2] / 24; v++;
+  // 1. Full 129 x 129 INDEXED smooth-normal terrain_surface (2.5 m grid, world UVs u=x/12, v=z/12!)
+  const vCount = HF_ROWS * HF_COLS;
+  const positions = new Float32Array(vCount * 3);
+  const normals = new Float32Array(vCount * 3);
+  const colors = new Uint8Array(vCount * 4);
+  const tUv = new Float32Array(vCount * 2);
+  const indices = new Uint16Array((HF_ROWS - 1) * (HF_COLS - 1) * 6);
+
+  const hAt = (ix: number, iz: number) =>
+    hf.heights[Math.max(0, Math.min(HF_ROWS - 1, iz)) * HF_COLS + Math.max(0, Math.min(HF_COLS - 1, ix))];
+
+  for (let iz = 0; iz < HF_ROWS; iz++) {
+    for (let ix = 0; ix < HF_COLS; ix++) {
+      const idx = iz * HF_COLS + ix;
+      const x = hf.originX + ix * HF_CELL;
+      const z = hf.originZ + iz * HF_CELL;
+      const y = hAt(ix, iz);
+      const dx = (hAt(ix + 1, iz) - hAt(ix - 1, iz)) / (2 * HF_CELL);
+      const dz = (hAt(ix, iz + 1) - hAt(ix, iz - 1)) / (2 * HF_CELL);
+      const nl = Math.hypot(-dx, 1, -dz) || 1;
+      const ny = 1 / nl;
+      positions.set([x, y, z], idx * 3);
+      normals.set([-dx / nl, ny, -dz / nl], idx * 3);
+      tUv[idx * 2] = x / 12;
+      tUv[idx * 2 + 1] = z / 12;
+      colors.set(colorForVertex(x, y, z, ny, routes, river), idx * 4);
     }
-  };
-  for (let gz = 0; gz < gN; gz++) for (let gx = 0; gx < gN; gx++) {
-    const p00 = getP(gx, gz), p10 = getP(gx + 1, gz), p01 = getP(gx, gz + 1), p11 = getP(gx + 1, gz + 1);
-    if ((gx + gz) % 2 === 0) { pushTri(p00, p01, p10); pushTri(p10, p01, p11); }
-    else { pushTri(p00, p01, p11); pushTri(p00, p11, p10); }
   }
-  const terrainMat = doc.createMaterial("terrain_vertex_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.92);
+  let k = 0;
+  for (let iz = 0; iz < HF_ROWS - 1; iz++) {
+    for (let ix = 0; ix < HF_COLS - 1; ix++) {
+      const i00 = iz * HF_COLS + ix, i10 = i00 + 1, i01 = i00 + HF_COLS, i11 = i01 + 1;
+      indices[k++] = i00; indices[k++] = i01; indices[k++] = i10;
+      indices[k++] = i10; indices[k++] = i01; indices[k++] = i11;
+    }
+  }
+  const terrainMat = doc.createMaterial("terrain_vertex_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.96);
   const tPrim = doc.createPrimitive().setMaterial(terrainMat)
+    .setIndices(doc.createAccessor().setType("SCALAR").setArray(indices).setBuffer(buf))
     .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(positions).setBuffer(buf))
     .setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(normals).setBuffer(buf))
     .setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(tUv).setBuffer(buf))
     .setAttribute("COLOR_0", doc.createAccessor().setType("VEC4").setNormalized(true).setArray(colors).setBuffer(buf));
   scene.addChild(doc.createNode("terrain_surface").setMesh(doc.createMesh("terrain_surface").addPrimitive(tPrim)));
 
-  // 2. Smooth spline road_surface ribbon (zero sawtooth zigzags, clean UVs!)
+  // 2. Warm sandy-ochre smooth spline road_surface (no green vertex-color multiply!)
   const road = buildRoadRibbon(hf, routes, river);
-  const roadMat = doc.createMaterial("road_dirt_mat").setBaseColorFactor([0.82, 0.68, 0.45, 1]).setMetallicFactor(0).setRoughnessFactor(0.94);
+  const roadMat = doc.createMaterial("road_dirt_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.96);
   const rPrim = doc.createPrimitive().setMaterial(roadMat)
     .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(road.pos).setBuffer(buf))
     .setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(road.norm).setBuffer(buf))
@@ -187,8 +197,8 @@ export async function writeValleyGlb(
 
   // 3. Stylized turquoise water_surface (with flow UVs)
   const wPos: number[] = [], wNorm: number[] = [], wUv: number[] = [];
-  buildWaterRibbon(river.upper, UPPER_WATER_Y, 6.2, wPos, wNorm, wUv);
-  buildWaterRibbon(river.lower, LOWER_WATER_Y, 8.6, wPos, wNorm, wUv);
+  buildWaterRibbon(river.upper, UPPER_WATER_Y, 6.4, wPos, wNorm, wUv);
+  buildWaterRibbon(river.lower, LOWER_WATER_Y, 8.8, wPos, wNorm, wUv);
   const waterMat = doc.createMaterial("river_water").setBaseColorFactor([0.06, 0.50, 0.62, 0.86]).setMetallicFactor(0.14).setRoughnessFactor(0.11).setAlphaMode("BLEND");
   const wPrim = doc.createPrimitive().setMaterial(waterMat)
     .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(new Float32Array(wPos)).setBuffer(buf))
@@ -198,7 +208,7 @@ export async function writeValleyGlb(
 
   // 4. Distant mountain horizon_skirt
   const skirt = buildHorizonSkirt(hf);
-  const sMat = doc.createMaterial("horizon_skirt_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.95);
+  const sMat = doc.createMaterial("horizon_skirt_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.96);
   const sPrim = doc.createPrimitive().setMaterial(sMat)
     .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(skirt.pos).setBuffer(buf))
     .setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(skirt.norm).setBuffer(buf))
@@ -206,8 +216,5 @@ export async function writeValleyGlb(
   scene.addChild(doc.createNode("horizon_skirt").setMesh(doc.createMesh("horizon_skirt").addPrimitive(sPrim)));
 
   await new NodeIO().write(outputPath, doc);
-  return {
-    tris: Math.round((vertCount + road.pos.length / 3 + wPos.length / 3 + skirt.pos.length / 3) / 3),
-    verts: Math.round(vertCount + road.pos.length / 3 + wPos.length / 3 + skirt.pos.length / 3),
-  };
+  return { tris: Math.round(indices.length / 3 + (road.pos.length + wPos.length + skirt.pos.length) / 9), verts: vCount + Math.round((road.pos.length + wPos.length + skirt.pos.length) / 3) };
 }

@@ -20,6 +20,10 @@ export const HERO_ASSET_MANIFEST: string[] = [
   "public/models/pine_tree_b.glb",
   "public/models/cliff_rock.glb",
   "public/models/fence_post_rail.glb",
+  "public/models/bush_cluster.glb",
+  "public/models/grass_tuft.glb",
+  "public/models/wildflower_patch.glb",
+  "public/models/roadside_stone.glb",
   "public/models/grizzly_bear.glb",
   "public/models/valley_stag.glb",
 ];

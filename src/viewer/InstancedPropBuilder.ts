@@ -31,13 +31,13 @@ function classifyMaterial(mat: THREE.Material): MaterialBucket {
 function makeBucketMaterial(bucket: MaterialBucket): THREE.Material {
   switch (bucket) {
     case "matte":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, envMapIntensity: 0.55 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.12 });
     case "semi_gloss":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.9 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.06, envMapIntensity: 0.35 });
     case "metallic":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.84, envMapIntensity: 1.4 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.84, envMapIntensity: 0.85 });
     case "glossy":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.18, envMapIntensity: 1.55 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.10, metalness: 0.18, envMapIntensity: 0.85 });
     case "emissive":
       return new THREE.MeshStandardMaterial({
         vertexColors: true,

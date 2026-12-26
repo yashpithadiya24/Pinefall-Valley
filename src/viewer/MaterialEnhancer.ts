@@ -6,6 +6,12 @@ export interface RoadTextures {
   roughnessMap: THREE.CanvasTexture;
 }
 
+export interface TerrainPbrMaps {
+  grassMap: THREE.Texture;
+  grassNormal: THREE.Texture;
+  soilFallback: THREE.Texture;
+}
+
 export interface EnhancedWater {
   material: THREE.MeshPhysicalMaterial;
   bumpMap: THREE.CanvasTexture;
@@ -23,10 +29,9 @@ function makeRng(seed: number): () => number {
 }
 
 let cachedRoad: RoadTextures | null = null;
-let cachedDetail: THREE.CanvasTexture | null = null;
 let cachedWaterBump: THREE.CanvasTexture | null = null;
 
-function configureRepeat(tex: THREE.CanvasTexture, rx = 1, ry = 1, isColor = false): THREE.CanvasTexture {
+function configureRepeat(tex: THREE.Texture, rx = 1, ry = 1, isColor = false): THREE.Texture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(rx, ry);
@@ -36,10 +41,25 @@ function configureRepeat(tex: THREE.CanvasTexture, rx = 1, ry = 1, isColor = fal
   return tex;
 }
 
-/** Procedural 256x256 dirt road texture: warm ochre center, dual packed tire ruts, soft grass shoulders. */
+/** Loads lightweight 256x256 CC0 Poly Haven photogrammetry maps (credited to wrong-nebula/rootcause). */
+export async function loadTerrainPbrMaps(): Promise<TerrainPbrMaps> {
+  const loader = new THREE.TextureLoader();
+  const [grassMap, grassNormal, soilFallback] = await Promise.all([
+    loader.loadAsync("/textures/pbr/meadow_grass_albedo.png"),
+    loader.loadAsync("/textures/pbr/meadow_grass_nor_gl.png"),
+    loader.loadAsync("/textures/pbr/forest_floor_albedo.png"),
+  ]);
+  return {
+    grassMap: configureRepeat(grassMap, 1, 1, true),
+    grassNormal: configureRepeat(grassNormal, 1, 1, false),
+    soilFallback: configureRepeat(soilFallback, 1, 1, true),
+  };
+}
+
+/** Procedural 512x512 pure warm sandy-ochre dirt road (#c49a6c) + dark brown tire ruts (#7c5838), ZERO green tint! */
 export function getRoadTextures(): RoadTextures {
   if (cachedRoad) return cachedRoad;
-  const sz = 256;
+  const sz = 512;
   const col = document.createElement("canvas");
   const bmp = document.createElement("canvas");
   const rgh = document.createElement("canvas");
@@ -52,63 +72,40 @@ export function getRoadTextures(): RoadTextures {
   for (let x = 0; x < sz; x++) {
     const u = x / sz;
     const edge = Math.min(u, 1 - u);
-    // Soft olive-grass shoulder blend at u < 0.13 and u > 0.87
-    const grassT = edge < 0.13 ? 1 - edge / 0.13 : 0;
-    // Dual dark packed tire ruts around u = 0.30 and u = 0.70
+    const shoulder = edge < 0.08 ? 1 - edge / 0.08 : 0;
     const rutL = Math.exp(-Math.pow((u - 0.31) / 0.068, 2));
     const rutR = Math.exp(-Math.pow((u - 0.69) / 0.068, 2));
     const rut = Math.max(rutL, rutR);
-
-    const r = Math.round((208 - rut * 42) * (1 - grassT) + 114 * grassT);
-    const g = Math.round((171 - rut * 36) * (1 - grassT) + 144 * grassT);
-    const bl = Math.round((112 - rut * 24) * (1 - grassT) + 70 * grassT);
+    // Pure warm sandy-ochre (#c49a6c -> 196,154,108) blended toward dark brown tire ruts (#7c5838 -> 124,88,56)
+    const r = Math.round(196 * (1 - rut) + 124 * rut - shoulder * 28);
+    const g = Math.round(154 * (1 - rut) + 88 * rut - shoulder * 24);
+    const bl = Math.round(108 * (1 - rut) + 56 * rut - shoulder * 20);
     c.fillStyle = `rgb(${r},${g},${bl})`;
     c.fillRect(x, 0, 1, sz);
 
-    const bv = Math.round(145 - rut * 70 + grassT * 30);
+    const bv = Math.round(150 - rut * 75);
     b.fillStyle = `rgb(${bv},${bv},${bv})`;
     b.fillRect(x, 0, 1, sz);
 
-    const rv = Math.round(230 - rut * 45 + grassT * 15);
+    const rv = Math.round(244 - rut * 12);
     rg.fillStyle = `rgb(${rv},${rv},${rv})`;
     rg.fillRect(x, 0, 1, sz);
   }
 
-  // Subtle gravel & pebble speckle
-  for (let i = 0; i < 2400; i++) {
-    const px = rng() * sz, py = rng() * sz, rad = 0.7 + rng() * 1.9;
-    const d = rng() < 0.5 ? -18 : 16;
-    c.fillStyle = d > 0 ? "rgba(242,226,188,0.22)" : "rgba(105,78,48,0.20)";
+  for (let i = 0; i < 6000; i++) {
+    const px = rng() * sz, py = rng() * sz, rad = 0.8 + rng() * 2.4;
+    c.fillStyle = rng() < 0.5 ? "rgba(232,202,160,0.22)" : "rgba(98,68,42,0.24)";
     c.beginPath(); c.arc(px, py, rad, 0, Math.PI * 2); c.fill();
-    b.fillStyle = d > 0 ? "rgba(220,220,220,0.35)" : "rgba(70,70,70,0.35)";
+    b.fillStyle = rng() < 0.5 ? "rgba(220,220,220,0.38)" : "rgba(65,65,65,0.38)";
     b.fillRect(px, py, rad + 0.5, rad + 0.5);
   }
 
   cachedRoad = {
-    map: configureRepeat(new THREE.CanvasTexture(col), 1, 1, true),
-    bumpMap: configureRepeat(new THREE.CanvasTexture(bmp), 1, 1, false),
-    roughnessMap: configureRepeat(new THREE.CanvasTexture(rgh), 1, 1, false),
+    map: configureRepeat(new THREE.CanvasTexture(col), 1, 1, true) as THREE.CanvasTexture,
+    bumpMap: configureRepeat(new THREE.CanvasTexture(bmp), 1, 1, false) as THREE.CanvasTexture,
+    roughnessMap: configureRepeat(new THREE.CanvasTexture(rgh), 1, 1, false) as THREE.CanvasTexture,
   };
   return cachedRoad;
-}
-
-/** Tactile grass/rock micro-grain detail texture for terrain_surface. */
-export function getTerrainDetailTexture(): THREE.CanvasTexture {
-  if (cachedDetail) return cachedDetail;
-  const sz = 256;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = sz;
-  const ctx = cv.getContext("2d")!;
-  ctx.fillStyle = "#808080";
-  ctx.fillRect(0, 0, sz, sz);
-  const rng = makeRng(8821);
-  for (let i = 0; i < 3200; i++) {
-    const v = Math.round(100 + rng() * 58);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(rng() * sz, rng() * sz, 2 + rng() * 3, 2 + rng() * 3);
-  }
-  cachedDetail = configureRepeat(new THREE.CanvasTexture(cv), 1, 1, false);
-  return cachedDetail;
 }
 
 /** Animated stylized turquoise river water material with scrolling ripple bump map. */
@@ -121,33 +118,28 @@ export function createAnimatedWater(): EnhancedWater {
     const img = ctx.createImageData(sz, sz);
     for (let y = 0; y < sz; y++) {
       for (let x = 0; x < sz; x++) {
-        const u = (x / sz) * Math.PI * 2;
-        const v = (y / sz) * Math.PI * 2;
-        const w =
-          Math.sin(u * 3 + v * 2) * 0.35 +
-          Math.sin(u * 5 - v * 4) * 0.25 +
-          Math.cos(u * 2 + v * 6) * 0.22 +
-          0.5;
+        const u = (x / sz) * Math.PI * 2, v = (y / sz) * Math.PI * 2;
+        const w = Math.sin(u * 3 + v * 2) * 0.35 + Math.sin(u * 5 - v * 4) * 0.25 + Math.cos(u * 2 + v * 6) * 0.22 + 0.5;
         const val = Math.round(Math.max(0, Math.min(1, w)) * 255);
         const i = (y * sz + x) * 4;
         img.data[i] = val; img.data[i + 1] = val; img.data[i + 2] = val; img.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
-    cachedWaterBump = configureRepeat(new THREE.CanvasTexture(cv), 1, 1, false);
+    cachedWaterBump = configureRepeat(new THREE.CanvasTexture(cv), 1, 1, false) as THREE.CanvasTexture;
   }
 
   const material = new THREE.MeshPhysicalMaterial({
     color: 0x26b2ca,
-    roughness: 0.12,
+    roughness: 0.11,
     metalness: 0.12,
     transparent: true,
-    opacity: 0.87,
+    opacity: 0.88,
     bumpMap: cachedWaterBump,
-    bumpScale: 0.18,
-    clearcoat: 0.75,
+    bumpScale: 0.16,
+    clearcoat: 0.72,
     clearcoatRoughness: 0.12,
-    envMapIntensity: 1.35,
+    envMapIntensity: 0.85,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -158,12 +150,12 @@ export function createAnimatedWater(): EnhancedWater {
     bumpMap: cachedWaterBump,
     update(dt: number) {
       cachedWaterBump!.offset.y = (cachedWaterBump!.offset.y - dt * 0.22) % 1;
-      cachedWaterBump!.offset.x = Math.sin(performance.now() * 0.0005) * 0.04;
+      cachedWaterBump!.offset.x = Math.sin(performance.now() * 0.0005) * 0.03;
     },
   };
 }
 
-/** Upgrades glass, chrome, headlights, beacons & optional warm cabin windows on a loaded GLB scene. */
+/** Upgrades glass, chrome, headlights, beacons & strictly clamps matte materials (zero plastic sheen). */
 export function enhanceModelMaterials(root: THREE.Object3D, opts?: { warmWindows?: boolean }): void {
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -175,30 +167,35 @@ export function enhanceModelMaterials(root: THREE.Object3D, opts?: { warmWindows
       if (opts?.warmWindows) {
         mat.color.setHex(0xffe09c);
         mat.emissive.setHex(0xffb347);
-        mat.emissiveIntensity = 1.25;
+        mat.emissiveIntensity = 1.15;
         mat.roughness = 0.22;
       } else {
         mat.color.setHex(0x1f3a4d);
-        mat.roughness = 0.08;
+        mat.roughness = 0.09;
         mat.metalness = 0.18;
-        mat.envMapIntensity = 1.55;
+        mat.envMapIntensity = 0.9;
       }
     } else if (n.includes("headlight")) {
       mat.emissive.setHex(0xfff0c8);
-      mat.emissiveIntensity = 1.65;
-      mat.roughness = 0.12;
+      mat.emissiveIntensity = 1.5;
+      mat.roughness = 0.14;
     } else if (n.includes("amber") || n.includes("beacon")) {
       mat.emissive.setHex(0xff9c24);
-      mat.emissiveIntensity = 1.35;
+      mat.emissiveIntensity = 1.25;
     } else if (n.includes("tail_light")) {
       mat.emissive.setHex(0xe82a20);
-      mat.emissiveIntensity = 1.2;
+      mat.emissiveIntensity = 1.1;
     } else if (n.includes("chrome") || n.includes("brushed_steel") || n.includes("alu_frame") || n.includes("wheel_rim")) {
-      mat.envMapIntensity = 1.4;
+      mat.envMapIntensity = 0.85;
     } else if (n.includes("solar_cell") || n.includes("puddle_water")) {
-      mat.roughness = 0.08;
-      mat.metalness = 0.28;
-      mat.envMapIntensity = 1.45;
+      mat.roughness = 0.10;
+      mat.metalness = 0.24;
+      mat.envMapIntensity = 0.85;
+    } else if (mat.metalness < 0.2 && mat.roughness >= 0.65) {
+      // Bark, foliage, stone, timber, mud, grass, flowers: pure matte, zero plastic shine!
+      mat.metalness = 0.0;
+      mat.roughness = Math.max(0.92, mat.roughness);
+      mat.envMapIntensity = 0.12;
     }
   });
 }

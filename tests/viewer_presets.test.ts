@@ -24,9 +24,9 @@ describe("Step 1D Viewer configuration & helpers", () => {
     }
   });
 
-  it("covers all 23 unique Hero GLB assets and maps public URLs cleanly", () => {
-    expect(HERO_ASSET_MANIFEST.length).toBe(23);
-    expect(new Set(HERO_ASSET_MANIFEST).size).toBe(23);
+  it("covers all 27 unique Hero & Environment GLB assets and maps public URLs cleanly", () => {
+    expect(HERO_ASSET_MANIFEST.length).toBe(27);
+    expect(new Set(HERO_ASSET_MANIFEST).size).toBe(27);
     for (const rel of HERO_ASSET_MANIFEST) {
       expect(fs.existsSync(path.resolve(rel)), `Missing ${rel}`).toBe(true);
       expect(toPublicUrl(rel)).toMatch(/^\/models\/.+\.glb$/);

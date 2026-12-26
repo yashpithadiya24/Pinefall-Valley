@@ -113,3 +113,24 @@ To stay well within the `<= 250 KB` uncompressed `.glb` per-vehicle budget (with
 | `fence_post_rail` | `public/models/fence_post_rail.glb` | `3.00 × 0.95 × 0.20 m` | `0.0` | `13.06` | Modular guardrail tiling seamlessly at `3.0 m` intervals along `X`. |
 | `grizzly_bear` | `public/models/grizzly_bear.glb` | `0.88 × 1.24 × 2.14 m` | `0.0` | `40.85` | Faces `+Z`; separate `head` node pivoted at `[0, 0.88, 0.58]`. |
 | `valley_stag` | `public/models/valley_stag.glb` | `0.74 × 1.65 × 1.75 m` | `0.0` | `57.02` | Faces `+Z`; separate `head_antlers` node pivoted at `[0, 1.06, 0.52]`. |
+
+## 9. Undergrowth Pack, CC0 PBR Textures & Collision Tooling (Step 1F)
+
+4 ultra-lightweight (`<= 12 KB` each) instancing-ready undergrowth `.glb` assets (`--strict`, `WT=ok / NM=0 / B=0`, grounded flush at `Y = 0`):
+
+| Asset | File | Bounding Box (W × H × L) | `Y_min` | Size (KB) | Notes / Instancing |
+| --- | --- | :---: | :---: | :---: | --- |
+| `bush_cluster` | `public/models/bush_cluster.glb` | `1.50 × 0.83 × 0.92 m` | `0.0` | `9.68` | 3-lobe faceted `subdiv=0` shrub; matte mossy olive (`roughness=0.95`). |
+| `grass_tuft` | `public/models/grass_tuft.glb` | `0.60 × 0.47 × 0.58 m` | `0.0` | `6.30` | 7 angled 3-sided meadow grass blades; `castShadow=false` when instanced. |
+| `wildflower_patch` | `public/models/wildflower_patch.glb` | `0.55 × 0.46 × 0.46 m` | `0.0` | `10.89` | 4 grass blades + 4 stemmed upward-cupped yellow/white alpine blooms; `castShadow=false`. |
+| `roadside_stone` | `public/models/roadside_stone.glb` | `0.73 × 0.32 × 0.52 m` | `0.0` | `9.79` | Low faceted mossy trailside stone cluster for road shoulders & abutments. |
+
+### CC0 PBR Texture Attribution (`public/textures/pbr/`)
+Seamless 256×256 photogrammetry maps (`570.95 KB` total, `<= 600 KB` budget) sourced from **Poly Haven** (CC0 1.0 Universal) via [`wrong-nebula/rootcause`](https://github.com/wrong-nebula/rootcause) (`assets/pbr`), documented in `public/textures/pbr/LICENSE.txt`:
+- `meadow_grass_albedo.png` (`141.95 KB`) & `meadow_grass_nor_gl.png` (`147.66 KB`) ← Poly Haven `leafy_grass`
+- `forest_floor_albedo.png` (`160.34 KB`) ← Poly Haven `forest_floor`
+- `alpine_granite_albedo.png` (`120.31 KB`) ← Poly Haven `cliff_side`
+- Dirt roads (`road_surface`) use a 512×512 procedural `CanvasTexture` (`#c49a6c` warm sandy-ochre base + `#7c5838` dual tire ruts, zero green vertex-color multiply).
+
+### Optional Phase 2 Tooling Verified
+- **`hullyeah-3d v0.4 (WASM)`** verified runnable via `npx -y hullyeah-3d --help` (supports `spec`, `inspect`, `eval --strict`, `--normal-map`, `--ao-map`, `--orm-map`, and convex hull / `UCX_*` collision authoring for Phase 2 Rapier3D integration).
