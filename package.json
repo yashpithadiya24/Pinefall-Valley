@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "scripts": {
+    "build:map": "node scripts/build_pinefall_valley.ts"
+  },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "sculta-3d": "^0.5.1",
