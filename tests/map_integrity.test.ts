@@ -22,7 +22,9 @@ describe("Pinefall Valley map integrity", () => {
     const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"));
     const nodeNames = (gltf.nodes ?? []).map((n: { name?: string }) => n.name);
     expect(nodeNames).toContain("terrain_surface");
+    expect(nodeNames).toContain("road_surface");
     expect(nodeNames).toContain("water_surface");
+    expect(nodeNames).toContain("horizon_skirt");
   });
 
   it("all road spline samples have longitudinal grade <= 15 deg", () => {
@@ -86,13 +88,32 @@ describe("Pinefall Valley map integrity", () => {
       ...layout.instances.pine_tree_b,
       ...layout.instances.cliff_rock,
     ];
-    expect(checkList.length).toBeGreaterThan(100);
+    const totalPines = layout.instances.pine_tree_a.length + layout.instances.pine_tree_b.length;
+    expect(totalPines).toBeGreaterThanOrEqual(420);
+    expect(totalPines).toBeLessThanOrEqual(480);
     for (const inst of checkList) {
       for (const route of layout.routes) {
         const d = queryNearestOnPolyline(inst.x, inst.z, route.samples).dist;
         expect(d, `Instance (${inst.x},${inst.z}) too close to ${route.id}`).toBeGreaterThanOrEqual(4.2);
       }
+      // Zero trees or rocks inside basecamp_dock footprint (+ 3.0 m margin)
+      const inDock = inst.x > 12.0 && inst.x < 24.0 && inst.z > 103.0 && inst.z < 121.0;
+      expect(inDock, `Instance (${inst.x},${inst.z}) overlaps basecamp_dock`).toBe(false);
     }
+  });
+
+  it("grizzly_bear sits on a level riverbank shelf (slope <= 8 deg)", () => {
+    const layout = readLayout();
+    const bear = layout.wildlife.find((w) => w.id === "grizzly_bank");
+    expect(bear).toBeDefined();
+    const d = 1.5;
+    const hL = sampleHeightfield(layout.heightfield, bear!.x - d, bear!.z);
+    const hR = sampleHeightfield(layout.heightfield, bear!.x + d, bear!.z);
+    const hN = sampleHeightfield(layout.heightfield, bear!.x, bear!.z - d);
+    const hS = sampleHeightfield(layout.heightfield, bear!.x, bear!.z + d);
+    const grad = Math.hypot((hR - hL) / (2 * d), (hS - hN) / (2 * d));
+    const slopeDeg = (Math.atan(grad) * 180) / Math.PI;
+    expect(slopeDeg).toBeLessThanOrEqual(8);
   });
 
   it("all 23 hero asset GLB paths in layout manifest exist in public/models/", () => {

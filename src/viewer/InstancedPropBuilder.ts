@@ -10,10 +10,7 @@ const _scale = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
 /** Pure helper writing an InstancedPropTransform into a Matrix4 (safe for Node tests). */
-export function composeInstanceMatrix(
-  t: InstancedPropTransform,
-  out = new THREE.Matrix4(),
-): THREE.Matrix4 {
+export function composeInstanceMatrix(t: InstancedPropTransform, out = new THREE.Matrix4()): THREE.Matrix4 {
   _pos.set(t.x, t.y, t.z);
   _quat.setFromAxisAngle(_up, t.rotY);
   const s = t.scale ?? 1;
@@ -26,7 +23,7 @@ function classifyMaterial(mat: THREE.Material): MaterialBucket {
   const em = mat.emissive;
   if (em && em.r + em.g + em.b > 0.08 && mat.emissiveIntensity > 0) return "emissive";
   if (mat.metalness >= 0.25) return "metallic";
-  if (mat.roughness < 0.22) return "glossy";
+  if (mat.roughness < 0.20) return "glossy";
   if (mat.roughness < 0.62) return "semi_gloss";
   return "matte";
 }
@@ -34,49 +31,46 @@ function classifyMaterial(mat: THREE.Material): MaterialBucket {
 function makeBucketMaterial(bucket: MaterialBucket): THREE.Material {
   switch (bucket) {
     case "matte":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.02, flatShading: false });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, envMapIntensity: 0.55 });
     case "semi_gloss":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.08 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.9 });
     case "metallic":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.30, metalness: 0.78 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.84, envMapIntensity: 1.4 });
     case "glossy":
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.16 });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.18, envMapIntensity: 1.55 });
     case "emissive":
-      return new THREE.MeshBasicMaterial({ vertexColors: true });
+      return new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: 0xffffff,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.95,
+        roughness: 0.2,
+      });
   }
 }
 
-function toVertexColoredNonIndexed(
-  mesh: THREE.Mesh,
-  transform: THREE.Matrix4,
-): THREE.BufferGeometry {
+function toVertexColoredNonIndexed(mesh: THREE.Mesh, transform: THREE.Matrix4): THREE.BufferGeometry {
   const src = mesh.geometry;
   const geo = src.index ? src.toNonIndexed() : src.clone();
   geo.applyMatrix4(transform);
-
   if (!geo.getAttribute("normal")) geo.computeVertexNormals();
-  const posAttr = geo.getAttribute("position");
-  const count = posAttr.count;
+
+  const count = geo.getAttribute("position").count;
   const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const col = new THREE.Color(1, 1, 1);
   if (mat instanceof THREE.MeshStandardMaterial) {
     col.copy(mat.color);
     if (classifyMaterial(mat) === "emissive") {
-      col.lerp(mat.emissive, 0.45);
+      col.lerp(mat.emissive, 0.55).multiplyScalar(Math.min(1.5, 0.85 + mat.emissiveIntensity * 0.35));
     }
   }
-
   const existing = geo.getAttribute("color");
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    const r = existing ? existing.getX(i) : 1;
-    const g = existing ? existing.getY(i) : 1;
-    const b = existing ? existing.getZ(i) : 1;
-    colors[i * 3] = col.r * r;
-    colors[i * 3 + 1] = col.g * g;
-    colors[i * 3 + 2] = col.b * b;
+    colors[i * 3] = col.r * (existing ? existing.getX(i) : 1);
+    colors[i * 3 + 1] = col.g * (existing ? existing.getY(i) : 1);
+    colors[i * 3 + 2] = col.b * (existing ? existing.getZ(i) : 1);
   }
-
   for (const attr of Object.keys(geo.attributes)) {
     if (attr !== "position" && attr !== "normal") geo.deleteAttribute(attr);
   }
@@ -89,26 +83,31 @@ function collectBucketGeos(root: THREE.Object3D): Map<MaterialBucket, THREE.Buff
   const buckets = new Map<MaterialBucket, THREE.BufferGeometry[]>();
   const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const localMat = new THREE.Matrix4();
-
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     localMat.multiplyMatrices(invRoot, obj.matrixWorld);
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     const bucket = classifyMaterial(mat);
-    const geo = toVertexColoredNonIndexed(obj, localMat);
     const arr = buckets.get(bucket) ?? [];
-    arr.push(geo);
+    arr.push(toVertexColoredNonIndexed(obj, localMat));
     buckets.set(bucket, arr);
   });
   return buckets;
 }
 
-/** Builds minimal THREE.InstancedMesh batches from a GLB prototype and transform array. */
+function seededUnit(i: number, seed: number): number {
+  const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+/** Builds minimal THREE.InstancedMesh batches with optional seeded per-instance color variation. */
 export function buildInstancedBatches(
   protoScene: THREE.Object3D,
   transforms: InstancedPropTransform[],
   label: string,
   castShadow = true,
+  tintPalette?: number[],
+  tintSeed = 1,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `instanced_${label}`;
@@ -116,6 +115,7 @@ export function buildInstancedBatches(
 
   const buckets = collectBucketGeos(protoScene);
   const mat4 = new THREE.Matrix4();
+  const tint = new THREE.Color();
 
   for (const [bucket, geos] of buckets) {
     const merged = mergeGeometries(geos, false);
@@ -128,8 +128,14 @@ export function buildInstancedBatches(
     for (let i = 0; i < transforms.length; i++) {
       composeInstanceMatrix(transforms[i], mat4);
       inst.setMatrixAt(i, mat4);
+      if (tintPalette && tintPalette.length > 0) {
+        const idx = Math.floor(seededUnit(i, tintSeed) * tintPalette.length) % tintPalette.length;
+        tint.setHex(tintPalette[idx]);
+        inst.setColorAt(i, tint);
+      }
     }
     inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     inst.computeBoundingSphere();
     group.add(inst);
   }
@@ -141,7 +147,6 @@ export function batchStaticWorld(root: THREE.Object3D, label: string): THREE.Gro
   const out = new THREE.Group();
   out.name = label;
   const buckets = collectBucketGeos(root);
-
   for (const [bucket, geos] of buckets) {
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();

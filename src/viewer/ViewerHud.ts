@@ -6,6 +6,7 @@ export interface HudCallbacks {
   onPreset(presetId: string): void;
   onAssetSelect(assetPath: string): void;
   onSpinToggle(spin: boolean): void;
+  onBloomToggle(enabled: boolean): void;
 }
 
 export interface PerfMetrics {
@@ -29,7 +30,9 @@ export class ViewerHud {
   private readonly trisEl: HTMLSpanElement;
   private readonly modelsEl: HTMLSpanElement;
   private readonly loadingEl: HTMLDivElement;
+  private readonly bloomBtn: HTMLButtonElement;
   private spin = true;
+  private bloom = true;
 
   constructor(root: HTMLElement, assetList: string[], cb: HudCallbacks) {
     root.innerHTML = `
@@ -45,6 +48,7 @@ export class ViewerHud {
         <div id="preset-panel">
           <div class="preset-grid" id="preset-grid"></div>
         </div>
+        <button class="btn active" id="btn-bloom">Glow / Bloom: On</button>
         <div class="hud-hint">Drag: Orbit · Scroll: Zoom · Right-drag: Pan · Keys 1–6</div>
       </div>
 
@@ -80,6 +84,7 @@ export class ViewerHud {
     this.trisEl = root.querySelector("#perf-tris")!;
     this.modelsEl = root.querySelector("#perf-models")!;
     this.loadingEl = root.querySelector("#loading-banner")!;
+    this.bloomBtn = root.querySelector("#btn-bloom")!;
 
     const presetGrid = root.querySelector("#preset-grid")!;
     for (const p of VALLEY_CAMERA_PRESETS) {
@@ -115,6 +120,12 @@ export class ViewerHud {
       this.spinBtn.classList.toggle("active", this.spin);
       this.spinBtn.textContent = this.spin ? "Spin: On" : "Spin: Off";
       cb.onSpinToggle(this.spin);
+    });
+    this.bloomBtn.addEventListener("click", () => {
+      this.bloom = !this.bloom;
+      this.bloomBtn.classList.toggle("active", this.bloom);
+      this.bloomBtn.textContent = this.bloom ? "Glow / Bloom: On" : "Glow / Bloom: Off";
+      cb.onBloomToggle(this.bloom);
     });
   }
 

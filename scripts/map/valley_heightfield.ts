@@ -108,6 +108,13 @@ export function evalTerrainAt(
     (1 - smoothstep(-94, -112, z));
   h = h * (1 - upperPlateau * 0.55) + 9.5 * (upperPlateau * 0.55);
 
+  // Flat riverbank shelf for grizzly_bear beside Waterfall Bridge exit (guaranteed slope <= 8 deg)
+  const bearShelfD = Math.hypot(x + 42, z + 20);
+  const bearShelfW = 1 - smoothstep(4.5, 11.5, bearShelfD);
+  if (bearShelfW > 0) {
+    h = h * (1 - bearShelfW) + 4.4 * bearShelfW;
+  }
+
   // Sunken Mud Basin around leg1_risky (x=20, z=64)
   const mudD = Math.hypot((x - 19) * 1.15, (z - 64) * 0.72);
   const mudWeight = 1 - smoothstep(10, 26, mudD);
@@ -115,24 +122,24 @@ export function evalTerrainAt(
     h = h * (1 - mudWeight * 0.65) + 2.15 * (mudWeight * 0.65);
   }
 
-  // 2. Carve Upper & Lower River Channels
+  // 2. Carve deeper & wider Upper & Lower River Channels (-0.6 m deeper floor eliminates bank z-fighting!)
   const upQ = queryNearestOnPolyline(x, z, river.upper);
   const loQ = queryNearestOnPolyline(x, z, river.lower);
   const riverDist = Math.min(upQ.dist, loQ.dist);
 
-  if (upQ.dist < 14) {
-    const t = 1 - smoothstep(4.2, 14, upQ.dist);
-    h = h * (1 - t) + (UPPER_WATER_Y - 1.35) * t;
+  if (upQ.dist < 16) {
+    const t = 1 - smoothstep(5.4, 16, upQ.dist);
+    h = h * (1 - t) + (UPPER_WATER_Y - 1.95) * t;
   }
-  if (loQ.dist < 18) {
-    const t = 1 - smoothstep(5.5, 18, loQ.dist);
-    h = h * (1 - t) + (LOWER_WATER_Y - 1.35) * t;
+  if (loQ.dist < 20) {
+    const t = 1 - smoothstep(7.8, 20, loQ.dist);
+    h = h * (1 - t) + (LOWER_WATER_Y - 1.95) * t;
   }
 
   // 3. Identify bridge spans so carved river channel stays OPEN beneath bridge decks!
   const inBridgeGap =
-    (loQ.dist < 7.5 && Math.abs(z + 8) < 8.5) || // leg2_risky waterfall bridge gorge
-    (loQ.dist < 7.5 && Math.abs(z - 30) < 7.5); // leg2_safe lower timber bridge crossing
+    (loQ.dist < 9.5 && Math.abs(z + 8) < 9.0) || // leg2_risky waterfall bridge gorge
+    (loQ.dist < 9.5 && Math.abs(z - 30) < 8.5); // leg2_safe lower timber bridge crossing
 
   // 4. Carve smooth roadbeds (keep gorge open where bridges span the river)
   let roadDist = Infinity;
@@ -174,7 +181,11 @@ export function evalTerrainAt(
     }
   }
 
-  // Keep shoreline dock apron around basecamp (x=20..36, z=108..124) smoothly sloping to water
+  // Keep bear riverbank shelf level against surrounding road/river shoulders
+  if (bearShelfW > 0.72) {
+    h = h * (1 - smoothstep(0.72, 0.96, bearShelfW)) + 4.4 * smoothstep(0.72, 0.96, bearShelfW);
+  }
+
   const finalH = Math.max(0.0, h);
   return { height: finalH, roadDist, nearestRoadTier, riverDist, mudWeight, inBridgeGap };
 }

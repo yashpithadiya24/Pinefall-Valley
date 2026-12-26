@@ -1,14 +1,22 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { HERO_ASSET_MANIFEST } from "../map/ValleyAssets.ts";
+import { createAtmosphereEffects, type AtmosphereSystem } from "./AtmosphereEffects.ts";
 import { VALLEY_CAMERA_PRESETS } from "./CameraPresets.ts";
 import { createLightingRig } from "./LightingRig.ts";
+import type { EnhancedWater } from "./MaterialEnhancer.ts";
 import { TurntableGallery } from "./TurntableGallery.ts";
 import { ValleySceneLoader } from "./ValleySceneLoader.ts";
 import { ViewerHud } from "./ViewerHud.ts";
 
 export class ViewerApp {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly composer: EffectComposer;
+  private readonly bloomPass: UnrealBloomPass;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
@@ -17,7 +25,10 @@ export class ViewerApp {
   private readonly gallery: TurntableGallery;
   private readonly hud: ViewerHud;
   private valleyGroup: THREE.Group | null = null;
+  private atmosphere: AtmosphereSystem | null = null;
+  private water: EnhancedWater | null = null;
   private mode: "valley" | "gallery" = "valley";
+  private bloomEnabled = true;
   private lerpGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private lastTime = performance.now();
   private fpsAccum = 0;
@@ -30,22 +41,26 @@ export class ViewerApp {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 650);
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 900);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.49;
-
-    // Cancel preset lerp immediately when the user grabs the camera
     this.controls.addEventListener("start", () => {
       this.lerpGoal = null;
     });
 
-    this.lighting = createLightingRig(this.scene);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.34, 0.92);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    this.lighting = createLightingRig(this.scene, this.renderer);
     this.gallery = new TurntableGallery(this.loader);
     this.gallery.group.visible = false;
     this.scene.add(this.gallery.group);
@@ -55,6 +70,9 @@ export class ViewerApp {
       onPreset: (id) => this.goToPreset(id),
       onAssetSelect: (p) => void this.selectAsset(p),
       onSpinToggle: (s) => this.gallery.setSpin(s),
+      onBloomToggle: (enabled) => {
+        this.bloomEnabled = enabled;
+      },
     });
 
     this.jumpToPreset("overview");
@@ -69,6 +87,9 @@ export class ViewerApp {
     try {
       const loaded = await this.loader.loadValley((msg) => this.hud.setLoading(msg));
       this.valleyGroup = loaded.group;
+      this.water = loaded.water;
+      this.atmosphere = createAtmosphereEffects(loaded.layout.river.waterfallPoint);
+      this.scene.add(this.atmosphere.group);
       this.scene.add(loaded.group);
       this.loadedModels = loaded.loadedModelCount;
       this.hud.setLoading(null);
@@ -82,6 +103,7 @@ export class ViewerApp {
     this.mode = mode;
     this.lighting.setMode(mode);
     if (this.valleyGroup) this.valleyGroup.visible = mode === "valley";
+    if (this.atmosphere) this.atmosphere.group.visible = mode === "valley";
     this.gallery.group.visible = mode === "gallery";
     if (mode === "valley") {
       this.controls.maxDistance = 320;
@@ -139,6 +161,8 @@ export class ViewerApp {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+    this.bloomPass.setSize(w, h);
   }
 
   private tick(): void {
@@ -157,9 +181,19 @@ export class ViewerApp {
       }
     }
 
-    if (this.mode === "gallery") this.gallery.update(dt);
+    if (this.mode === "valley") {
+      this.water?.update(dt);
+      this.atmosphere?.update(dt);
+    } else {
+      this.gallery.update(dt);
+    }
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+
+    if (this.bloomEnabled) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     this.fpsAccum += dt;
     this.fpsFrames += 1;

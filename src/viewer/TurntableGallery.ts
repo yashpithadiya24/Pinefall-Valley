@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { assetDisplayName, isSpecialNodeName } from "./CameraPresets.ts";
+import { enhanceModelMaterials } from "./MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "./ValleySceneLoader.ts";
 
 export interface AssetInspectionInfo {
@@ -68,10 +69,14 @@ export class TurntableGallery {
         meshes += 1;
         obj.castShadow = true;
         obj.receiveShadow = true;
+        if (obj.material instanceof THREE.MeshStandardMaterial) {
+          obj.material = obj.material.clone();
+        }
         const geo = obj.geometry;
         triangles += geo.index ? geo.index.count / 3 : geo.getAttribute("position").count / 3;
       }
     });
+    enhanceModelMaterials(model, { warmWindows: relPath.includes("ranger_outpost") });
 
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
