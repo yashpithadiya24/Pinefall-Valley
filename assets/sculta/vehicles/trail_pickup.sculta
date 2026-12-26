@@ -1,0 +1,304 @@
+# Pinefall Valley — Hero Land Vehicle 1: Trail Pickup (4x4)
+# Sculta axes (Z-up, meters): Front = -Y (exports to glTF +Z), Left = +X, Up = +Z (exports to glTF +Y)
+# Target envelope: ~4.20 m long x ~1.85 m wide x ~1.75 m tall, tires grounded flush at z = 0.0
+# Cargo bed inner floor: x in [-0.675, +0.675] (1.35 m), y in [0.43, 1.93] (1.50 m), floor z = 0.68 m
+
+# --- Shared Key Dimensions ---
+wb_f = -1.28          # front axle Y (front faces -Y)
+wb_r =  1.18          # rear axle Y
+r_w  =  0.38          # tire outer radius
+w_w  =  0.22          # tire width
+x_w  =  0.815         # wheel center X (tire inner +-0.705, outer +-0.925 -> 1.85 m)
+bed_floor_z = 0.68    # cargo bed floor height (exports to glTF cargo_bed_floor_y = 0.68)
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_yellow(m)    = m | mat("mustard_yellow", color=(0.90, 0.67, 0.19), metallic=0.08, roughness=0.38)
+def mat_teal(m)      = m | mat("slate_teal",     color=(0.24, 0.43, 0.48), metallic=0.08, roughness=0.48)
+def mat_charcoal(m)  = m | mat("charcoal",       color=(0.17, 0.18, 0.20), metallic=0.22, roughness=0.62)
+def mat_liner(m)     = m | mat("bed_liner",      color=(0.21, 0.22, 0.24), metallic=0.08, roughness=0.80)
+def mat_rubber(m)    = m | mat("tire_rubber",    color=(0.14, 0.14, 0.15), metallic=0.0,  roughness=0.86)
+def mat_rim(m)       = m | mat("wheel_rim",      color=(0.76, 0.78, 0.80), metallic=0.78, roughness=0.28)
+def mat_steel(m)     = m | mat("brushed_steel",  color=(0.64, 0.67, 0.71), metallic=0.82, roughness=0.32)
+def mat_glass(m)     = m | mat("window_glass",   color=(0.22, 0.35, 0.46), metallic=0.18, roughness=0.10)
+def mat_headlight(m) = m | mat("headlight",      color=(0.98, 0.94, 0.80), metallic=0.05, roughness=0.14, emissive=(0.45, 0.40, 0.22))
+def mat_amber(m)     = m | mat("amber_light",    color=(0.96, 0.56, 0.12), metallic=0.05, roughness=0.22, emissive=(0.30, 0.14, 0.02))
+def mat_taillight(m) = m | mat("tail_light",     color=(0.86, 0.16, 0.14), metallic=0.05, roughness=0.22, emissive=(0.30, 0.03, 0.03))
+
+# --- 1. Wheels (Separate named parts with center pivot, NO union with body) ---
+# Chunky notched off-road tread ring via 2D comprehension + closed hollow rim dish + 5 lugs.
+def _lug_r(i, rb, ro) = ro if (i % 4 == 1 or i % 4 == 2) else rb
+def _lug_f(i) = 0.0 if i % 4 == 0 else (0.10 if i % 4 == 1 else (0.46 if i % 4 == 2 else 0.56))
+def _lug_a(i, n) = 2 * pi * ((i // 4) + _lug_f(i)) / n
+def tread_ring(n, rb, ro) = [(_lug_r(i, rb, ro) * cos(_lug_a(i, n)), _lug_r(i, rb, ro) * sin(_lug_a(i, n))) for i in range(n * 4)]
+
+def make_wheel(side_sign) = (
+  extrude2d(tread_ring(10, 0.354, 0.380), -0.092, 0.092, holes=[circle2d(0.220, segs=14)])
+    | mat_rubber()
+    | smooth(45)
+    | add(
+        pipe(0.357, 0.198, 0.220, segs=14)
+          | mat_rubber()
+          | smooth(45)
+      )
+    | add(
+        pipe(0.215, 0.172, 0.198, segs=14)
+          | move(0, 0, 0.008 * side_sign)
+          | mat_rim()
+          | smooth(45)
+      )
+    | add(
+        cyl(0.202, 0.068, segs=14)
+          | move(0, 0, -0.028 * side_sign)
+          | mat_rim()
+          | smooth(45)
+      )
+    | add(
+        cyl(0.078, 0.085, segs=8)
+          | move(0, 0, 0.026 * side_sign)
+          | mat_steel()
+          | smooth(40)
+      )
+    | add(
+        [cyl(0.017, 0.042, segs=6)
+          | move(0.128 * cos(2 * pi * i / 5), 0.128 * sin(2 * pi * i / 5), 0.016 * side_sign)
+          | mat_charcoal()
+          | smooth(30)
+         for i in range(5)]
+      )
+    | rot(0, 90, 0)
+)
+
+# Check orientation: rot(0, 90, 0) maps local +Z to world +X.
+# So for left wheels (side = +1, outboard = +X) use side_sign = +1;
+# for right wheels (side = -1, outboard = -X) use side_sign = -1.
+wheel_fl = make_wheel( 1) | move( x_w, wb_f, r_w) | pivot("center") | group("trail_pickup")
+wheel_fr = make_wheel(-1) | move(-x_w, wb_f, r_w) | pivot("center") | group("trail_pickup")
+wheel_rl = make_wheel( 1) | move( x_w, wb_r, r_w) | pivot("center") | group("trail_pickup")
+wheel_rr = make_wheel(-1) | move(-x_w, wb_r, r_w) | pivot("center") | group("trail_pickup")
+
+# --- 2. Chassis Frame, Axles & Skid Plate ---
+_rail_l = box(0.12, 3.86, 0.15) | bevel(vertical, 0.015, segs=1) | move( 0.42, 0.0, 0.47)
+_rail_r = box(0.12, 3.86, 0.15) | bevel(vertical, 0.015, segs=1) | move(-0.42, 0.0, 0.47)
+_cross_f = box(0.96, 0.16, 0.12) | move(0, wb_f, 0.45)
+_cross_r = box(0.96, 0.16, 0.12) | move(0, wb_r, 0.45)
+_axle_f  = cyl(0.052, 1.38, segs=10, axis="x") | move(0, wb_f, r_w)
+_axle_r  = cyl(0.052, 1.38, segs=10, axis="x") | move(0, wb_r, r_w)
+_diff_f  = sphere(0.095, segs=10, rings=6) | move( 0.10, wb_f, r_w)
+_diff_r  = sphere(0.095, segs=10, rings=6) | move( 0.0,  wb_r, r_w)
+_exhaust = cyl(0.030, 1.85, segs=8, axis="y") | move(-0.34, 0.90, 0.44)
+
+chassis = union([_rail_l, _rail_r, _cross_f, _cross_r, _axle_f, _axle_r, _diff_f, _diff_r, _exhaust])
+  | mat_charcoal()
+  | smooth(35)
+  | intent("seated")
+  | group("trail_pickup")
+
+_skid_prof = fillet2d([
+  (-2.06, 0.44, 0.02),
+  (-1.84, 0.34, 0.02),
+  (-1.58, 0.34, 0.02),
+  (-1.58, 0.39, 0.01),
+  (-1.83, 0.39, 0.01),
+  (-2.02, 0.47, 0.01)
+], segs=2)
+skid_plate = extrude2d(_skid_prof, -0.44, 0.44, plane="yz")
+  | mat_steel()
+  | smooth(30)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 3. Contoured Body Shell (Hood + Cab + Pickup Bed Sides) ---
+# Wheel well cutout arch helper (cuts through lower body fenders cleanly around tires)
+_well_f = cyl(0.47, 2.20, segs=18, axis="x") | move(0, wb_f, r_w)
+_well_r = cyl(0.47, 2.20, segs=18, axis="x") | move(0, wb_r, r_w)
+_well_f_box = box(2.20, 0.94, 0.44) | move(0, wb_f, 0.22)
+_well_r_box = box(2.20, 0.94, 0.44) | move(0, wb_r, 0.22)
+
+# Lower body side profile (nose -2.02 to bed rear +2.02, rocker Z=0.46, beltline Z=1.12)
+_lower_prof = fillet2d([
+  (-2.02, 0.50, 0.05),
+  (-1.98, 1.02, 0.10),
+  (-0.78, 1.12, 0.08),
+  ( 2.02, 1.12, 0.05),
+  ( 2.02, 0.50, 0.05),
+  ( 1.94, 0.46, 0.04),
+  (-1.96, 0.46, 0.04)
+], segs=3)
+_body_base = extrude2d(_lower_prof, -0.825, 0.825, plane="yz")
+
+# Hood subtle raised power dome (sleek toy-craft chamfer)
+_dome_prof = fillet2d([
+  (-1.82, 1.05, 0.02),
+  (-1.74, 1.12, 0.04),
+  (-0.80, 1.155, 0.03),
+  (-0.80, 1.06, 0.02)
+], segs=2)
+_hood_dome = extrude2d(_dome_prof, -0.44, 0.44, plane="yz") | bevel(outer_rim, 0.012, segs=1)
+
+# Carve open cargo bed cavity: X in [-0.675, 0.675] (1.35 m), Y in [0.43, 1.93] (1.50 m), floor at Z = 0.68 m
+_bed_cut = box(1.35, 1.50, 0.60, z0=bed_floor_z) | move(0, 1.18, 0)
+
+# Carve recessed side well cavities slightly deeper on outer body so tires never clip
+_tire_clear_fl = cyl(0.45, 0.34, segs=18, axis="x") | move( 0.80, wb_f, r_w)
+_tire_clear_fr = cyl(0.45, 0.34, segs=18, axis="x") | move(-0.80, wb_f, r_w)
+_tire_clear_rl = cyl(0.45, 0.34, segs=18, axis="x") | move( 0.80, wb_r, r_w)
+_tire_clear_rr = cyl(0.45, 0.34, segs=18, axis="x") | move(-0.80, wb_r, r_w)
+
+# Rear wheel arches cut ONLY into outer side walls (|x| >= 0.685, keeping bed floor at +-0.675 solid!)
+_well_cut_rl = cyl(0.46, 0.28, segs=18, axis="x") | move( 0.825, wb_r, r_w)
+_well_cut_rr = cyl(0.46, 0.28, segs=18, axis="x") | move(-0.825, wb_r, r_w)
+_well_cut_rl_b = box(0.28, 0.92, 0.44) | move( 0.825, wb_r, 0.22)
+_well_cut_rr_b = box(0.28, 0.92, 0.44) | move(-0.825, wb_r, 0.22)
+
+body_lower = _body_base
+  | add(_hood_dome)
+  | cut(_bed_cut)
+  | cut(_well_f)
+  | cut(_well_f_box)
+  | cut(_well_cut_rl)
+  | cut(_well_cut_rr)
+  | cut(_well_cut_rl_b)
+  | cut(_well_cut_rr_b)
+  | mat_yellow()
+  | smooth(38)
+  | intent("seated")
+  | group("trail_pickup")
+
+# Cab greenhouse (lofted cleanly inward from beltline 1.56 m wide to roof 1.34 m wide)
+_cab_raw = loft([
+  (1.09, rect2d(1.56, 1.14, at=(0, -0.21), r=0.06, segs=3)),
+  (1.42, rect2d(1.46, 0.92, at=(0, -0.10), r=0.07, segs=3)),
+  (1.71, rect2d(1.34, 0.72, at=(0, -0.02), r=0.08, segs=3))
+])
+
+# Recessed window cutouts (windshield leans back -33 deg matching A-pillar!)
+_ws_cut = box(1.20, 0.24, 0.48) | rot(-33, 0, 0) | move(0, -0.585, 1.415)
+_rw_cut = box(1.14, 0.20, 0.38) | rot(2, 0, 0)   | move(0,  0.34, 1.425)
+_sw_cut_f = box(1.68, 0.45, 0.40) | move(0, -0.22, 1.41)
+_sw_cut_r = box(1.68, 0.25, 0.40) | move(0,  0.175, 1.41)
+
+cab_upper = _cab_raw
+  | cut(_ws_cut)
+  | cut(_rw_cut)
+  | cut(_sw_cut_f)
+  | cut(_sw_cut_r)
+  | mat_yellow()
+  | smooth(36)
+  | intent("seated")
+  | group("trail_pickup")
+
+# Roof cap trim (reaches Z = 1.75 m exact)
+_roof_cap = box(1.26, 0.66, 0.05, z0=1.70) | bevel(all, 0.018, segs=2) | move(0, -0.02, 0)
+roof_cap = _roof_cap
+  | mat_yellow()
+  | smooth(42)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 4. Recessed Tinted Windows ---
+_ws_glass = box(1.18, 0.06, 0.46) | rot(-33, 0, 0) | move(0, -0.53, 1.405)
+_rw_glass = box(1.12, 0.06, 0.37) | rot(2, 0, 0)   | move(0,  0.295, 1.425)
+_sw_glass_fl = box(0.06, 0.43, 0.38) | move( 0.685, -0.22, 1.41)
+_sw_glass_fr = box(0.06, 0.43, 0.38) | move(-0.685, -0.22, 1.41)
+_sw_glass_rl = box(0.06, 0.23, 0.38) | move( 0.685,  0.175, 1.41)
+_sw_glass_rr = box(0.06, 0.23, 0.38) | move(-0.685,  0.175, 1.41)
+
+windows = union([_ws_glass, _rw_glass, _sw_glass_fl, _sw_glass_fr, _sw_glass_rl, _sw_glass_rr])
+  | mat_glass()
+  | smooth(30)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 5. Cargo Bed Liner Floor (exact floor top Z = 0.68 m) + Bed Side Rail Caps ---
+_liner_base = box(1.348, 1.498, 0.025, z0=bed_floor_z - 0.025) | move(0, 1.18, 0)
+_liner_ribs = [box(0.032, 1.42, 0.010, z0=bed_floor_z) | move(-0.54 + i * 0.135, 1.18, 0) for i in range(9)]
+bed_liner = union([_liner_base] + _liner_ribs)
+  | mat_liner()
+  | flat()
+  | intent("seated")
+  | group("trail_pickup")
+
+_bed_cap_l = box(0.155, 1.66, 0.045, z0=1.10) | bevel(top_rim, 0.012, segs=1) | move( 0.75, 1.18, 0)
+_bed_cap_r = box(0.155, 1.66, 0.045, z0=1.10) | bevel(top_rim, 0.012, segs=1) | move(-0.75, 1.18, 0)
+_bed_cap_t = box(1.655, 0.105, 0.045, z0=1.10) | bevel(top_rim, 0.012, segs=1) | move(0, 1.97, 0)
+bed_caps = union([_bed_cap_l, _bed_cap_r, _bed_cap_t])
+  | mat_charcoal()
+  | smooth(30)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 6. Muted Teal Flared Wheel-Arch Trim & Lower Rocker Accents ---
+def make_flare(y_pos, x_sign) = (
+  pipe(0.515, 0.435, 0.14, segs=22)
+    | intersect(box(0.62, 1.12, 0.24) | move(-0.31, 0, 0))
+    | rot(0, 90, 0)
+    | move(x_sign * 0.855, y_pos, r_w)
+)
+
+_flare_fl = make_flare(wb_f,  1)
+_flare_fr = make_flare(wb_f, -1)
+_flare_rl = make_flare(wb_r,  1)
+_flare_rr = make_flare(wb_r, -1)
+
+# Rocker accent trim panels between wheel arches
+_rocker_l = box(0.06, 1.46, 0.14) | bevel(all, 0.015, segs=1) | move( 0.825, -0.05, 0.54)
+_rocker_r = box(0.06, 1.46, 0.14) | bevel(all, 0.015, segs=1) | move(-0.825, -0.05, 0.54)
+
+# Rear quarter lower accents behind rear wheels
+_rear_acc_l = box(0.05, 0.34, 0.13) | bevel(all, 0.012, segs=1) | move( 0.825, 1.84, 0.54)
+_rear_acc_r = box(0.05, 0.34, 0.13) | bevel(all, 0.012, segs=1) | move(-0.825, 1.84, 0.54)
+
+# Front lower apron accent
+_front_acc_l = box(0.05, 0.24, 0.12) | bevel(all, 0.012, segs=1) | move( 0.825, -1.87, 0.55)
+_front_acc_r = box(0.05, 0.24, 0.12) | bevel(all, 0.012, segs=1) | move(-0.825, -1.87, 0.55)
+
+teal_trim = union([_flare_fl, _flare_fr, _flare_rl, _flare_rr, _rocker_l, _rocker_r, _rear_acc_l, _rear_acc_r, _front_acc_l, _front_acc_r])
+  | mat_teal()
+  | smooth(38)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 7. Dark Charcoal Bumpers, Grille, Side Mirrors, Door Handles & Tailgate Latch ---
+_bumper_f = box(1.82, 0.18, 0.18) | bevel(all, 0.030, segs=2) | move(0, -2.01, 0.49)
+_bumper_r = box(1.82, 0.17, 0.16) | bevel(all, 0.025, segs=2) | move(0,  2.015, 0.49)
+_grille_bg = box(0.96, 0.08, 0.28) | bevel(all, 0.018, segs=1) | move(0, -1.995, 0.80)
+_grille_bars = [box(0.88, 0.04, 0.024) | move(0, -2.035, 0.72 + i * 0.08) for i in range(3)]
+_mirror_arm_l = box(0.14, 0.035, 0.035) | move( 0.81, -0.52, 1.19)
+_mirror_arm_r = box(0.14, 0.035, 0.035) | move(-0.81, -0.52, 1.19)
+_mirror_hd_l  = box(0.10, 0.075, 0.13) | bevel(all, 0.015, segs=1) | move( 0.875, -0.50, 1.22)
+_mirror_hd_r  = box(0.10, 0.075, 0.13) | bevel(all, 0.015, segs=1) | move(-0.875, -0.50, 1.22)
+_handle_l = box(0.035, 0.14, 0.035) | move( 0.835, 0.12, 0.99)
+_handle_r = box(0.035, 0.14, 0.035) | move(-0.835, 0.12, 0.99)
+_tg_handle = box(0.18, 0.035, 0.055) | move(0, 2.028, 0.98)
+_tg_seam_l = box(0.015, 0.02, 0.44) | move( 0.66, 2.020, 0.88)
+_tg_seam_r = box(0.015, 0.02, 0.44) | move(-0.66, 2.020, 0.88)
+
+dark_trim = union([
+  _bumper_f, _bumper_r, _grille_bg,
+  _mirror_arm_l, _mirror_arm_r, _mirror_hd_l, _mirror_hd_r,
+  _handle_l, _handle_r, _tg_handle, _tg_seam_l, _tg_seam_r
+] + _grille_bars)
+  | mat_charcoal()
+  | smooth(32)
+  | intent("seated")
+  | group("trail_pickup")
+
+# --- 8. Lights (Headlights, Amber Turn Signals, Red Taillights) ---
+_hl_l = box(0.24, 0.06, 0.15) | bevel(all, 0.015, segs=1) | move( 0.60, -2.005, 0.84)
+_hl_r = box(0.24, 0.06, 0.15) | bevel(all, 0.015, segs=1) | move(-0.60, -2.005, 0.84)
+headlights = union([_hl_l, _hl_r]) | mat_headlight() | smooth(30) | intent("seated") | group("trail_pickup")
+
+_ts_l = box(0.22, 0.06, 0.075) | bevel(all, 0.010, segs=1) | move( 0.60, -2.005, 0.71)
+_ts_r = box(0.22, 0.06, 0.075) | bevel(all, 0.010, segs=1) | move(-0.60, -2.005, 0.71)
+turn_signals = union([_ts_l, _ts_r]) | mat_amber() | smooth(30) | intent("seated") | group("trail_pickup")
+
+_tl_l = box(0.11, 0.05, 0.24) | bevel(all, 0.012, segs=1) | move( 0.745, 2.015, 0.88)
+_tl_r = box(0.11, 0.05, 0.24) | bevel(all, 0.012, segs=1) | move(-0.745, 2.015, 0.88)
+taillights = union([_tl_l, _tl_r]) | mat_taillight() | smooth(30) | intent("seated") | group("trail_pickup")
+
+# --- Spatial Contracts ---
+assert grounded(wheel_fl, z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr, z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl, z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr, z=0.0, tol=0.002), "wheel_rr must touch z=0"
+assert abs(size_z(wheel_fl) - 2.0 * r_w) < 0.01, "Tire diameter check"

@@ -1,0 +1,357 @@
+# Pinefall Valley — Hero Land Vehicle 2: Mud Buggy (4x4 Open-Top Off-Roader)
+# Sculta axes (Z-up, meters): Front = -Y (exports to glTF +Z), Left = +X, Up = +Z (exports to glTF +Y)
+# Target envelope: ~3.80 m long x ~1.95 m wide x ~1.75 m tall, tires grounded flush at z = 0.0
+# Higher ground clearance than pickup: tub rocker bottom z = 0.56 m (vs pickup 0.46 m)
+# Rear utility rack floor: x in [-0.56, +0.56] (1.12 m), y in [0.76, 1.50] (0.74 m), floor z = 0.72 m
+
+# --- Shared Key Dimensions ---
+wb_f = -1.22          # front axle Y (front faces -Y)
+wb_r =  1.08          # rear axle Y
+r_w  =  0.44          # oversized mud tire outer radius
+w_w  =  0.28          # wide mud tire width
+x_w  =  0.825         # wheel center X (tire inner +-0.685, outer +-0.965)
+rack_floor_z = 0.72   # rear utility rack inner floor height
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_olive(m)     = m | mat("olive_green",   color=(0.30, 0.44, 0.24), metallic=0.06, roughness=0.46)
+def mat_olive_dk(m)  = m | mat("olive_dark",    color=(0.22, 0.33, 0.18), metallic=0.06, roughness=0.52)
+def mat_charcoal(m)  = m | mat("charcoal",      color=(0.15, 0.16, 0.18), metallic=0.26, roughness=0.58)
+def mat_rubber(m)    = m | mat("tire_rubber",   color=(0.13, 0.13, 0.14), metallic=0.0,  roughness=0.88)
+def mat_rim(m)       = m | mat("wheel_rim",     color=(0.72, 0.74, 0.77), metallic=0.76, roughness=0.32)
+def mat_steel(m)     = m | mat("brushed_steel", color=(0.64, 0.67, 0.71), metallic=0.84, roughness=0.30)
+def mat_cable(m)     = m | mat("winch_cable",   color=(0.45, 0.47, 0.50), metallic=0.75, roughness=0.45)
+def mat_seat(m)      = m | mat("saddle_tan",    color=(0.58, 0.38, 0.22), metallic=0.0,  roughness=0.72)
+def mat_glass(m)     = m | mat("window_glass",  color=(0.22, 0.36, 0.46), metallic=0.18, roughness=0.10)
+def mat_headlight(m) = m | mat("headlight",     color=(0.98, 0.94, 0.80), metallic=0.05, roughness=0.14, emissive=(0.48, 0.42, 0.24))
+def mat_amber(m)     = m | mat("amber_light",   color=(0.96, 0.56, 0.12), metallic=0.05, roughness=0.22, emissive=(0.30, 0.14, 0.02))
+def mat_taillight(m) = m | mat("tail_light",    color=(0.86, 0.16, 0.14), metallic=0.05, roughness=0.22, emissive=(0.30, 0.03, 0.03))
+
+# --- 1. Oversized Knobby Mud Tires (Separate named parts with center pivot) ---
+def _lug_r(i, rb, ro) = ro if (i % 4 == 1 or i % 4 == 2) else rb
+def _lug_f(i) = 0.0 if i % 4 == 0 else (0.12 if i % 4 == 1 else (0.46 if i % 4 == 2 else 0.58))
+def _lug_a(i, n) = 2 * pi * ((i // 4) + _lug_f(i)) / n
+def tread_ring(n, rb, ro) = [(_lug_r(i, rb, ro) * cos(_lug_a(i, n)), _lug_r(i, rb, ro) * sin(_lug_a(i, n))) for i in range(n * 4)]
+
+# Aggressive dual-depth mud tread (4.2 cm deep knobby lugs!)
+def make_mud_wheel(side_sign) = (
+  extrude2d(tread_ring(10, 0.398, 0.440), -0.122, 0.122, holes=[circle2d(0.240, segs=12)])
+    | mat_rubber()
+    | smooth(45)
+    | add(
+        pipe(0.402, 0.212, 0.280, segs=12)
+          | mat_rubber()
+          | smooth(45)
+      )
+    | add(
+        pipe(0.232, 0.180, 0.220, segs=12)
+          | move(0, 0, 0.015 * side_sign)
+          | mat_rim()
+          | smooth(45)
+      )
+    | add(
+        cyl(0.218, 0.075, segs=12)
+          | move(0, 0, -0.028 * side_sign)
+          | mat_charcoal()
+          | smooth(42)
+      )
+    | add(
+        cyl(0.088, 0.105, segs=8)
+          | move(0, 0, 0.032 * side_sign)
+          | mat_steel()
+          | smooth(38)
+      )
+    | add(
+        [cyl(0.019, 0.048, segs=6)
+          | move(0.142 * cos(2 * pi * i / 5), 0.142 * sin(2 * pi * i / 5), 0.022 * side_sign)
+          | mat_steel()
+          | smooth(30)
+         for i in range(5)]
+      )
+    | rot(0, 90, 0)
+)
+
+wheel_fl = make_mud_wheel( 1) | move( x_w, wb_f, r_w) | pivot("center") | group("mud_buggy")
+wheel_fr = make_mud_wheel(-1) | move(-x_w, wb_f, r_w) | pivot("center") | group("mud_buggy")
+wheel_rl = make_mud_wheel( 1) | move( x_w, wb_r, r_w) | pivot("center") | group("mud_buggy")
+wheel_rr = make_mud_wheel(-1) | move(-x_w, wb_r, r_w) | pivot("center") | group("mud_buggy")
+
+# --- 2. High-Clearance Ladder Frame, Solid Axles, Skid Plate & Suspension Links ---
+_rail_l = box(0.11, 3.24, 0.14) | move( 0.40, -0.04, 0.54)
+_rail_r = box(0.11, 3.24, 0.14) | move(-0.40, -0.04, 0.54)
+_cross_f = box(0.90, 0.14, 0.12) | move(0, wb_f, 0.52)
+_cross_r = box(0.90, 0.14, 0.12) | move(0, wb_r, 0.52)
+_axle_f  = cyl(0.055, 1.38, segs=10, axis="x") | move(0, wb_f, r_w)
+_axle_r  = cyl(0.055, 1.38, segs=10, axis="x") | move(0, wb_r, r_w)
+_diff_f  = sphere(0.105, segs=10, rings=6) | move( 0.10, wb_f, r_w)
+_diff_r  = sphere(0.105, segs=10, rings=6) | move( 0.0,  wb_r, r_w)
+# Coil-over struts linking axle to frame
+_strut_fl = cyl(0.038, 0.30, segs=8) | move( 0.56, wb_f, 0.57)
+_strut_fr = cyl(0.038, 0.30, segs=8) | move(-0.56, wb_f, 0.57)
+_strut_rl = cyl(0.038, 0.30, segs=8) | move( 0.56, wb_r, 0.57)
+_strut_rr = cyl(0.038, 0.30, segs=8) | move(-0.56, wb_r, 0.57)
+
+chassis = union([
+  _rail_l, _rail_r, _cross_f, _cross_r,
+  _axle_f, _axle_r, _diff_f, _diff_r,
+  _strut_fl, _strut_fr, _strut_rl, _strut_rr
+])
+  | mat_charcoal()
+  | smooth(32)
+  | intent("seated")
+  | group("mud_buggy")
+
+_skid_prof = fillet2d([
+  (-1.82, 0.52, 0.02),
+  (-1.60, 0.41, 0.02),
+  (-1.38, 0.41, 0.02),
+  (-1.38, 0.46, 0.01),
+  (-1.59, 0.46, 0.01),
+  (-1.78, 0.56, 0.01)
+], segs=2)
+skid_plate = extrude2d(_skid_prof, -0.36, 0.36, plane="yz")
+  | mat_steel()
+  | smooth(30)
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 3. Forest/Olive Green Boxy Off-Road Tub, Flat Hood & Rear Cargo Bay ---
+# Side profile: nose at -1.62, flat hood -1.62..-0.60 (Z=1.10), low open door sill -0.52..+0.44 (Z=0.86),
+# rear quarters +0.44..+1.58 (Z=1.08), high tub bottom Z=0.56 m!
+_tub_prof = fillet2d([
+  (-1.62, 0.62, 0.05),
+  (-1.62, 1.07, 0.06),
+  (-0.58, 1.11, 0.04),
+  (-0.58, 0.88, 0.03),
+  ( 0.38, 0.88, 0.03),
+  ( 0.52, 1.06, 0.04),
+  ( 1.58, 1.06, 0.05),
+  ( 1.58, 0.62, 0.05),
+  ( 1.48, 0.56, 0.04),
+  (-1.54, 0.56, 0.04)
+], segs=2)
+_tub_raw = extrude2d(_tub_prof, -0.66, 0.66, plane="yz")
+
+# Open cabin cutout (X in [-0.56, +0.56], Y in [-0.54, +0.72], floor Z=0.68)
+_cab_cut = box(1.12, 1.26, 0.60, z0=0.68) | move(0, 0.09, 0)
+# Rear utility rack cutout (X in [-0.56, +0.56], Y in [+0.76, +1.50], floor Z=0.72)
+_rack_cut = box(1.12, 0.74, 0.50, z0=rack_floor_z) | move(0, 1.13, 0)
+# Vertical-slotted front grille openings (7 classic Jeep slots carved into nose!)
+_slot_cuts = [box(0.062, 0.14, 0.28) | move(-0.285 + i * 0.095, -1.60, 0.87) for i in range(7)]
+
+# Slight bevel/chamfer hood top panel raised slightly for crisp toy-craft read
+_hood_top = box(1.10, 0.94, 0.045, z0=1.09) | bevel(top_rim, 0.020, segs=1) | move(0, -1.11, 0)
+
+body_tub = _tub_raw
+  | add(_hood_top)
+  | cut(_cab_cut)
+  | cut(_rack_cut)
+  | cut(_slot_cuts)
+  | mat_olive()
+  | smooth(36)
+  | intent("seated")
+  | group("mud_buggy")
+
+# Dark radiator mesh backing directly behind vertical grille slots
+radiator = box(0.74, 0.05, 0.31) | move(0, -1.535, 0.87)
+  | mat_charcoal()
+  | flat()
+  | intent("seated")
+  | group("mud_buggy")
+
+# Subtle dark olive cowl/hood vent louvers & hood latches
+_vent_l = box(0.24, 0.04, 0.025) | move(0, -0.78, 1.14)
+_vent_r = box(0.24, 0.04, 0.025) | move(0, -0.86, 1.14)
+_latch_l = box(0.04, 0.09, 0.045) | move( 0.52, -1.42, 1.09)
+_latch_r = box(0.04, 0.09, 0.045) | move(-0.52, -1.42, 1.09)
+hood_details = union([_vent_l, _vent_r, _latch_l, _latch_r])
+  | mat_charcoal()
+  | flat()
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 4. Charcoal Flared Flat-Top Mud Fenders & Side Rocker Guards ---
+def make_mud_fender(y_pos, x_sign, flare_w, top_z) = (
+  extrude2d(
+    fillet2d([
+      (y_pos - 0.54, 0.62, 0.04),
+      (y_pos - 0.44, top_z, 0.05),
+      (y_pos + 0.44, top_z, 0.05),
+      (y_pos + 0.54, 0.62, 0.04),
+      (y_pos + 0.46, 0.62, 0.02),
+      (y_pos + 0.38, top_z - 0.06, 0.03),
+      (y_pos - 0.38, top_z - 0.06, 0.03),
+      (y_pos - 0.46, 0.62, 0.02)
+    ], segs=2),
+    0.635 if x_sign > 0 else -(0.635 + flare_w),
+    (0.635 + flare_w) if x_sign > 0 else -0.635,
+    plane="yz"
+  )
+)
+
+_fend_fl = make_mud_fender(wb_f,  1, 0.34, 1.01)
+_fend_fr = make_mud_fender(wb_f, -1, 0.34, 1.01)
+_fend_rl = make_mud_fender(wb_r,  1, 0.34, 1.01)
+_fend_rr = make_mud_fender(wb_r, -1, 0.34, 1.01)
+
+_rock_rail_l = box(0.11, 1.24, 0.07) | bevel(all, 0.015, segs=1) | move( 0.70, -0.07, 0.575)
+_rock_rail_r = box(0.11, 1.24, 0.07) | bevel(all, 0.015, segs=1) | move(-0.70, -0.07, 0.575)
+
+mud_fenders = union([_fend_fl, _fend_fr, _fend_rl, _fend_rr, _rock_rail_l, _rock_rail_r])
+  | mat_charcoal()
+  | smooth(32)
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 5. Heavy Front Steel Winch Bumper + Spool Drum + Rear Bumper ---
+_fbumper_main = box(1.28, 0.18, 0.18) | bevel(all, 0.028, segs=2) | move(0, -1.74, 0.61)
+_fbumper_stinger = tube([
+  (-0.34, -1.77, 0.68),
+  (-0.26, -1.86, 0.90),
+  ( 0.26, -1.86, 0.90),
+  ( 0.34, -1.77, 0.68)
+], r=0.032, segs=8)
+_winch_plate = box(0.46, 0.18, 0.04) | move(0, -1.70, 0.71)
+_winch_side_l = box(0.045, 0.16, 0.14) | move( 0.18, -1.71, 0.77)
+_winch_side_r = box(0.045, 0.16, 0.14) | move(-0.18, -1.71, 0.77)
+_shackle_l = box(0.055, 0.08, 0.075) | move( 0.44, -1.84, 0.61)
+_shackle_r = box(0.055, 0.08, 0.075) | move(-0.44, -1.84, 0.61)
+_rbumper_main = box(1.48, 0.15, 0.16) | bevel(all, 0.024, segs=2) | move(0, 1.63, 0.61)
+_hitch = box(0.11, 0.14, 0.10) | move(0, 1.72, 0.56)
+_spare_mount = box(0.24, 0.14, 0.24) | move(0, 1.62, 1.02)
+
+bumpers = union([
+  _fbumper_main, _fbumper_stinger, _winch_plate,
+  _winch_side_l, _winch_side_r, _shackle_l, _shackle_r,
+  _rbumper_main, _hitch, _spare_mount
+])
+  | mat_charcoal()
+  | smooth(32)
+  | intent("seated")
+  | group("mud_buggy")
+
+# Winch spool drum with cable ribs & fairlead
+_winch_drum = cyl(0.068, 0.31, segs=10, axis="x") | move(0, -1.71, 0.77)
+_winch_ribs = [cyl(0.074, 0.024, segs=10, axis="x") | move(-0.08 + i * 0.08, -1.71, 0.77) for i in range(3)]
+_fairlead   = box(0.28, 0.04, 0.085) | move(0, -1.825, 0.625)
+winch_spool = union([_winch_drum, _fairlead] + _winch_ribs)
+  | mat_cable()
+  | smooth(38)
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 6. Upright Windshield Frame, Tinted Glass & Tubular Roll-Cage (apex Z = 1.75 m) ---
+# Frame rakes slightly back from (y=-0.62, z=1.10) to (y=-0.42, z=1.70)
+_ws_outer = box(1.30, 0.085, 0.64) | bevel(all, 0.020, segs=1) | rot(-18, 0, 0) | move(0, -0.52, 1.39)
+_ws_hole  = box(1.10, 0.18, 0.44) | rot(-18, 0, 0) | move(0, -0.52, 1.40)
+windshield_frame = _ws_outer | cut(_ws_hole)
+  | mat_olive_dk()
+  | smooth(32)
+  | intent("seated")
+  | group("mud_buggy")
+
+windshield_glass = box(1.12, 0.032, 0.46) | rot(-18, 0, 0) | move(0, -0.52, 1.40)
+  | mat_glass()
+  | smooth(30)
+  | intent("seated")
+  | group("mud_buggy")
+
+# Tubular roll-cage (outer radius 0.034 -> centerline at Z=1.716 reaches exact 1.75 m!)
+_cage_l = tube([
+  ( 0.56, -0.43, 1.66),
+  ( 0.56, -0.35, 1.716),
+  ( 0.56,  0.52, 1.716),
+  ( 0.56,  0.60, 1.64),
+  ( 0.56,  0.60, 0.96)
+], r=0.034, segs=6)
+_cage_r = tube([
+  (-0.56, -0.43, 1.66),
+  (-0.56, -0.35, 1.716),
+  (-0.56,  0.52, 1.716),
+  (-0.56,  0.60, 1.64),
+  (-0.56,  0.60, 0.96)
+], r=0.034, segs=6)
+_cage_rear_l = tube([( 0.56, 0.56, 1.68), ( 0.56, 1.42, 1.04)], r=0.030, segs=6)
+_cage_rear_r = tube([(-0.56, 0.56, 1.68), (-0.56, 1.42, 1.04)], r=0.030, segs=6)
+_cage_top_f  = cyl(0.034, 1.12, segs=6, axis="x") | move(0, -0.35, 1.716)
+_cage_top_r  = cyl(0.034, 1.12, segs=6, axis="x") | move(0,  0.52, 1.716)
+_cage_cross  = cyl(0.030, 1.12, segs=6, axis="x") | move(0,  0.60, 1.08)
+# Rear rack side rails (low tubular cargo basket)
+_rack_l = tube([( 0.58, 0.72, 1.06), ( 0.58, 0.76, 1.24), ( 0.58, 1.48, 1.24), ( 0.58, 1.52, 1.04)], r=0.024, segs=6)
+_rack_r = tube([(-0.58, 0.72, 1.06), (-0.58, 0.76, 1.24), (-0.58, 1.48, 1.24), (-0.58, 1.52, 1.04)], r=0.024, segs=6)
+_rack_b = cyl(0.024, 1.16, segs=6, axis="x") | move(0, 1.48, 1.24)
+# Side mirrors mounted on windshield corners
+_mir_l = box(0.11, 0.06, 0.12) | bevel(all, 0.015, segs=1) | move( 0.72, -0.56, 1.26)
+_mir_r = box(0.11, 0.06, 0.12) | bevel(all, 0.015, segs=1) | move(-0.72, -0.56, 1.26)
+
+roll_cage = union([
+  _cage_l, _cage_r, _cage_rear_l, _cage_rear_r,
+  _cage_top_f, _cage_top_r, _cage_cross,
+  _rack_l, _rack_r, _rack_b, _mir_l, _mir_r
+])
+  | mat_charcoal()
+  | smooth(36)
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 7. Interior: Dashboard, Steering Wheel, Shifter & Twin Sculpted Bucket Seats ---
+_dash = box(1.12, 0.24, 0.24) | bevel(all, 0.025, segs=1) | move(0, -0.44, 0.99)
+_st_col = cyl(0.028, 0.36, segs=8) | rot(62, 0, 0) | move(0.30, -0.31, 1.00)
+_st_rim = torus(0.155, 0.024, segs=16, rings=8) | rot(62, 0, 0) | move(0.30, -0.16, 1.07)
+_st_sp1 = box(0.30, 0.028, 0.025) | rot(62, 0, 0) | move(0.30, -0.16, 1.07)
+_shifter = cyl(0.016, 0.26, segs=6) | rot(-14, 0, 0) | move(0.0, -0.12, 0.84)
+_knob = sphere(0.032, segs=8, rings=6) | move(0.0, -0.09, 0.97)
+interior_dash = union([_dash, _st_col, _st_rim, _st_sp1, _shifter, _knob])
+  | mat_charcoal()
+  | smooth(36)
+  | intent("seated")
+  | group("mud_buggy")
+
+def make_seat(xc) = (
+  union([
+    box(0.36, 0.34, 0.08) | move(xc, 0.14, 0.70),
+    box(0.42, 0.44, 0.11) | bevel(all, 0.025, segs=1) | move(xc, 0.14, 0.77),
+    box(0.075, 0.42, 0.15) | bevel(all, 0.018, segs=1) | move(xc - 0.19, 0.14, 0.82),
+    box(0.075, 0.42, 0.15) | bevel(all, 0.018, segs=1) | move(xc + 0.19, 0.14, 0.82),
+    box(0.40, 0.11, 0.48) | bevel(all, 0.025, segs=1) | rot(-14, 0, 0) | move(xc, 0.36, 1.03),
+    box(0.24, 0.095, 0.16) | bevel(all, 0.025, segs=1) | rot(-14, 0, 0) | move(xc, 0.43, 1.34)
+  ])
+)
+
+seats = union([make_seat(0.30), make_seat(-0.30)])
+  | mat_seat()
+  | smooth(36)
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 8. Rear Tailgate-Mounted Spare Tire (NOT named wheel_*!) ---
+spare_tire = make_mud_wheel(1)
+  | scale(0.868, 0.868, 0.868)
+  | rot(0, 0, 90)
+  | move(0, 1.775, 1.04)
+  | pivot("center")
+  | intent("seated")
+  | group("mud_buggy")
+
+# --- 9. Lights (Twin Round Headlights, Amber Corner Markers, Red Taillights) ---
+_hl_bez_l = cyl(0.125, 0.06, segs=16, axis="y") | move( 0.49, -1.61, 0.90)
+_hl_bez_r = cyl(0.125, 0.06, segs=16, axis="y") | move(-0.49, -1.61, 0.90)
+light_bezels = union([_hl_bez_l, _hl_bez_r]) | mat_charcoal() | smooth(36) | intent("seated") | group("mud_buggy")
+
+_hl_l = cyl(0.098, 0.05, segs=16, axis="y") | move( 0.49, -1.635, 0.90)
+_hl_r = cyl(0.098, 0.05, segs=16, axis="y") | move(-0.49, -1.635, 0.90)
+headlights = union([_hl_l, _hl_r]) | mat_headlight() | smooth(36) | intent("seated") | group("mud_buggy")
+
+_ts_l = cyl(0.042, 0.045, segs=12, axis="y") | move( 0.54, -1.625, 0.72)
+_ts_r = cyl(0.042, 0.045, segs=12, axis="y") | move(-0.54, -1.625, 0.72)
+turn_signals = union([_ts_l, _ts_r]) | mat_amber() | smooth(30) | intent("seated") | group("mud_buggy")
+
+_tl_l = box(0.14, 0.05, 0.19) | bevel(all, 0.015, segs=1) | move( 0.54, 1.59, 0.87)
+_tl_r = box(0.14, 0.05, 0.19) | bevel(all, 0.015, segs=1) | move(-0.54, 1.59, 0.87)
+taillights = union([_tl_l, _tl_r]) | mat_taillight() | smooth(30) | intent("seated") | group("mud_buggy")
+
+# --- Spatial Contracts ---
+assert grounded(wheel_fl, z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr, z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl, z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr, z=0.0, tol=0.002), "wheel_rr must touch z=0"
+assert abs(size_z(wheel_fl) - 2.0 * r_w) < 0.01, "Mud tire diameter check"

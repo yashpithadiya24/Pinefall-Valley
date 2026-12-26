@@ -1,0 +1,348 @@
+# Pinefall Valley — Hero Land Vehicle 3: Timber Cargo Truck (6x6 Heavy Hauler)
+# Sculta axes (Z-up, meters): Front = -Y (exports to glTF +Z), Left = +X, Up = +Z (exports to glTF +Y)
+# Target envelope: ~6.40 m long x ~2.25 m wide x ~2.55 m tall, 6 tires grounded flush at z = 0.0
+# Flatbed timber deck inner bounds: x in [-1.015, +1.015] (2.03 m), y in [-0.10, +3.16] (3.26 m), floor z = 1.08 m
+
+# --- Shared Key Dimensions ---
+wb_f  = -2.28         # front steering axle Y (front faces -Y)
+wb_r1 =  1.06         # tandem rear axle 1 Y
+wb_r2 =  2.18         # tandem rear axle 2 Y (1.12 m spacing -> 0.20 m gap between tires)
+r_w   =  0.46         # heavy-duty tire outer radius
+w_w   =  0.28         # tire width
+x_w   =  0.92         # wheel center X (tire inner +-0.78, outer +-1.06)
+deck_z = 1.14         # top surface of timber plank deck (6 cm clear above 0.92 m rear tires!)
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_red(m)       = m | mat("barn_red",      color=(0.68, 0.16, 0.15), metallic=0.08, roughness=0.38)
+def mat_red_dk(m)    = m | mat("barn_red_dark", color=(0.50, 0.12, 0.11), metallic=0.08, roughness=0.44)
+def mat_chrome(m)    = m | mat("chrome",        color=(0.82, 0.84, 0.86), metallic=0.92, roughness=0.18)
+def mat_steel(m)     = m | mat("brushed_steel", color=(0.64, 0.67, 0.70), metallic=0.82, roughness=0.32)
+def mat_iron(m)      = m | mat("dark_iron",     color=(0.18, 0.19, 0.21), metallic=0.38, roughness=0.56)
+def mat_plank(m)     = m | mat("timber_plank",  color=(0.74, 0.52, 0.30), metallic=0.0,  roughness=0.78)
+def mat_plank_dk(m)  = m | mat("timber_frame",  color=(0.56, 0.36, 0.20), metallic=0.0,  roughness=0.76)
+def mat_rubber(m)    = m | mat("tire_rubber",   color=(0.13, 0.13, 0.14), metallic=0.0,  roughness=0.88)
+def mat_rim(m)       = m | mat("wheel_rim",     color=(0.78, 0.80, 0.82), metallic=0.80, roughness=0.28)
+def mat_glass(m)     = m | mat("window_glass",  color=(0.22, 0.35, 0.46), metallic=0.18, roughness=0.10)
+def mat_headlight(m) = m | mat("headlight",     color=(0.98, 0.94, 0.80), metallic=0.05, roughness=0.14, emissive=(0.48, 0.42, 0.24))
+def mat_amber(m)     = m | mat("amber_light",   color=(0.96, 0.58, 0.12), metallic=0.05, roughness=0.22, emissive=(0.38, 0.18, 0.02))
+def mat_taillight(m) = m | mat("tail_light",    color=(0.86, 0.16, 0.14), metallic=0.05, roughness=0.22, emissive=(0.30, 0.03, 0.03))
+
+# --- 1. Six Heavy-Duty Wheels (1 front + 2 tandem rear axles, center pivot, NO body union) ---
+# Leaner segment count (12 lugs, 16-seg rim) so 6 separate wheels stay lean inside 250 KB budget!
+def _lug_r(i, rb, ro) = ro if (i % 4 == 1 or i % 4 == 2) else rb
+def _lug_f(i) = 0.0 if i % 4 == 0 else (0.10 if i % 4 == 1 else (0.48 if i % 4 == 2 else 0.58))
+def _lug_a(i, n) = 2 * pi * ((i // 4) + _lug_f(i)) / n
+def tread_ring(n, rb, ro) = [(_lug_r(i, rb, ro) * cos(_lug_a(i, n)), _lug_r(i, rb, ro) * sin(_lug_a(i, n))) for i in range(n * 4)]
+
+def make_truck_wheel(side_sign) = (
+  extrude2d(tread_ring(10, 0.428, 0.460), -0.120, 0.120, holes=[circle2d(0.255, segs=12)])
+    | mat_rubber()
+    | smooth(45)
+    | add(
+        pipe(0.432, 0.222, 0.280, segs=12)
+          | mat_rubber()
+          | smooth(45)
+      )
+    | add(
+        pipe(0.242, 0.188, 0.220, segs=12)
+          | move(0, 0, 0.015 * side_sign)
+          | mat_rim()
+          | smooth(45)
+      )
+    | add(
+        cyl(0.228, 0.075, segs=12)
+          | move(0, 0, -0.025 * side_sign)
+          | mat_rim()
+          | smooth(45)
+      )
+    | add(
+        cyl(0.095, 0.105, segs=8)
+          | move(0, 0, 0.030 * side_sign)
+          | mat_iron()
+          | smooth(36)
+      )
+    | add(
+        [cyl(0.019, 0.044, segs=6)
+          | move(0.150 * cos(2 * pi * i / 6), 0.150 * sin(2 * pi * i / 6), 0.020 * side_sign)
+          | mat_chrome()
+          | smooth(30)
+         for i in range(6)]
+      )
+    | rot(0, 90, 0)
+)
+
+wheel_fl  = make_truck_wheel( 1) | move( x_w, wb_f,  r_w) | pivot("center") | group("timber_truck")
+wheel_fr  = make_truck_wheel(-1) | move(-x_w, wb_f,  r_w) | pivot("center") | group("timber_truck")
+wheel_rl  = make_truck_wheel( 1) | move( x_w, wb_r1, r_w) | pivot("center") | group("timber_truck")
+wheel_rr  = make_truck_wheel(-1) | move(-x_w, wb_r1, r_w) | pivot("center") | group("timber_truck")
+wheel_rl2 = make_truck_wheel( 1) | move( x_w, wb_r2, r_w) | pivot("center") | group("timber_truck")
+wheel_rr2 = make_truck_wheel(-1) | move(-x_w, wb_r2, r_w) | pivot("center") | group("timber_truck")
+
+# --- 2. Heavy Ladder-Frame Chassis, Tandem Axles & Rear Bumper ---
+_rail_l = box(0.14, 6.08, 0.22) | move( 0.42, 0.06, 0.72)
+_rail_r = box(0.14, 6.08, 0.22) | move(-0.42, 0.06, 0.72)
+_cross_f  = box(0.96, 0.18, 0.18) | move(0, wb_f,  0.68)
+_cross_m  = box(0.96, 0.22, 0.18) | move(0, -0.32, 0.70)
+_cross_r1 = box(0.96, 0.18, 0.18) | move(0, wb_r1, 0.68)
+_cross_r2 = box(0.96, 0.18, 0.18) | move(0, wb_r2, 0.68)
+_axle_f   = cyl(0.062, 1.60, segs=8, axis="x") | move(0, wb_f,  r_w)
+_axle_r1  = cyl(0.065, 1.60, segs=8, axis="x") | move(0, wb_r1, r_w)
+_axle_r2  = cyl(0.065, 1.60, segs=8, axis="x") | move(0, wb_r2, r_w)
+_diff_r1  = sphere(0.115, segs=8, rings=6) | move(0, wb_r1, r_w)
+_diff_r2  = sphere(0.115, segs=8, rings=6) | move(0, wb_r2, r_w)
+_drive    = cyl(0.048, 2.38, segs=8, axis="y") | move(0, 1.00, 0.50)
+_rbumper  = box(2.08, 0.18, 0.20) | bevel(all, 0.025, segs=1) | move(0, 3.09, 0.70)
+_hitch    = box(0.14, 0.14, 0.12) | move(0, 3.16, 0.62)
+_mudflap_l = box(0.32, 0.04, 0.42) | move( 0.92, 2.74, 0.56)
+_mudflap_r = box(0.32, 0.04, 0.42) | move(-0.92, 2.74, 0.56)
+
+chassis = union([
+  _rail_l, _rail_r, _cross_f, _cross_m, _cross_r1, _cross_r2,
+  _axle_f, _axle_r1, _axle_r2, _diff_r1, _diff_r2, _drive,
+  _rbumper, _hitch, _mudflap_l, _mudflap_r
+])
+  | mat_iron()
+  | smooth(32)
+  | intent("seated")
+  | group("timber_truck")
+
+# --- 3. Crimson / Barn-Red Heavy Boxy Cab & Long Tapered Hood ---
+# Perfectly symmetric tapered hood: intersect side elevation profile with plan-view taper!
+_hood_side = extrude2d(
+  fillet2d([
+    (-2.96, 0.95, 0.04),
+    (-2.96, 1.59, 0.07),
+    (-1.60, 1.70, 0.06),
+    (-1.60, 0.95, 0.02)
+  ], segs=2),
+  -0.74, 0.74, plane="yz"
+)
+_hood_plan = extrude2d(
+  fillet2d([
+    (-0.59, -2.98, 0.06),
+    ( 0.59, -2.98, 0.06),
+    ( 0.72, -1.60, 0.04),
+    (-0.72, -1.60, 0.04)
+  ], segs=2),
+  0.90, 1.78, plane="xy"
+)
+_hood = _hood_side | intersect(_hood_plan)
+
+# Heavy boxy cab: Y in [-1.62, -0.34], width 1.88 m (+-0.94), Z in [0.90, 2.48]
+_cab_base = box(1.88, 1.28, 1.56, z0=0.90) | bevel(all, 0.06, segs=2) | move(0, -0.98, 0)
+_cab_visor = box(1.76, 0.24, 0.08) | bevel(all, 0.018, segs=1) | rot(18, 0, 0) | move(0, -1.66, 2.34)
+
+# Recessed cab window cutouts
+_ws_cut_l = box(0.76, 0.20, 0.56) | move( 0.43, -1.58, 1.98)
+_ws_cut_r = box(0.76, 0.20, 0.56) | move(-0.43, -1.58, 1.98)
+_sw_cut   = box(1.98, 0.80, 0.54) | move(0, -1.04, 1.98)
+_rw_cut   = box(1.26, 0.20, 0.42) | move(0, -0.34, 1.98)
+
+cab_body = _cab_base
+  | add(_cab_visor)
+  | cut(_ws_cut_l)
+  | cut(_ws_cut_r)
+  | cut(_sw_cut)
+  | cut(_rw_cut)
+  | mat_red()
+  | smooth(38)
+  | intent("seated")
+  | group("timber_truck")
+
+# Chunky front red wheel fenders sweeping over front tires (outer +-1.10 m)
+def make_front_fender(x_sign) = (
+  extrude2d(
+    fillet2d([
+      (-2.86, 0.64, 0.04),
+      (-2.72, 1.12, 0.08),
+      (-1.80, 1.14, 0.08),
+      (-1.60, 0.82, 0.04),
+      (-1.68, 0.82, 0.02),
+      (-1.88, 1.02, 0.04),
+      (-2.64, 1.00, 0.04),
+      (-2.76, 0.64, 0.02)
+    ], segs=2),
+    0.58 if x_sign > 0 else -1.09,
+    1.09 if x_sign > 0 else -0.58,
+    plane="yz"
+  )
+)
+
+_fend_fl = make_front_fender( 1)
+_fend_fr = make_front_fender(-1)
+
+# Side hood cowl cheeks linking fenders seamlessly to lower cab
+_cheek_l = box(0.28, 0.26, 0.34) | move( 0.72, -1.68, 1.05)
+_cheek_r = box(0.28, 0.26, 0.34) | move(-0.72, -1.68, 1.05)
+
+hood_and_fenders = union([_hood, _fend_fl, _fend_fr, _cheek_l, _cheek_r])
+  | mat_red()
+  | smooth(38)
+  | intent("seated")
+  | group("timber_truck")
+
+# Recessed tinted slate-blue cab windows
+_ws_gl_l = box(0.74, 0.06, 0.54) | move( 0.43, -1.52, 1.98)
+_ws_gl_r = box(0.74, 0.06, 0.54) | move(-0.43, -1.52, 1.98)
+_sw_gl_l = box(0.06, 0.78, 0.52) | move( 0.88, -1.04, 1.98)
+_sw_gl_r = box(0.06, 0.78, 0.52) | move(-0.88, -1.04, 1.98)
+_rw_gl   = box(1.24, 0.06, 0.40) | move(0, -0.40, 1.98)
+windows = union([_ws_gl_l, _ws_gl_r, _sw_gl_l, _sw_gl_r, _rw_gl])
+  | mat_glass()
+  | smooth(30)
+  | intent("seated")
+  | group("timber_truck")
+
+# --- 4. Brushed Chrome Grille, Bullbar Bumper, Exhaust Stacks, Fuel Tanks & Cab Steps ---
+# Radiator backing behind grille bars
+radiator = box(0.84, 0.06, 0.50) | move(0, -2.93, 1.27)
+  | mat_iron()
+  | flat()
+  | intent("seated")
+  | group("timber_truck")
+
+# Chrome vertical-bar grille surround + 7 crisp vertical bars
+_gr_outer = box(0.96, 0.08, 0.60) | bevel(all, 0.025, segs=1) | move(0, -2.96, 1.27)
+_gr_hole  = box(0.80, 0.16, 0.46) | move(0, -2.96, 1.27)
+_gr_frame = _gr_outer | cut(_gr_hole)
+_gr_bars  = [box(0.036, 0.045, 0.48) | move(-0.30 + i * 0.10, -2.98, 1.27) for i in range(7)]
+
+# Dual vertical chrome exhaust stacks behind cab (with curved turnout tips + heat shields)
+_ex_pipe_l = cyl(0.056, 1.56, segs=8) | move( 0.99, -0.26, 1.54)
+_ex_pipe_r = cyl(0.056, 1.56, segs=8) | move(-0.99, -0.26, 1.54)
+_ex_shld_l = cyl(0.072, 0.92, segs=8) | move( 0.99, -0.26, 1.48)
+_ex_shld_r = cyl(0.072, 0.92, segs=8) | move(-0.99, -0.26, 1.48)
+_ex_tip_l  = tube([( 0.99, -0.26, 2.28), ( 0.99, -0.22, 2.45), ( 0.99, -0.10, 2.50)], r=0.052, segs=6)
+_ex_tip_r  = tube([(-0.99, -0.26, 2.28), (-0.99, -0.22, 2.45), (-0.99, -0.10, 2.50)], r=0.052, segs=6)
+
+# Side cab mirror brackets & big vertical chrome truck mirrors (outer +-1.125 m = 2.25 m exact!)
+_mir_arm_l = box(0.20, 0.035, 0.035) | move( 0.99, -1.36, 2.12)
+_mir_arm_l2 = box(0.20, 0.035, 0.035) | move( 0.99, -1.36, 1.76)
+_mir_arm_r = box(0.20, 0.035, 0.035) | move(-0.99, -1.36, 2.12)
+_mir_arm_r2 = box(0.20, 0.035, 0.035) | move(-0.99, -1.36, 1.76)
+_mir_hd_l  = box(0.08, 0.09, 0.42) | bevel(all, 0.015, segs=1) | move( 1.085, -1.36, 1.94)
+_mir_hd_r  = box(0.08, 0.09, 0.42) | bevel(all, 0.015, segs=1) | move(-1.085, -1.36, 1.94)
+
+# Heavy front bullbar (frames outer edge of grille cleanly for crisp front read!)
+_bull_l = tube([( 0.62, -3.14, 0.72), ( 0.62, -3.16, 1.48), ( 0.48, -3.13, 1.56), (-0.48, -3.13, 1.56), (-0.62, -3.16, 1.48), (-0.62, -3.14, 0.72)], r=0.036, segs=6)
+_bull_bar1 = cyl(0.028, 1.24, segs=6, axis="x") | move(0, -3.16, 1.18)
+_bull_bar2 = cyl(0.028, 1.24, segs=6, axis="x") | move(0, -3.16, 0.94)
+_bull_vl   = box(0.052, 0.12, 0.78) | move( 0.56, -3.12, 1.14)
+_bull_vr   = box(0.052, 0.12, 0.78) | move(-0.56, -3.12, 1.14)
+
+chrome_trim = union([
+  _gr_frame,
+  _ex_pipe_l, _ex_pipe_r, _ex_shld_l, _ex_shld_r, _ex_tip_l, _ex_tip_r,
+  _mir_arm_l, _mir_arm_l2, _mir_arm_r, _mir_arm_r2, _mir_hd_l, _mir_hd_r,
+  _bull_l, _bull_bar1, _bull_bar2, _bull_vl, _bull_vr
+] + _gr_bars)
+  | mat_chrome()
+  | smooth(38)
+  | intent("seated")
+  | group("timber_truck")
+
+# Heavy front dark-iron bumper (Y front = -3.20 m exact -> 6.40 m total length!)
+_fbumper = box(2.14, 0.24, 0.30) | bevel(all, 0.032, segs=2) | move(0, -3.08, 0.68)
+_fstep_l = box(0.28, 0.56, 0.05) | move( 0.88, -1.24, 0.54)
+_fstep_r = box(0.28, 0.56, 0.05) | move(-0.88, -1.24, 0.54)
+_fstep_l2 = box(0.24, 0.56, 0.05) | move( 0.86, -1.24, 0.76)
+_fstep_r2 = box(0.24, 0.56, 0.05) | move(-0.86, -1.24, 0.76)
+# Fuel tank mounting straps
+_strap_l1 = pipe(0.228, 0.205, 0.045, segs=12) | rot(90, 0, 0) | move( 0.78, -0.78, 0.66)
+_strap_l2 = pipe(0.228, 0.205, 0.045, segs=12) | rot(90, 0, 0) | move( 0.78, -0.44, 0.66)
+_strap_r1 = pipe(0.228, 0.205, 0.045, segs=12) | rot(90, 0, 0) | move(-0.78, -0.78, 0.66)
+_strap_r2 = pipe(0.228, 0.205, 0.045, segs=12) | rot(90, 0, 0) | move(-0.78, -0.44, 0.66)
+# Door handles
+_dh_l = box(0.035, 0.16, 0.04) | move( 0.955, -0.66, 1.50)
+_dh_r = box(0.035, 0.16, 0.04) | move(-0.955, -0.66, 1.50)
+
+iron_hardware = union([
+  _fbumper, _fstep_l, _fstep_r, _fstep_l2, _fstep_r2,
+  _strap_l1, _strap_l2, _strap_r1, _strap_r2, _dh_l, _dh_r
+])
+  | mat_iron()
+  | smooth(32)
+  | intent("seated")
+  | group("timber_truck")
+
+# Cylindrical under-cab brushed-steel fuel tanks
+_tank_l = cyl(0.215, 0.86, segs=14, axis="y") | move( 0.78, -0.61, 0.66)
+_tank_r = cyl(0.215, 0.86, segs=14, axis="y") | move(-0.78, -0.61, 0.66)
+fuel_tanks = union([_tank_l, _tank_r])
+  | mat_steel()
+  | smooth(42)
+  | intent("seated")
+  | group("timber_truck")
+
+# --- 5. Long Heavy-Duty Rear Flatbed (Timber Plank Deck + Dark-Iron Stake Rails & Headboard) ---
+# Bed length Y in [-0.18, +3.20] (3.38 m), outer width 2.16 m (+-1.08), inner stake width 2.03 m (+-1.015), deck top Z = 1.14 m!
+_bed_sill_l = box(0.08, 3.38, 0.14) | move( 1.04, 1.51, 1.05)
+_bed_sill_r = box(0.08, 3.38, 0.14) | move(-1.04, 1.51, 1.05)
+_bed_sill_f = box(2.16, 0.08, 0.14) | move(0, -0.14, 1.05)
+_bed_sill_b = box(2.16, 0.08, 0.14) | move(0,  3.16, 1.05)
+_bed_sub    = box(2.02, 3.24, 0.10) | move(0, 1.51, 1.02)
+# Support cross-bolsters resting directly on chassis rails (narrower than tires so 0 wheel overlap!)
+_bolsters = [box(1.52, 0.12, 0.16) | move(0, 0.10 + i * 0.72, 0.90) for i in range(5)]
+
+# Headboard cab-protector rack (Y = -0.14, rising to Z = 2.30 m)
+_hb_posts = [box(0.068, 0.068, 1.24, z0=1.08) | move(-0.98 + i * 0.49, -0.14, 0) for i in range(5)]
+_hb_top   = box(2.06, 0.072, 0.072) | move(0, -0.14, 2.30)
+_hb_mid   = box(2.02, 0.055, 0.055) | move(0, -0.14, 1.72)
+
+# Side stake posts (4 heavy posts per side, inner face at X = +-1.015 -> 2.03 m clear width!)
+_stk_y = [0.22, 1.18, 2.14, 3.10]
+_stk_l = [box(0.055, 0.068, 0.96, z0=1.08) | move( 1.045, y, 0) for y in _stk_y]
+_stk_r = [box(0.055, 0.068, 0.96, z0=1.08) | move(-1.045, y, 0) for y in _stk_y]
+# Side horizontal stake rails (lower + upper bars keeping timber cargo securely cradled)
+_srail_l1 = box(0.042, 3.28, 0.055) | move( 1.045, 1.50, 1.44)
+_srail_l2 = box(0.042, 3.28, 0.055) | move( 1.045, 1.50, 1.94)
+_srail_r1 = box(0.042, 3.28, 0.055) | move(-1.045, 1.50, 1.44)
+_srail_r2 = box(0.042, 3.28, 0.055) | move(-1.045, 1.50, 1.94)
+
+flatbed_iron = union([
+  _bed_sill_l, _bed_sill_r, _bed_sill_f, _bed_sill_b, _bed_sub,
+  _hb_top, _hb_mid, _srail_l1, _srail_l2, _srail_r1, _srail_r2
+] + _bolsters + _hb_posts + _stk_l + _stk_r)
+  | mat_iron()
+  | flat()
+  | intent("seated")
+  | group("timber_truck")
+
+# Individual warm timber plank deck boards (9 planks, 0.21 m wide with 0.015 m dark gap, top Z = 1.08 m!)
+_planks = [
+  box(0.206, 3.24, 0.072, z0=deck_z - 0.072) | bevel(top_rim, 0.008, segs=1) | move(-0.90 + i * 0.225, 1.51, 0)
+  for i in range(9)
+]
+timber_deck = union(_planks)
+  | mat_plank()
+  | flat()
+  | intent("seated")
+  | group("timber_truck")
+
+# --- 6. Lights (Twin Round Headlights, 5 Amber Cab-Roof Clearance Lights, Turn Signals, Taillights) ---
+_hl_bez_l = cyl(0.125, 0.06, segs=14, axis="y") | move( 0.78, -2.79, 1.06)
+_hl_bez_r = cyl(0.125, 0.06, segs=14, axis="y") | move(-0.78, -2.79, 1.06)
+light_bezels = union([_hl_bez_l, _hl_bez_r]) | mat_chrome() | smooth(36) | intent("seated") | group("timber_truck")
+
+_hl_l = cyl(0.098, 0.05, segs=14, axis="y") | move( 0.78, -2.815, 1.06)
+_hl_r = cyl(0.098, 0.05, segs=14, axis="y") | move(-0.78, -2.815, 1.06)
+headlights = union([_hl_l, _hl_r]) | mat_headlight() | smooth(36) | intent("seated") | group("timber_truck")
+
+# 5 amber cab-roof clearance lights (apex Z = 2.55 m exact!) + front amber turn signals
+_roof_lights = [box(0.095, 0.09, 0.075, z0=2.475) | bevel(all, 0.015, segs=1) | move(-0.52 + i * 0.26, -1.42, 0) for i in range(5)]
+_ts_l = box(0.14, 0.05, 0.065) | move( 0.80, -2.82, 0.89)
+_ts_r = box(0.14, 0.05, 0.065) | move(-0.80, -2.82, 0.89)
+amber_lights = union(_roof_lights + [_ts_l, _ts_r]) | mat_amber() | smooth(30) | intent("seated") | group("timber_truck")
+
+_tl_l = box(0.22, 0.05, 0.11) | bevel(all, 0.012, segs=1) | move( 0.80, 3.185, 0.70)
+_tl_r = box(0.22, 0.05, 0.11) | bevel(all, 0.012, segs=1) | move(-0.80, 3.185, 0.70)
+taillights = union([_tl_l, _tl_r]) | mat_taillight() | smooth(30) | intent("seated") | group("timber_truck")
+
+# --- Spatial Contracts ---
+assert grounded(wheel_fl,  z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr,  z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl,  z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr,  z=0.0, tol=0.002), "wheel_rr must touch z=0"
+assert grounded(wheel_rl2, z=0.0, tol=0.002), "wheel_rl2 must touch z=0"
+assert grounded(wheel_rr2, z=0.0, tol=0.002), "wheel_rr2 must touch z=0"
+assert abs(size_z(wheel_fl) - 2.0 * r_w) < 0.01, "Truck tire diameter check"
