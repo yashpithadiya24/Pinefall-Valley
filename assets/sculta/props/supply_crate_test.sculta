@@ -1,0 +1,141 @@
+# Pinefall Valley — Smoke Test Asset: Stylized Toy-Craft Supply Crate
+# Dimensions: exactly 0.90 x 0.90 x 0.90 m, grounded at z = 0 (exports Y-up in glTF).
+
+s = 0.90
+half = s / 2.0
+post_w = 0.11
+rail_w = 0.10
+rail_d = 0.098
+rail_inset = 0.004
+core_s = 0.76
+core_half = core_s / 2.0
+groove_w = 0.016
+groove_d = 0.014
+
+# --- Warm Toy-Craft Timber Palette ---
+def mat_plank(m) = m | mat("timber_plank", color=(0.79, 0.59, 0.35), metallic=0.0, roughness=0.80) | flat()
+def mat_frame(m) = m | mat("timber_frame", color=(0.54, 0.33, 0.19), metallic=0.0, roughness=0.72) | flat()
+def mat_brace(m) = m | mat("timber_brace", color=(0.67, 0.45, 0.25), metallic=0.0, roughness=0.75) | flat()
+def mat_iron(m)  = m | mat("dark_iron",    color=(0.30, 0.31, 0.34), metallic=0.78, roughness=0.40) | flat()
+
+# --- 1. Recessed Plank Core (4 horizontal plank grooves per vertical face + 3 on top) ---
+_core = box(core_s, core_s, core_s, z0=0.07)
+
+_side_groove_x = box(core_s + 0.04, groove_d * 2.0, groove_w)
+_side_groove_y = box(groove_d * 2.0, core_s + 0.04, groove_w)
+_top_groove    = box(core_s + 0.04, groove_w, groove_d * 2.0)
+
+_gz = [0.275, 0.45, 0.625]
+_gy = [-0.18, 0.0, 0.18]
+
+core_panels = _core
+  | cut(_side_groove_x, at=[(0,  core_half, z) for z in _gz])
+  | cut(_side_groove_x, at=[(0, -core_half, z) for z in _gz])
+  | cut(_side_groove_y, at=[( core_half, 0, z) for z in _gz])
+  | cut(_side_groove_y, at=[(-core_half, 0, z) for z in _gz])
+  | cut(_top_groove,    at=[(0, y, 0.07 + core_s) for y in _gy])
+  | mat_plank()
+  | intent("seated")
+  | group("supply_crate/panels")
+
+# --- 2. Outer Framing Beams (single connected shell, exact 0.90 x 0.90 x 0.90 m outer envelope) ---
+_p_off = half - post_w / 2.0
+_post = box(post_w, post_w, s, z0=0.0) | bevel(vertical, 0.012, segs=1)
+
+_rail_len = s - 2.0 * post_w + 0.04
+_rail_x = box(_rail_len, rail_d, rail_w) | bevel(all, 0.008, segs=1)
+_rail_y = box(rail_d, _rail_len, rail_w) | bevel(all, 0.008, segs=1)
+
+_r_off = half - rail_inset - rail_d / 2.0
+_z_bot = rail_w / 2.0 + rail_inset
+_z_top = s - rail_w / 2.0 - rail_inset
+
+outer_frame = union([
+  _post | move( _p_off,  _p_off, 0),
+  _post | move( _p_off, -_p_off, 0),
+  _post | move(-_p_off,  _p_off, 0),
+  _post | move(-_p_off, -_p_off, 0),
+  _rail_x | move(0,  _r_off, _z_bot),
+  _rail_x | move(0, -_r_off, _z_bot),
+  _rail_x | move(0,  _r_off, _z_top),
+  _rail_x | move(0, -_r_off, _z_top),
+  _rail_y | move( _r_off, 0, _z_bot),
+  _rail_y | move(-_r_off, 0, _z_bot),
+  _rail_y | move( _r_off, 0, _z_top),
+  _rail_y | move(-_r_off, 0, _z_top)
+])
+  | mat_frame()
+  | group("supply_crate/frame")
+
+# --- 3. Diagonal Cross-Brace Slats (mitered cleanly inside frame opening, 1 mm shadow reveal) ---
+brace_w = 0.095
+brace_t = 0.048
+brace_len = 1.10
+_inner_clip_x = box(0.678, 0.90, 0.690, z0=0.105)
+_inner_clip_y = box(0.90, 0.678, 0.690, z0=0.105)
+_inner_clip_z = box(0.694, 0.694, 0.90, z0=0.0)
+
+brace_front = box(brace_len, brace_t, brace_w)
+  | rot(0, -45, 0)
+  | move(0, -(core_half + brace_t / 2.0 - 0.012), half)
+  | intersect(_inner_clip_x)
+  | mat_brace()
+  | group("supply_crate/braces")
+
+brace_back = box(brace_len, brace_t, brace_w)
+  | rot(0, 45, 0)
+  | move(0, core_half + brace_t / 2.0 - 0.012, half)
+  | intersect(_inner_clip_x)
+  | mat_brace()
+  | group("supply_crate/braces")
+
+brace_right = box(brace_t, brace_len, brace_w)
+  | rot(-45, 0, 0)
+  | move(core_half + brace_t / 2.0 - 0.012, 0, half)
+  | intersect(_inner_clip_y)
+  | mat_brace()
+  | group("supply_crate/braces")
+
+brace_left = box(brace_t, brace_len, brace_w)
+  | rot(45, 0, 0)
+  | move(-(core_half + brace_t / 2.0 - 0.012), 0, half)
+  | intersect(_inner_clip_y)
+  | mat_brace()
+  | group("supply_crate/braces")
+
+brace_top = box(brace_len, brace_w, brace_t)
+  | rot(0, 0, 45)
+  | move(0, 0, 0.07 + core_s + brace_t / 2.0 - 0.012)
+  | intersect(_inner_clip_z)
+  | mat_brace()
+  | group("supply_crate/braces")
+
+# --- 4. Chunky Iron Stud Rivets (instanced prototypes seated on diagonal slats, inside 0.90 m envelope) ---
+_rivet_y = cyl(0.016, 0.016, segs=6, axis="y") | mat_iron()
+_rivet_x = cyl(0.016, 0.016, segs=6, axis="x") | mat_iron()
+_rivet_z = cyl(0.016, 0.016, segs=6, axis="z") | mat_iron()
+
+_ry = core_half + brace_t - 0.012
+_rd = 0.245
+inst(_rivet_y, at=[
+  (-_rd,  _ry, half + _rd),
+  ( _rd,  _ry, half - _rd),
+  (-_rd, -_ry, half - _rd),
+  ( _rd, -_ry, half + _rd)
+], group="supply_crate/hardware", name="rivet_y")
+inst(_rivet_x, at=[
+  ( _ry, -_rd, half + _rd),
+  ( _ry,  _rd, half - _rd),
+  (-_ry, -_rd, half - _rd),
+  (-_ry,  _rd, half + _rd)
+], group="supply_crate/hardware", name="rivet_x")
+inst(_rivet_z, at=[
+  (-_rd, -_rd, 0.07 + core_s + brace_t - 0.012),
+  ( _rd,  _rd, 0.07 + core_s + brace_t - 0.012)
+], group="supply_crate/hardware", name="rivet_z")
+
+# --- Spatial Contracts ---
+assert grounded(outer_frame, z=0.0, tol=0.001), "Frame must rest flat on ground"
+assert abs(size_x(outer_frame) - 0.90) < 0.002, "Outer X width must be 0.90 m"
+assert abs(size_y(outer_frame) - 0.90) < 0.002, "Outer Y depth must be 0.90 m"
+assert abs(size_z(outer_frame) - 0.90) < 0.002, "Outer Z height must be 0.90 m"
