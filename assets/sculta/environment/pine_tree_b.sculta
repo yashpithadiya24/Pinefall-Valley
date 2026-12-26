@@ -1,0 +1,19 @@
+# Pinefall Valley — Environment 1B-3.6b: Broad 3-Tier Spruce (InstancedMesh Friendly)
+# Target envelope: ~2.20 m wide x ~4.40 m tall, grounded flush at Z=0
+
+def mat_bark(m)   = m | mat("pine_bark",   color=(0.42, 0.27, 0.16), metallic=0.0, roughness=0.90)
+def mat_sp1(m)    = m | mat("spruce_deep", color=(0.18, 0.37, 0.21), metallic=0.0, roughness=0.82)
+def mat_sp2(m)    = m | mat("spruce_moss", color=(0.25, 0.48, 0.24), metallic=0.0, roughness=0.80)
+def mat_sp3(m)    = m | mat("spruce_tip",  color=(0.31, 0.54, 0.26), metallic=0.0, roughness=0.78)
+
+trunk = cyl(0.18, 1.15, segs=7, z0=0.0)
+  | add(cone(0.26, 0.18, 0.32, segs=7) | move(0, 0, 0.16))
+  | mat_bark()
+  | flat()
+  | group("pine_tree_b")
+
+tier_1 = cone(1.12, 0.30, 1.55, segs=7) | move(0, 0, 1.58) | mat_sp1() | flat() | group("pine_tree_b")
+tier_2 = cone(0.88, 0.20, 1.48, segs=7) | rot(0, 0, 26) | move(0, 0, 2.58) | mat_sp2() | flat() | group("pine_tree_b")
+tier_3 = cone(0.60, 0.04, 1.38, segs=7) | rot(0, 0, 10) | move(0, 0, 3.71) | mat_sp3() | flat() | group("pine_tree_b")
+
+assert grounded(trunk, z=0.0, tol=0.001), "Spruce trunk must sit flush at z=0"

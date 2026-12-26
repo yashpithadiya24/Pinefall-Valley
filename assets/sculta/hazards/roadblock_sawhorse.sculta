@@ -1,0 +1,48 @@
+# Pinefall Valley — Hazard 1B-3.3: Roadblock Sawhorse Barricade
+# Sculta axes (Z-up, meters): Centered on X=0, front hazard face = -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~1.60 m wide x ~0.65 m deep x ~0.95 m tall
+
+def mat_wood(m)     = m | mat("sawhorse_wood", color=(0.64, 0.45, 0.27), metallic=0.0, roughness=0.84)
+def mat_amber(m)    = m | mat("hazard_amber",  color=(0.94, 0.68, 0.10), metallic=0.05, roughness=0.42)
+def mat_charcoal(m) = m | mat("hazard_black",  color=(0.15, 0.16, 0.18), metallic=0.18, roughness=0.58)
+def mat_iron(m)     = m | mat("bracket_iron",  color=(0.24, 0.25, 0.28), metallic=0.68, roughness=0.44)
+
+# --- 1. Wooden A-Frame Legs (seated cleanly flat at Z = 0.0, converging at top Z = 0.92) ---
+_leg_f = box(0.085, 0.085, 1.06) | rot(-18, 0, 0) | move(0, -0.17, 0.46)
+_leg_b = box(0.085, 0.085, 1.06) | rot( 18, 0, 0) | move(0,  0.17, 0.46)
+_a_l = union([_leg_f, _leg_b]) | move( 0.60, 0, 0)
+_a_r = union([_leg_f, _leg_b]) | move(-0.60, 0, 0)
+_low_rail = box(1.36, 0.065, 0.09) | move(0, -0.25, 0.28)
+_low_back = box(1.36, 0.065, 0.09) | move(0,  0.25, 0.28)
+_top_cap_l = box(0.11, 0.14, 0.06) | move( 0.60, 0, 0.92)
+_top_cap_r = box(0.11, 0.14, 0.06) | move(-0.60, 0, 0.92)
+
+_frame_raw = union([_a_l, _a_r, _low_rail, _low_back, _top_cap_l, _top_cap_r])
+  | intersect(box(2.0, 0.68, 0.95, z0=0.0))
+
+wood_frame = _frame_raw
+  | mat_wood()
+  | flat()
+  | intent("seated")
+  | group("roadblock_sawhorse")
+
+# --- 2. Top Cross-Beam with Alternating Amber-Yellow & Charcoal-Black Hazard Stripes ---
+# 7 crisp vertical segments spanning exact 1.60 m width, seated flush on front A-frame leg faces
+_sw = 1.60 / 7.0
+_amber_stripes = [
+  box(_sw + 0.002, 0.085, 0.24) | bevel(top_rim, 0.008, segs=1) | move(-0.80 + (i + 0.5) * _sw, -0.145, 0.74)
+  for i in range(7) if i % 2 == 0
+]
+_black_stripes = [
+  box(_sw + 0.002, 0.085, 0.24) | bevel(top_rim, 0.008, segs=1) | move(-0.80 + (i + 0.5) * _sw, -0.145, 0.74)
+  for i in range(7) if i % 2 == 1
+]
+hazard_amber = union(_amber_stripes) | mat_amber() | flat() | intent("seated") | group("roadblock_sawhorse")
+hazard_black = union(_black_stripes) | mat_charcoal() | flat() | intent("seated") | group("roadblock_sawhorse")
+
+# Small iron A-frame pivot brackets
+_br_l = box(0.10, 0.16, 0.11) | move( 0.60, 0, 0.89)
+_br_r = box(0.10, 0.16, 0.11) | move(-0.60, 0, 0.89)
+iron_brackets = union([_br_l, _br_r]) | mat_iron() | flat() | intent("seated") | group("roadblock_sawhorse")
+
+assert grounded(wood_frame, z=0.0, tol=0.002), "Sawhorse feet must sit flush at z=0"

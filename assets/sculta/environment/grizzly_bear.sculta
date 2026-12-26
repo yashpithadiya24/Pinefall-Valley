@@ -1,0 +1,61 @@
+# Pinefall Valley — Wildlife 1B-3.9: Stylized Low-Poly Grizzly Bear
+# Sculta axes (Z-up, meters): Centered on X=0, faces -Y (exports to glTF +Z), grounded at Z=0
+# Target envelope: ~0.95 m wide x ~2.05 m long x ~1.25 m tall
+# ANIMATED NODE: head pivoted cleanly at neck (0, -0.58, 0.88) -> glTF (0, 0.88, +0.58)
+
+def mat_fur(m)    = m | mat("bear_chestnut", color=(0.45, 0.27, 0.16), metallic=0.0, roughness=0.86)
+def mat_muzzle(m) = m | mat("bear_tan",      color=(0.74, 0.56, 0.39), metallic=0.0, roughness=0.82)
+def mat_dark(m)   = m | mat("bear_dark",     color=(0.14, 0.11, 0.09), metallic=0.0, roughness=0.72)
+
+# --- 1. Muscular Sculpted Low-Poly Torso (faceted octagon loft with grizzly shoulder hump!) ---
+def _oct(rx, rz, cz=0.0) = [
+  (rx * cos(2 * pi * i / 8 + pi / 8), cz + rz * sin(2 * pi * i / 8 + pi / 8))
+  for i in range(8)
+]
+# Loft along local Z, then rot(90, 0, 0) -> maps local +Z to world -Y (front)!
+_torso = loft([
+  (-0.78, _oct(0.28, 0.21, 0.78)),
+  (-0.56, _oct(0.42, 0.29, 0.81)),
+  ( 0.02, _oct(0.42, 0.28, 0.83)),
+  ( 0.36, _oct(0.47, 0.35, 0.89)),  # broad muscular grizzly shoulder hump!
+  ( 0.66, _oct(0.36, 0.26, 0.86))
+]) | rot(90, 0, 0)
+_tail = icosphere(0.11, subdiv=1) | move(0, 0.83, 0.84)
+# Four sturdy legs flush at Z = 0.0
+_leg_fl = box(0.24, 0.26, 0.66, z0=0.04) | bevel(vertical, 0.048, segs=1) | move( 0.29, -0.40, 0)
+_leg_fr = box(0.24, 0.26, 0.66, z0=0.04) | bevel(vertical, 0.048, segs=1) | move(-0.29, -0.40, 0)
+_leg_rl = box(0.25, 0.28, 0.68, z0=0.04) | bevel(vertical, 0.048, segs=1) | move( 0.29,  0.48, 0)
+_leg_rr = box(0.25, 0.28, 0.68, z0=0.04) | bevel(vertical, 0.048, segs=1) | move(-0.29,  0.48, 0)
+
+body = union([_torso, _tail, _leg_fl, _leg_fr, _leg_rl, _leg_rr])
+  | mat_fur()
+  | flat()
+  | intent("seated")
+  | group("grizzly_bear")
+
+# Dark chunky paws grounded flush at Z = 0.0
+_paws = [
+  box(0.28, 0.34, 0.08, z0=0.0) | bevel(top_rim, 0.02, segs=1) | move(sx * 0.30, sy, 0)
+  for sx in [-1, 1] for sy in [-0.43, 0.47]
+]
+paws = union(_paws) | mat_dark() | flat() | intent("seated") | group("grizzly_bear")
+
+# --- 2. Separately Named head (neck pivot (0, -0.58, 0.88) -> glTF (0, 0.88, +0.58)) ---
+_cranium = box(0.54, 0.46, 0.46) | bevel(all, 0.09, segs=1) | move(0, -0.80, 0.90) | mat_fur()
+_ear_l   = cyl(0.085, 0.08, segs=8, axis="y") | move( 0.21, -0.72, 1.15) | mat_fur()
+_ear_r   = cyl(0.085, 0.08, segs=8, axis="y") | move(-0.21, -0.72, 1.15) | mat_fur()
+_muz     = box(0.26, 0.24, 0.20) | bevel(all, 0.05, segs=1) | move(0, -1.04, 0.82) | mat_muzzle()
+_nose    = box(0.11, 0.08, 0.08) | bevel(all, 0.02, segs=1) | move(0, -1.16, 0.87) | mat_dark()
+_eye_l   = icosphere(0.032, subdiv=0) | move( 0.14, -1.01, 0.98) | mat_dark()
+_eye_r   = icosphere(0.032, subdiv=0) | move(-0.14, -1.01, 0.98) | mat_dark()
+
+head = _cranium
+  | add(_ear_l) | add(_ear_r)
+  | add(_muz) | add(_nose)
+  | add(_eye_l) | add(_eye_r)
+  | pivot((0, -0.58, 0.88))
+  | flat()
+  | intent("seated")
+  | group("grizzly_bear")
+
+assert grounded(paws, z=0.0, tol=0.001), "Bear paws must sit flush at z=0"

@@ -1,0 +1,15 @@
+# Pinefall Valley — Hazard 1B-3.2a: Landslide Boulder A (Large)
+# Target envelope: ~1.60 m wide x ~1.30 m tall, grounded flush at Z=0
+
+_raw = icosphere(0.76, subdiv=1)
+  | scale(1.12, 0.96, 0.95)
+  | deform("noise", amount=0.14, scale=1.35, octaves=2, seed=11)
+  | move(0, 0, 0.64)
+  | intersect(box(3.0, 3.0, 2.5, z0=0.0))
+
+boulder_main = _raw
+  | mat("limestone_warm", color=(0.64, 0.59, 0.51), metallic=0.0, roughness=0.92)
+  | flat()
+  | group("landslide_boulder_a")
+
+assert grounded(boulder_main, z=0.0, tol=0.002), "Boulder A must sit flush at z=0"

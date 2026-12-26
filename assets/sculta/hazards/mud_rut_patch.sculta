@@ -1,0 +1,62 @@
+# Pinefall Valley — Hazard 1B-3.5: Mud Rut Patch
+# Sculta axes (Z-up, meters): Centered on X=0, ruts run along Y (glTF Z), grounded at Z=0
+# Target envelope: ~4.4 m wide x ~6.0 m long x ~0.22 m tall
+# SEPARATE ANIMATED PART: puddle_surface
+
+def mat_mud(m)    = m | mat("mud_earth",     color=(0.39, 0.26, 0.16), metallic=0.0,  roughness=0.88)
+def mat_rut(m)    = m | mat("mud_wet_rut",   color=(0.24, 0.16, 0.10), metallic=0.05, roughness=0.42)
+def mat_puddle(m) = m | mat("puddle_water",  color=(0.27, 0.36, 0.38), metallic=0.18, roughness=0.08)
+
+# Cross-section along X with raised outer berms (0.22 m), twin deep wheel ruts (0.045 m), center crown (0.11 m)
+_mud_prof = [
+  (-2.20, 0.00),
+  (-2.20, 0.05),
+  (-1.72, 0.22),
+  (-1.32, 0.16),
+  (-1.08, 0.045),
+  (-0.62, 0.045),
+  (-0.36, 0.115),
+  ( 0.36, 0.115),
+  ( 0.62, 0.045),
+  ( 1.08, 0.045),
+  ( 1.32, 0.16),
+  ( 1.72, 0.22),
+  ( 2.20, 0.05),
+  ( 2.20, 0.00)
+]
+_pad_raw = extrude2d(_mud_prof, -3.00, 3.00, plane="xz")
+# Gentle tapered entry/exit ramps along Y so tires drive onto pad seamlessly
+_side_ramp = extrude2d([
+  (-3.00, 0.00),
+  (-2.60, 0.24),
+  ( 2.60, 0.24),
+  ( 3.00, 0.00)
+], -2.30, 2.30, plane="yz")
+
+mud_pad = _pad_raw
+  | intersect(_side_ramp)
+  | mat_mud()
+  | flat()
+  | intent("seated")
+  | group("mud_rut_patch")
+
+# Dark wet mud lining inside the twin ruts
+_rut_l = box(0.46, 5.10, 0.020, z0=0.042) | move( 0.85, 0, 0)
+_rut_r = box(0.46, 5.10, 0.020, z0=0.042) | move(-0.85, 0, 0)
+mud_ruts = union([_rut_l, _rut_r])
+  | mat_rut()
+  | flat()
+  | intent("seated")
+  | group("mud_rut_patch")
+
+# Shallow glossy puddle strip filling the twin ruts & center basin (separate named part!)
+_pud_l = box(0.44, 4.40, 0.022, z0=0.068) | bevel(top_rim, 0.006, segs=1) | move( 0.85, 0.12, 0)
+_pud_r = box(0.44, 4.10, 0.022, z0=0.068) | bevel(top_rim, 0.006, segs=1) | move(-0.85, -0.18, 0)
+_pud_c = box(1.30, 2.20, 0.018, z0=0.072) | move(0, 0.05, 0)
+puddle_surface = union([_pud_l, _pud_r, _pud_c])
+  | mat_puddle()
+  | smooth(30)
+  | intent("seated")
+  | group("mud_rut_patch")
+
+assert grounded(mud_pad, z=0.0, tol=0.001), "Mud patch must sit flush at z=0"

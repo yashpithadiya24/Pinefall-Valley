@@ -1,0 +1,16 @@
+# Pinefall Valley — Environment 1B-3.8: Modular Rustic Trail Fence Section
+# Sculta axes (Z-up, meters): Tiles seamlessly at 3.00 m intervals along X, grounded at Z=0
+# Target envelope: ~3.00 m wide x ~0.25 m deep x ~0.95 m tall
+
+def mat_post(m) = m | mat("fence_post", color=(0.48, 0.33, 0.21), metallic=0.0, roughness=0.86)
+def mat_rail(m) = m | mat("fence_rail", color=(0.66, 0.47, 0.29), metallic=0.0, roughness=0.84)
+
+_post_l = box(0.18, 0.20, 0.91, z0=0.0) | bevel(vertical, 0.022, segs=1) | add(cone(0.125, 0.06, 0.04, segs=4) | rot(0, 0, 45) | move(0, 0, 0.93)) | move(-1.38, 0, 0)
+_post_r = box(0.18, 0.20, 0.91, z0=0.0) | bevel(vertical, 0.022, segs=1) | add(cone(0.125, 0.06, 0.04, segs=4) | rot(0, 0, 45) | move(0, 0, 0.93)) | move( 1.38, 0, 0)
+posts = union([_post_l, _post_r]) | mat_post() | flat() | intent("seated") | group("fence_post_rail")
+
+_rail_top = box(3.00, 0.095, 0.115) | bevel(all, 0.012, segs=1) | move(0, -0.055, 0.72)
+_rail_bot = box(3.00, 0.095, 0.115) | bevel(all, 0.012, segs=1) | move(0, -0.055, 0.36)
+rails = union([_rail_top, _rail_bot]) | mat_rail() | flat() | intent("seated") | group("fence_post_rail")
+
+assert grounded(posts, z=0.0, tol=0.001), "Fence posts must sit flush at z=0"

@@ -1,0 +1,93 @@
+# Pinefall Valley — Hazard 1B-3.1: Mountain River Bridge Segment
+# Sculta axes (Z-up, meters): Centered on X=0, span along Y (glTF Z), bottom of struts flush at Z=0
+# Target envelope: ~4.40 m wide x ~6.00 m long x ~1.40 m tall
+# Deck top surface: Z = 0.96 m (glTF deck_top_y = 0.96 m)
+# CRITICAL MUTATING NODES: plank_01 (glTF -Z / Sculta +Y) through plank_10 (glTF +Z / Sculta -Y)
+
+deck_top_z = 0.96
+plank_t    = 0.08
+plank_z0   = deck_top_z - plank_t
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_plank_a(m) = m | mat("bridge_plank",   color=(0.66, 0.46, 0.27), metallic=0.0, roughness=0.84)
+def mat_plank_b(m) = m | mat("bridge_plank_b", color=(0.58, 0.39, 0.23), metallic=0.0, roughness=0.86)
+def mat_beam(m)    = m | mat("bridge_beam",    color=(0.44, 0.29, 0.17), metallic=0.0, roughness=0.86)
+def mat_curb(m)    = m | mat("bridge_curb",    color=(0.50, 0.34, 0.21), metallic=0.0, roughness=0.82)
+def mat_iron(m)    = m | mat("bridge_iron",    color=(0.20, 0.21, 0.24), metallic=0.60, roughness=0.48)
+
+# --- 1. Heavy Longitudinal Stringers, Underside Angled Struts & Grounded Footings ---
+_str_l = box(0.28, 6.00, 0.26, z0=0.62) | move( 1.48, 0, 0)
+_str_r = box(0.28, 6.00, 0.26, z0=0.62) | move(-1.48, 0, 0)
+_str_m = box(0.22, 6.00, 0.22, z0=0.66) | move( 0.00, 0, 0)
+_cross = [box(3.40, 0.22, 0.20, z0=0.60) | move(0, y, 0) for y in [-2.65, 0.0, 2.65]]
+
+# Grounded timber end sills / footings resting flush at Z = 0.0
+_foot_f = box(3.68, 0.36, 0.22, z0=0.0) | bevel(top_rim, 0.015, segs=1) | move(0, -2.72, 0)
+_foot_b = box(3.68, 0.36, 0.22, z0=0.0) | bevel(top_rim, 0.015, segs=1) | move(0,  2.72, 0)
+
+# Angled underside diagonal support struts rising from grounded footings to mid-span stringers
+_strut_prof_f = [(-2.78, 0.0), (-2.44, 0.0), (-0.75, 0.66), (-1.12, 0.66)]
+_strut_prof_b = [( 2.44, 0.0), ( 2.78, 0.0), ( 1.12, 0.66), ( 0.75, 0.66)]
+_s_fl = extrude2d(_strut_prof_f,  1.38,  1.58, plane="yz")
+_s_fr = extrude2d(_strut_prof_f, -1.58, -1.38, plane="yz")
+_s_bl = extrude2d(_strut_prof_b,  1.38,  1.58, plane="yz")
+_s_br = extrude2d(_strut_prof_b, -1.58, -1.38, plane="yz")
+
+bridge_frame = union([_str_l, _str_r, _str_m, _foot_f, _foot_b, _s_fl, _s_fr, _s_bl, _s_br] + _cross)
+  | mat_beam()
+  | flat()
+  | intent("seated")
+  | group("bridge_segment")
+
+# --- 2. Low Side Curb Rails, 4 Corner Posts & Side Guard Rails (outer width 4.40 m, top Z = 1.40 m) ---
+_curb_l = box(0.20, 6.00, 0.16, z0=deck_top_z) | bevel(top_rim, 0.015, segs=1) | move( 2.02, 0, 0)
+_curb_r = box(0.20, 6.00, 0.16, z0=deck_top_z) | bevel(top_rim, 0.015, segs=1) | move(-2.02, 0, 0)
+_posts = [
+  box(0.24, 0.24, 0.78, z0=0.62) | bevel(vertical, 0.018, segs=1) | move(sx * 2.08, sy * 2.86, 0)
+  for sx in [-1, 1] for sy in [-1, 1]
+]
+_mid_p = [
+  box(0.20, 0.20, 0.76, z0=0.62) | bevel(vertical, 0.015, segs=1) | move(sx * 2.08, 0.0, 0)
+  for sx in [-1, 1]
+]
+_rail_l = box(0.14, 5.84, 0.12) | bevel(all, 0.012, segs=1) | move( 2.08, 0, 1.24)
+_rail_r = box(0.14, 5.84, 0.12) | bevel(all, 0.012, segs=1) | move(-2.08, 0, 1.24)
+
+side_rails = union([_curb_l, _curb_r, _rail_l, _rail_r] + _posts + _mid_p)
+  | mat_curb()
+  | flat()
+  | intent("seated")
+  | group("bridge_segment")
+
+# Iron bolt brackets on corner posts
+_bolts = [
+  cyl(0.032, 0.04, segs=6, axis="x") | move(sx * 2.18, sy * 2.86, 1.24)
+  for sx in [-1, 1] for sy in [-1, 1]
+]
+iron_bolts = union(_bolts) | mat_iron() | flat() | intent("seated") | group("bridge_segment")
+
+# --- 3. 10 Individual Mutating Deck Planks (plank_01 at glTF -Z / Sculta +Y -> plank_10 at glTF +Z / Sculta -Y) ---
+def make_plank(idx, alt) = (
+  box(4.12, 0.535, plank_t, z0=plank_z0)
+    | bevel(top_rim, 0.012, segs=1)
+    | move(0, 2.70 - idx * 0.60, 0)
+    | mat("bridge_plank" if alt == 0 else "bridge_plank_b", color=(0.66, 0.46, 0.27) if alt == 0 else (0.58, 0.39, 0.23), metallic=0.0, roughness=0.84)
+    | flat()
+    | pivot("center")
+    | intent("seated")
+    | group("bridge_segment")
+)
+
+plank_01 = make_plank(0, 0)
+plank_02 = make_plank(1, 1)
+plank_03 = make_plank(2, 0)
+plank_04 = make_plank(3, 1)
+plank_05 = make_plank(4, 0)
+plank_06 = make_plank(5, 1)
+plank_07 = make_plank(6, 0)
+plank_08 = make_plank(7, 1)
+plank_09 = make_plank(8, 0)
+plank_10 = make_plank(9, 1)
+
+# --- Spatial Contracts ---
+assert grounded(bridge_frame, z=0.0, tol=0.001), "Bridge footings/struts must sit flush at z=0"

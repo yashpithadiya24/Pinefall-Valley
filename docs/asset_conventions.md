@@ -88,3 +88,28 @@ To stay well within the `<= 250 KB` uncompressed `.glb` per-vehicle budget (with
 | `cargo_crane` | `crane_turret` | `[0, 1.18, 0]` | Rotate around `Y` to slew cab and counterweight. |
 | `cargo_crane` | `crane_boom` | `[-0.28, 1.65, 0.22]` | Rotate around `X` to luff boom arm (reparent under `crane_turret` via `attach()` in Three.js). |
 | `cargo_crane` | `crane_hook` | `[-0.28, 4.86, 1.78]` | Translate/scale along `Y` to hoist block & hook (reparent under `crane_boom` via `attach()` in Three.js). |
+| `bridge_segment` | `plank_01` .. `plank_10` | `[0, 0.92, -2.70]` .. `[0, 0.92, +2.70]` | `0.60 m` pitch (`deck_top_y = 0.96 m`, thickness `0.08 m`); tilt/sag/drop individually for Trail State Ledger. |
+| `waterfall_foam` | `water_sheet`, `foam_base` | `[0, 0, 0]` | Animate UV/offset/bobbing separately for falling water ribbons vs. splash-pool foam puffs. |
+| `mud_rut_patch` | `puddle_surface` | `[0, 0, 0]` | Separate glossy puddle mesh (`roughness = 0.08`) spanning `y = 0.068 .. 0.090 m` for ripples/reflection. |
+| `grizzly_bear` | `head` | `[0, 0.88, 0.58]` | Neck pivot; rotate around `Y` to turn head toward player truck on horn. |
+| `valley_stag` | `head_antlers` | `[0, 1.06, 0.52]` | Neck pivot; rotate around `Y` (and subtle pitch `X`) to alert toward player truck on horn. |
+
+## 8. Hazards, Instanced Wilderness Props & Wildlife (Step 1B-3, Exported glTF Y-Up)
+
+- **Step 1B-3 Batch Total (12 `.glb` files):** `294,028 B` (`294.03 KB` / `0.280 MiB`, well under `<= 900 KB` budget).
+- **Full Canonical Hero Asset Pack (23 `.glb` files, excl. 2 legacy `supply_crate_test*.glb`):** `1,667.33 KB` (`1.590 MiB`, ~13.3% of the 12 MB web boot budget).
+
+| Asset | File | Bounding Box (W × H × L) | `Y_min` | Size (KB) | Notes / Instancing |
+| --- | --- | :---: | :---: | :---: | --- |
+| `bridge_segment` | `public/models/bridge_segment.glb` | `4.40 × 1.40 × 6.00 m` | `0.0` | `52.38` | **`deck_top_y = 0.96 m`**; 10 separate planks (`plank_01..10`) share 2 alternating meshes (`meshes=5`). |
+| `landslide_boulder_a` | `public/models/landslide_boulder_a.glb` | `1.68 × 1.36 × 1.41 m` | `0.0` | `7.95` | 90 tris, single mesh — ideal for `THREE.InstancedMesh` rockfalls. |
+| `landslide_boulder_b` | `public/models/landslide_boulder_b.glb` | `1.26 × 0.84 × 0.99 m` | `0.0` | `7.95` | 90 tris, single mesh — cooler grey-tan limestone variant. |
+| `roadblock_sawhorse` | `public/models/roadblock_sawhorse.glb` | `1.60 × 0.95 × 0.68 m` | `0.0` | `23.65` | Upright A-frame; amber/charcoal striped beam faces `+Z`. |
+| `waterfall_foam` | `public/models/waterfall_foam.glb` | `4.50 × 6.00 × 2.58 m` | `0.0` | `50.14` | Cascade faces `+Z`; `water_sheet` & `foam_base` separated for animation. |
+| `mud_rut_patch` | `public/models/mud_rut_patch.glb` | `4.40 × 0.22 × 6.00 m` | `0.0` | `10.11` | Twin ruts along `Z` (`x = ±0.85 m`); `puddle_surface` separate. |
+| `pine_tree_a` | `public/models/pine_tree_a.glb` | `2.28 × 6.20 × 2.34 m` | `0.0` | `12.04` | 4-tier alpine pine (lean faceted cones) — `THREE.InstancedMesh` friendly. |
+| `pine_tree_b` | `public/models/pine_tree_b.glb` | `2.13 × 4.40 × 2.18 m` | `0.0` | `10.13` | 3-tier broader spruce — `THREE.InstancedMesh` friendly. |
+| `cliff_rock` | `public/models/cliff_rock.glb` | `2.63 × 1.70 × 2.01 m` | `0.0` | `8.77` | 120 tris, single mesh with flat top shelf — `THREE.InstancedMesh` friendly. |
+| `fence_post_rail` | `public/models/fence_post_rail.glb` | `3.00 × 0.95 × 0.20 m` | `0.0` | `13.06` | Modular guardrail tiling seamlessly at `3.0 m` intervals along `X`. |
+| `grizzly_bear` | `public/models/grizzly_bear.glb` | `0.88 × 1.24 × 2.14 m` | `0.0` | `40.85` | Faces `+Z`; separate `head` node pivoted at `[0, 0.88, 0.58]`. |
+| `valley_stag` | `public/models/valley_stag.glb` | `0.74 × 1.65 × 1.75 m` | `0.0` | `57.02` | Faces `+Z`; separate `head_antlers` node pivoted at `[0, 1.06, 0.52]`. |
