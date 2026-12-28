@@ -4,6 +4,8 @@ export type OutpostId = "basecamp" | "river_station" | "pine_ridge" | "summit_ca
 export type ContractId = "river_station" | "pine_ridge" | "summit_camp";
 export type DeliveryPhase = "BASECAMP" | "OUTBOUND" | "UNLOAD_CHOICE" | "RETURN" | "SUMMARY";
 export type RecoveryReason = "manual" | "water" | "flipped";
+export type HazardKind = "bridge" | "mud" | "landslide" | "waterfall" | "wildlife";
+export type WildlifeId = "grizzly_bank" | "stag_crossing";
 
 export interface EventMap {
   "vehicle:swapped": { vehicleId: VehicleId; label: string };
@@ -21,6 +23,8 @@ export interface EventMap {
     elapsedSec: number;
     salvage: boolean;
   };
+  "hazard:mutated": { kind: HazardKind; id: string; message: string };
+  "wildlife:shooed": { id: WildlifeId; bonusCoins: number; label: string };
 }
 
 type Listener<T> = (payload: T) => void;

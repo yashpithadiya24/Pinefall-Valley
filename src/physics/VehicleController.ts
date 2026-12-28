@@ -42,44 +42,24 @@ export class VehicleController {
   readonly worldScale = VEHICLE_WORLD_SCALE;
   private readonly ownColliders = new Set<number>();
   private readonly wheelRigs: WheelRigItem[] = [];
-  private readonly _pos = new THREE.Vector3();
-  private readonly _quat = new THREE.Quaternion();
-  private readonly _up = new THREE.Vector3();
-  private readonly _fwd = new THREE.Vector3();
-  private readonly _right = new THREE.Vector3();
-  private readonly _prevVel = new THREE.Vector3();
+  private readonly _pos = new THREE.Vector3(); private readonly _quat = new THREE.Quaternion();
+  private readonly _up = new THREE.Vector3(); private readonly _fwd = new THREE.Vector3();
+  private readonly _right = new THREE.Vector3(); private readonly _prevVel = new THREE.Vector3();
   private readonly _euler = new THREE.Euler();
-  private throttleSmoothed = 0;
-  private steerSmoothed = 0;
-  private lastGrounded = 0;
-  private flippedTimer = 0;
-  private cargoLoadMult = 1.0;
-  private latAccel = 0;
-  private longAccel = 0;
-  private vertAccel = 0;
+  private throttleSmoothed = 0; private steerSmoothed = 0; private lastGrounded = 0; private flippedTimer = 0;
+  private cargoLoadMult = 1.0; private hazardMudDragExtra = 0; private hazardGripMult = 1.0;
+  private latAccel = 0; private longAccel = 0; private vertAccel = 0;
   private disposed = false;
 
-  constructor(
-    physics: PhysicsWorld,
-    config: VehicleConfig,
-    spawnPos: { x: number; y: number; z: number },
-    spawnYaw: number,
-    modelRoot: THREE.Group | null = null,
-  ) {
-    this.physics = physics;
-    this.config = config;
-    this.modelRoot = modelRoot;
+  constructor(physics: PhysicsWorld, config: VehicleConfig, spawnPos: { x: number; y: number; z: number }, spawnYaw: number, modelRoot: THREE.Group | null = null) {
+    this.physics = physics; this.config = config; this.modelRoot = modelRoot;
     const sc = this.worldScale;
     modelRoot?.scale.setScalar(sc);
-
     const half = spawnYaw * 0.5;
     this.chassis = physics.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(spawnPos.x, spawnPos.y, spawnPos.z)
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(spawnPos.x, spawnPos.y, spawnPos.z)
         .setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) })
-        .setLinearDamping(0.12)
-        .setAngularDamping(1.2)
-        .setCanSleep(false),
+        .setLinearDamping(0.12).setAngularDamping(1.2).setCanSleep(false),
     );
 
     const addBox = (b: VehicleConfig["lowerCollider"], friction: number) =>
@@ -114,6 +94,18 @@ export class VehicleController {
     this.cargoLoadMult = Math.max(0.7, Math.min(1.3, mult));
   }
 
+  setHazardModifiers(mudDragExtra: number, gripMultiplier: number): void {
+    this.hazardMudDragExtra = Math.max(0, Math.min(0.45, mudDragExtra));
+    this.hazardGripMult = Math.max(0.5, Math.min(1.0, gripMultiplier));
+  }
+
+  applyBumpJolt(strength: number): void {
+    const lv = this.chassis.linvel();
+    this.chassis.setLinvel({ x: lv.x, y: lv.y + 0.55 * strength, z: lv.z }, true);
+    this.vertAccel += 13.5 * strength;
+    this.latAccel += (Math.random() < 0.5 ? -1 : 1) * 8.5 * strength;
+  }
+
   fixedUpdate(dt: number, input: DriveInput): void {
     if (this.disposed) return;
     const cfg = this.config;
@@ -140,10 +132,11 @@ export class VehicleController {
     const targetSteer = input.steer * cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor));
     this.steerSmoothed = moveTowards(this.steerSmoothed, targetSteer, 2.8 * dt);
 
-    // 2. Off-road capped drive force + authentic slope-grade load (pitch > 4 deg)
-    const uphillDeg = Math.max(0, pitchDeg - 4.0);
-    const gradeLoad = 1 + Math.min(1.15, (uphillDeg / 10.0) * 0.65 * cfg.slopeResistanceFactor * this.cargoLoadMult);
-    const maxFlatNow = cfg.maxSpeedMps * (inMud ? cfg.mudDragMultiplier : 1) * (uphillDeg > 0 ? 1 / gradeLoad : 1);
+    // 2. Full low-gear uphill torque + smooth speed-proportional governor near top speed
+    const uphillT = THREE.MathUtils.clamp((pitchDeg - 3.0) / 10.0, 0, 1);
+    const mudDrag = inMud ? Math.max(0.35, cfg.mudDragMultiplier * (1 - this.hazardMudDragExtra)) : 1.0;
+    const baseTargetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult);
+    const targetSpeed = baseTargetSpeed * mudDrag;
     const wantFwd = this.throttleSmoothed > 0.04;
     const wantRev = this.throttleSmoothed < -0.04;
     let engine = 0;
@@ -151,16 +144,19 @@ export class VehicleController {
     if (input.handbrake) brake = cfg.handbrakeForce;
     else if ((wantFwd && speed < -0.6) || (wantRev && speed > 0.6)) brake = cfg.maxBrakeForce * 1.15;
     else if (wantFwd) {
-      const cap = Math.max(0, Math.min(1, (maxFlatNow - speed) / 1.4));
-      engine = cfg.maxEngineForce * this.throttleSmoothed * cap * (inMud ? cfg.mudDragMultiplier : 1);
+      // Never cut torque at low speeds! Taper smoothly only within top 1.8 m/s of targetSpeed.
+      const overspeed = speed - (targetSpeed - 1.8);
+      const gov = overspeed <= 0 ? 1.0 : Math.max(0, 1 - overspeed / 1.8);
+      const lowGearBoost = 1.0 + uphillT * 0.25;
+      engine = cfg.maxEngineForce * this.throttleSmoothed * gov * lowGearBoost * (inMud ? Math.max(0.72, mudDrag) : 1.0);
     } else if (wantRev) {
-      const cap = Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.2));
-      engine = cfg.reverseEngineForce * this.throttleSmoothed * cap * (inMud ? cfg.mudDragMultiplier : 1);
+      const gov = Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.4));
+      engine = cfg.reverseEngineForce * this.throttleSmoothed * gov;
     } else {
       brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
     }
 
-    const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1);
+    const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1) * this.hazardGripMult;
     const count = this.controller.numWheels();
     for (let i = 0; i < count; i++) {
       const w = cfg.wheels[i];
@@ -202,7 +198,7 @@ export class VehicleController {
     const r = this.chassis.rotation();
     this.modelRoot.position.set(t.x, t.y, t.z);
     this.modelRoot.quaternion.set(r.x, r.y, r.z, r.w);
-    syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength * this.worldScale);
+    syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength * this.worldScale, this.config.wheelRadius * this.worldScale);
   }
 
   recover(target: { x: number; y: number; z: number }, yaw: number): void {

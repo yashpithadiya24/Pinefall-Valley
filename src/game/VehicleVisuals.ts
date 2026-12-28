@@ -1,26 +1,93 @@
 import * as THREE from "three";
 import type { RecoveryReason } from "../core/EventBus.ts";
 import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
+import { batchStaticWorld } from "../viewer/InstancedPropBuilder.ts";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 
+// Collapses all non-wheel chassis nodes into <=3 PBR-bucketed meshes and each wheel_* into 1 mesh.
 export async function loadVehicleMesh(
   loader: ValleySceneLoader,
   modelPath: string,
 ): Promise<THREE.Group> {
   const gltf = await loader.loadGltf(modelPath);
-  const root = gltf.scene.clone(true);
-  root.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      if (o.material instanceof THREE.MeshStandardMaterial) {
-        o.material = o.material.clone();
-      }
+  const src = gltf.scene.clone(true);
+  src.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+      o.material = o.material.clone();
     }
   });
-  enhanceModelMaterials(root);
+  enhanceModelMaterials(src);
+
+  const root = new THREE.Group();
+  root.name = "hero_vehicle_batched";
+
+  const wheels: THREE.Object3D[] = [];
+  const bodyRaw = new THREE.Group();
+  src.updateMatrixWorld(true);
+  const children = [...src.children];
+  for (const ch of children) {
+    // Handle GLTF root wrapper node containing meshes & wheels.
+    if (ch.children.length > 0 && !(ch instanceof THREE.Mesh)) {
+      for (const sub of [...ch.children]) {
+        if (sub.name.startsWith("wheel_")) wheels.push(sub);
+        else bodyRaw.add(sub);
+      }
+    } else if (ch.name.startsWith("wheel_")) {
+      wheels.push(ch);
+    } else {
+      bodyRaw.add(ch);
+    }
+  }
+  root.add(batchStaticWorld(bodyRaw, "vehicle_body"));
+
+  for (const w of wheels) {
+    const pos = w.position.clone();
+    const quat = w.quaternion.clone();
+    const scl = w.scale.clone();
+    w.position.set(0, 0, 0);
+    w.quaternion.identity();
+    w.scale.set(1, 1, 1);
+    const wrap = new THREE.Group();
+    wrap.add(w);
+    const batched = batchStaticWorld(wrap, w.name);
+    batched.name = w.name;
+    batched.position.copy(pos);
+    batched.quaternion.copy(quat);
+    batched.scale.copy(scl);
+    root.add(batched);
+  }
   return root;
+}
+
+// Lightweight radial-gradient oval contact shadow glued beneath the active vehicle chassis.
+export function createContactShadow(widthM: number, lengthM: number): THREE.Mesh {
+  const sz = 128;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = sz;
+  const ctx = cv.getContext("2d")!;
+  const grad = ctx.createRadialGradient(sz / 2, sz / 2, sz * 0.08, sz / 2, sz / 2, sz * 0.48);
+  grad.addColorStop(0, "rgba(18, 16, 12, 0.58)");
+  grad.addColorStop(0.58, "rgba(18, 16, 12, 0.28)");
+  grad.addColorStop(1, "rgba(18, 16, 12, 0.0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, sz, sz);
+  const tex = new THREE.CanvasTexture(cv);
+
+  const geo = new THREE.PlaneGeometry(widthM, lengthM);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = "vehicle_contact_shadow";
+  mesh.renderOrder = 2;
+  return mesh;
 }
 
 export function resolveRecoveryTarget(

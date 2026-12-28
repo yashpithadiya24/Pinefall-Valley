@@ -99,6 +99,11 @@ export class DeliveryLoop {
   getWallet(): WalletBalance { return { ...this.wallet }; }
   getLastSummary(): DeliverySummary | null { return this.lastSummary; }
 
+  addBonusCoins(amount: number): void {
+    this.wallet = { ...this.wallet, coins: this.wallet.coins + Math.max(0, Math.round(amount)) };
+    this.saveWallet();
+  }
+
   getTargetId(): OutpostId | null {
     if (this.phase === "OUTBOUND") return this.contractId;
     if (this.phase === "RETURN") return "basecamp";

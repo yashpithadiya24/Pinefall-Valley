@@ -43,6 +43,7 @@ export interface VehicleConfig {
   handbrakeForce: number;
   maxSpeedMps: number;
   maxReverseSpeedMps: number;
+  uphillCrawlMps: number;
   slopeResistanceFactor: number;
   maxSteerRad: number;
   highSpeedSteerFactor: number;
@@ -87,12 +88,13 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 22,
     suspensionCompression: 3.1,
     suspensionRelaxation: 4.0,
-    maxEngineForce: 1550,
-    reverseEngineForce: 1120,
-    maxBrakeForce: 95,
-    handbrakeForce: 190,
+    maxEngineForce: 2250, // 4 * 2250 = 9000 N (> 2.6x gravity pullback on 14 deg)
+    reverseEngineForce: 1550,
+    maxBrakeForce: 110,
+    handbrakeForce: 210,
     maxSpeedMps: 7.5, // ~27 km/h flat off-road cap
     maxReverseSpeedMps: 3.6,
+    uphillCrawlMps: 3.4, // ~12 km/h gritty uphill crawl
     slopeResistanceFactor: 1.0,
     maxSteerRad: 0.54,
     highSpeedSteerFactor: 0.56,
@@ -132,12 +134,13 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 18,
     suspensionCompression: 2.9,
     suspensionRelaxation: 3.8,
-    maxEngineForce: 1720,
-    reverseEngineForce: 1240,
-    maxBrakeForce: 105,
-    handbrakeForce: 210,
+    maxEngineForce: 2150, // 4 * 2150 = 8600 N (> 2.8x gravity pullback on 14 deg)
+    reverseEngineForce: 1500,
+    maxBrakeForce: 115,
+    handbrakeForce: 220,
     maxSpeedMps: 8.6, // ~31 km/h flat off-road cap
     maxReverseSpeedMps: 4.2,
+    uphillCrawlMps: 3.9, // ~14 km/h nimble uphill crawl
     slopeResistanceFactor: 0.85,
     maxSteerRad: 0.58,
     highSpeedSteerFactor: 0.58,
@@ -177,12 +180,13 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 16,
     suspensionCompression: 3.1,
     suspensionRelaxation: 4.0,
-    maxEngineForce: 2050,
-    reverseEngineForce: 1380,
-    maxBrakeForce: 155,
-    handbrakeForce: 310,
+    maxEngineForce: 3000, // 6 * 3000 = 18000 N (> 2.3x gravity pullback on 14 deg)
+    reverseEngineForce: 1950,
+    maxBrakeForce: 175,
+    handbrakeForce: 340,
     maxSpeedMps: 5.8, // ~21 km/h heavy crawler cap
     maxReverseSpeedMps: 3.0,
+    uphillCrawlMps: 2.75, // ~10 km/h heavy unstoppable crawl
     slopeResistanceFactor: 0.75,
     maxSteerRad: 0.44,
     highSpeedSteerFactor: 0.54,

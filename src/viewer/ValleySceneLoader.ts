@@ -4,6 +4,16 @@ import type { ModelPlacement, ValleyLayout } from "../map/ValleyTypes.ts";
 import { toPublicUrl } from "./CameraPresets.ts";
 import { batchStaticWorld, buildInstancedBatches } from "./InstancedPropBuilder.ts";
 import {
+  buildLiveBridgeSegment,
+  buildLiveCrane,
+  buildLiveMudPuddles,
+  buildLiveWildlife,
+  type CraneRig,
+  type LiveBridgePlank,
+  type LiveMudRig,
+  type LiveWildlifeRig,
+} from "./LivePropsBuilder.ts";
+import {
   createAnimatedWater,
   enhanceModelMaterials,
   getRoadTextures,
@@ -11,21 +21,16 @@ import {
   type EnhancedWater,
 } from "./MaterialEnhancer.ts";
 
-export interface CraneRig {
-  id: string;
-  x: number;
-  z: number;
-  turret: THREE.Object3D | null;
-  hook: THREE.Object3D | null;
-  baseTurretY: number;
-  baseHookY: number;
-}
+export type { CraneRig, LiveBridgePlank, LiveMudRig, LiveWildlifeRig } from "./LivePropsBuilder.ts";
 
 export interface LoadedValley {
   group: THREE.Group;
   stagedVehiclesGroup: THREE.Group;
   foliageDetailGroup: THREE.Group;
   cranes: CraneRig[];
+  bridgePlanks: LiveBridgePlank[];
+  mudRig: LiveMudRig | null;
+  wildlifeRigs: LiveWildlifeRig[];
   layout: ValleyLayout;
   cache: Map<string, GLTF>;
   loadedModelCount: number;
@@ -164,65 +169,78 @@ export class ValleySceneLoader {
       }
     }
 
-    // 3. Static placed landmarks, hazards, wildlife & Basecamp props (<= 5 draw calls)
-    const addPlaced = (list: ModelPlacement[], label: string): THREE.Group => {
-      const raw = new THREE.Group();
-      for (const p of list) {
-        const gltf = this.cache.get(toPublicUrl(p.model));
-        if (!gltf) continue;
-        const inst = gltf.scene.clone(true);
-        inst.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
-            o.material = o.material.clone();
-          }
-        });
-        enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" });
-        inst.position.set(p.x, p.y, p.z);
-        inst.rotation.set(0, p.rotY, 0);
-        if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
-        raw.add(inst);
-      }
-      return batchStaticWorld(raw, label);
-    };
-    const staticStructures = layout.structures.filter((s) => s.role !== "crane");
-    group.add(addPlaced([...staticStructures, ...layout.hazards, ...layout.wildlife, ...STAGED_BASECAMP_PROPS], "valley_placed_static"));
-
-    // Keep the 4 cargo_crane nodes live so outpost arrival animates turret yaw & hook bob.
-    const cranes: CraneRig[] = [];
-    for (const s of layout.structures.filter((x) => x.role === "crane")) {
-      const gltf = this.cache.get(toPublicUrl(s.model));
-      if (!gltf) continue;
+    // 3. Static placed landmarks, hazards & live mutating props (strictly low draw calls!)
+    const staticRaw = new THREE.Group();
+    const appendStatic = (p: ModelPlacement) => {
+      const gltf = this.cache.get(toPublicUrl(p.model));
+      if (!gltf) return;
       const inst = gltf.scene.clone(true);
       inst.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          if (o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
-        }
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
       });
-      enhanceModelMaterials(inst);
-      inst.position.set(s.x, s.y, s.z);
-      inst.rotation.set(0, s.rotY, 0);
-      const turret = inst.getObjectByName("crane_turret") ?? null;
-      const boom = inst.getObjectByName("crane_boom") ?? null;
-      const hook = inst.getObjectByName("crane_hook") ?? null;
-      if (turret && boom) turret.attach(boom);
-      if (boom && hook) boom.attach(hook);
-      group.add(inst);
-      cranes.push({
-        id: s.id,
-        x: s.x,
-        z: s.z,
-        turret,
-        hook,
-        baseTurretY: turret?.rotation.y ?? 0,
-        baseHookY: hook?.position.y ?? 0,
-      });
+      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" });
+      inst.position.set(p.x, p.y, p.z);
+      inst.rotation.set(0, p.rotY, 0);
+      if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
+      staticRaw.add(inst);
+    };
+
+    const cranes: CraneRig[] = [];
+    for (const s of layout.structures) {
+      if (s.role === "crane") {
+        const g = this.cache.get(toPublicUrl(s.model));
+        if (!g) continue;
+        const rig = buildLiveCrane(g.scene, s, staticRaw);
+        const craneRoot = rig.turret?.parent;
+        if (craneRoot) group.add(craneRoot);
+        cranes.push(rig);
+      } else appendStatic(s);
     }
 
-    const stagedVehiclesGroup = addPlaced(STAGED_BASECAMP_VEHICLES, "valley_staged_vehicles");
+    const bridgePlanks: LiveBridgePlank[] = [];
+    const mudPlacements: ModelPlacement[] = [];
+    for (const h of layout.hazards) {
+      if (h.role === "bridge") {
+        const g = this.cache.get(toPublicUrl(h.model));
+        if (!g) continue;
+        const planks = buildLiveBridgeSegment(g.scene, h, staticRaw);
+        for (const pl of planks) {
+          const wrap = (pl.pivot.userData as { worldWrapper?: THREE.Group }).worldWrapper;
+          if (wrap) group.add(wrap);
+          bridgePlanks.push(pl);
+        }
+      } else if (h.role === "mud") mudPlacements.push(h);
+      else appendStatic(h);
+    }
+
+    const mudProto = this.cache.get(toPublicUrl("public/models/mud_rut_patch.glb"));
+    const mudRig = mudProto && mudPlacements.length > 0 ? buildLiveMudPuddles(mudProto.scene, mudPlacements, staticRaw) : null;
+    if (mudRig) group.add(mudRig.group);
+
+    const wildlifeRigs: LiveWildlifeRig[] = [];
+    for (const w of layout.wildlife) {
+      const g = this.cache.get(toPublicUrl(w.model));
+      if (!g) continue;
+      const rig = buildLiveWildlife(g.scene, w);
+      group.add(rig.group);
+      wildlifeRigs.push(rig);
+    }
+    for (const p of STAGED_BASECAMP_PROPS) appendStatic(p);
+    group.add(batchStaticWorld(staticRaw, "valley_placed_static"));
+
+    const stagedRaw = new THREE.Group();
+    for (const p of STAGED_BASECAMP_VEHICLES) {
+      const g = this.cache.get(toPublicUrl(p.model));
+      if (!g) continue;
+      const inst = g.scene.clone(true);
+      enhanceModelMaterials(inst);
+      inst.position.set(p.x, p.y, p.z);
+      inst.rotation.set(0, p.rotY, 0);
+      stagedRaw.add(inst);
+    }
+    const stagedVehiclesGroup = batchStaticWorld(stagedRaw, "valley_staged_vehicles");
     group.add(stagedVehiclesGroup);
 
-    return { group, stagedVehiclesGroup, foliageDetailGroup, cranes, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
+    return { group, stagedVehiclesGroup, foliageDetailGroup, cranes, bridgePlanks, mudRig, wildlifeRigs, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
   }
 }

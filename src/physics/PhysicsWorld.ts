@@ -33,6 +33,7 @@ export class PhysicsWorld {
   readonly world: RAPIER.World;
   readonly layout: ValleyLayout;
   readonly waterSensorHandles: Set<number>;
+  private readonly dynamicBoulderBodies: RAPIER.RigidBody[] = [];
   private accumulator = 0;
 
   constructor(layout: ValleyLayout) {
@@ -110,7 +111,26 @@ export class PhysicsWorld {
     return this.findNearestSafeRoadPoint(x, z).routeLabel;
   }
 
+  addStaticBoulder(x: number, y: number, z: number, rotY: number, hx: number, hy: number, hz: number): void {
+    const half = rotY * 0.5;
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed()
+        .setTranslation(x, y + hy, z)
+        .setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }),
+    );
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.85), body);
+    this.dynamicBoulderBodies.push(body);
+  }
+
+  clearDynamicBoulders(): void {
+    for (const body of this.dynamicBoulderBodies) {
+      this.world.removeRigidBody(body);
+    }
+    this.dynamicBoulderBodies.length = 0;
+  }
+
   dispose(): void {
+    this.clearDynamicBoulders();
     this.world.free();
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { EventBus, VehicleId } from "../core/EventBus.ts";
+import { batchStaticWorld } from "../viewer/InstancedPropBuilder.ts";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import {
@@ -59,15 +60,13 @@ export class CargoManager {
     root.name = "cargo_bed_load";
     for (const s of specs) {
       const gltf = await this.loader.loadGltf(s.model);
-      const clone = gltf.scene.clone(true);
-      clone.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          if (o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
-        }
+      const raw = gltf.scene.clone(true);
+      raw.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
       });
-      enhanceModelMaterials(clone);
+      enhanceModelMaterials(raw);
+      const clone = batchStaticWorld(raw, `cargo_${s.model.split("/").pop()}`);
+      clone.traverse((m) => { if (m instanceof THREE.Mesh) { m.castShadow = true; m.receiveShadow = true; } });
       clone.position.set(s.x, s.y, s.z);
       clone.rotation.set(0, s.rotY, 0);
       clone.scale.setScalar(s.scale);

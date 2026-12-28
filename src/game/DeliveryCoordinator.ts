@@ -8,6 +8,7 @@ import type { DriveHud } from "./DriveHud.ts";
 import { OutpostBeacon } from "./OutpostBeacon.ts";
 
 export interface CoordinatorHooks {
+  onStartDelivery(): void;
   spawnForDelivery(vehicleId: VehicleId): Promise<THREE.Group | null>;
   getActiveVehicle(): { id: VehicleId; modelRoot: THREE.Group | null; setLoad(mult: number): void } | null;
 }
@@ -52,6 +53,14 @@ export class DeliveryCoordinator {
     return "outbound";
   }
 
+  getPhase() {
+    return this.loop?.getPhase() ?? "BASECAMP";
+  }
+
+  addBonusCoins(amount: number): void {
+    this.loop?.addBonusCoins(amount);
+  }
+
   syncCargo(intact: number, total: number): void {
     this.loop?.syncCargo(intact, total);
   }
@@ -66,6 +75,7 @@ export class DeliveryCoordinator {
 
   private async startDelivery(vehicleId: VehicleId, contractId: ContractId): Promise<void> {
     if (!this.loop) return;
+    this.hooks.onStartDelivery();
     await this.hooks.spawnForDelivery(vehicleId);
     this.hooks.getActiveVehicle()?.setLoad(1.0);
     this.loop.startDelivery(vehicleId, contractId, this.cargo.sim.total);

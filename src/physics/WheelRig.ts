@@ -44,14 +44,16 @@ export function attachWheelRig(
   return { index, localX, localConnY, localZ, worldScale, steerSuspPivot, spinPivot };
 }
 
+// Aligns visual tire bottoms flush against live Rapier wheel contact distance (0.00 m visual gap).
 export function syncWheelRigs(
   rigs: WheelRigItem[],
   controller: RAPIER.DynamicRayCastVehicleController,
   scaledRestLength: number,
+  _scaledWheelRadius: number,
 ): void {
   for (const rig of rigs) {
     const suspWorld = controller.wheelSuspensionLength(rig.index) ?? scaledRestLength;
-    const suspLocal = suspWorld / rig.worldScale;
+    const suspLocal = Math.max(0, suspWorld) / rig.worldScale;
     const steer = controller.wheelSteering(rig.index) ?? 0;
     const spin = controller.wheelRotation(rig.index) ?? 0;
     rig.steerSuspPivot.position.set(rig.localX, rig.localConnY - suspLocal, rig.localZ);
