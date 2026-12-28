@@ -89,12 +89,14 @@ describe("Pinefall Valley map integrity", () => {
       ...layout.instances.cliff_rock,
     ];
     const totalPines = layout.instances.pine_tree_a.length + layout.instances.pine_tree_b.length;
-    expect(totalPines).toBeGreaterThanOrEqual(600);
-    expect(layout.instances.bush_cluster.length).toBeGreaterThanOrEqual(240);
-    expect(layout.instances.grass_tuft.length).toBeGreaterThanOrEqual(900);
-    expect(layout.instances.wildflower_patch.length).toBeGreaterThanOrEqual(220);
-    expect(layout.instances.roadside_stone.length).toBeGreaterThanOrEqual(180);
-    expect(layout.instances.cliff_rock.length).toBeGreaterThanOrEqual(80);
+    expect(totalPines).toBeGreaterThanOrEqual(2600);
+    expect(totalPines).toBeLessThanOrEqual(3000);
+    expect(layout.instances.bush_cluster.length).toBeGreaterThanOrEqual(650);
+    expect(layout.instances.grass_tuft.length).toBeGreaterThanOrEqual(1500);
+    expect(layout.instances.wildflower_patch.length).toBeGreaterThanOrEqual(320);
+    expect(layout.instances.roadside_stone.length).toBeGreaterThanOrEqual(320);
+    expect(layout.instances.cliff_rock.length).toBeGreaterThanOrEqual(150);
+    expect(layout.instances.fence_post_rail.length).toBeGreaterThanOrEqual(36);
     for (const inst of treeRockList) {
       for (const route of layout.routes) {
         const d = queryNearestOnPolyline(inst.x, inst.z, route.samples).dist;

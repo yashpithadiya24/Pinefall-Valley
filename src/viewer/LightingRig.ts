@@ -55,32 +55,32 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
 
   const skyFallback = new THREE.Color(0x9bd0ee);
   const galleryBg = new THREE.Color(0xedf1f5);
-  // Distant horizon mist only — keeps foreground & mid-valley vivid and saturated!
-  const valleyFog = new THREE.Fog(0xdde7ef, 155, 500);
+  // Distant blue-green alpine mountain mist (low density keeps foreground trees & roads vivid!)
+  const valleyFog = new THREE.FogExp2(0xcde0e4, 0.0023);
 
   scene.background = skyFallback;
   scene.fog = valleyFog;
 
-  // Balanced sky-to-meadow hemisphere fill (no washed-out glare)
-  const hemi = new THREE.HemisphereLight(0xf6f0e2, 0x5c7240, 0.65);
+  // Warm golden-hour sky-to-forest hemisphere bounce
+  const hemi = new THREE.HemisphereLight(0xfff2dc, 0x3b5330, 0.62);
   hemi.position.set(0, 120, 0);
   group.add(hemi);
 
-  // Warm sunlit directional light with crisp 2048x2048 soft shadows
-  const sun = new THREE.DirectionalLight(0xffefd2, 2.1);
-  sun.position.set(88, 112, 74);
+  // Crisp golden-hour directional sun with 2048x2048 PCFSoftShadowMap shadows
+  const sun = new THREE.DirectionalLight(0xffe7c2, 2.35);
+  sun.position.set(92, 108, 72);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.04;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
   sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 380;
-  const d = 152;
+  sun.shadow.camera.far = 390;
+  const d = 158;
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
   group.add(sun);
 
-  const rim = new THREE.DirectionalLight(0xb2d4f0, 0.35);
+  const rim = new THREE.DirectionalLight(0x9ec4e0, 0.38);
   rim.position.set(-86, 54, -96);
   group.add(rim);
 
@@ -94,11 +94,11 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
       if (mode === "valley") {
         scene.background = skyFallback;
         scene.fog = valleyFog;
-        sun.position.set(88, 112, 74);
+        sun.position.set(92, 108, 72);
         sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
         sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
         sun.shadow.camera.updateProjectionMatrix();
-        hemi.intensity = 0.65;
+        hemi.intensity = 0.62;
       } else {
         scene.background = galleryBg;
         scene.fog = null;

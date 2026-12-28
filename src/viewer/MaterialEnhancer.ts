@@ -56,7 +56,7 @@ export async function loadTerrainPbrMaps(): Promise<TerrainPbrMaps> {
   };
 }
 
-/** Procedural 512x512 pure warm sandy-ochre dirt road (#c49a6c) + dark brown tire ruts (#7c5838), ZERO green tint! */
+/** Procedural 512x512 high-contrast warm sandy-ochre dirt road (#b88a58) + dark brown tire ruts (#6e4b2c). */
 export function getRoadTextures(): RoadTextures {
   if (cachedRoad) return cachedRoad;
   const sz = 512;
@@ -72,32 +72,33 @@ export function getRoadTextures(): RoadTextures {
   for (let x = 0; x < sz; x++) {
     const u = x / sz;
     const edge = Math.min(u, 1 - u);
-    const shoulder = edge < 0.08 ? 1 - edge / 0.08 : 0;
-    const rutL = Math.exp(-Math.pow((u - 0.31) / 0.068, 2));
-    const rutR = Math.exp(-Math.pow((u - 0.69) / 0.068, 2));
+    const shoulder = edge < 0.09 ? 1 - edge / 0.09 : 0;
+    const rutL = Math.exp(-Math.pow((u - 0.30) / 0.072, 2));
+    const rutR = Math.exp(-Math.pow((u - 0.70) / 0.072, 2));
     const rut = Math.max(rutL, rutR);
-    // Pure warm sandy-ochre (#c49a6c -> 196,154,108) blended toward dark brown tire ruts (#7c5838 -> 124,88,56)
-    const r = Math.round(196 * (1 - rut) + 124 * rut - shoulder * 28);
-    const g = Math.round(154 * (1 - rut) + 88 * rut - shoulder * 24);
-    const bl = Math.round(108 * (1 - rut) + 56 * rut - shoulder * 20);
-    c.fillStyle = `rgb(${r},${g},${bl})`;
+    // Warm packed dirt #b88a58 (184,138,88) blended deeply into dark tire tracks #6e4b2c (110,75,44)
+    const crown = Math.sin(u * Math.PI) * 10;
+    const r = Math.round(184 * (1 - rut) + 110 * rut + crown - shoulder * 36);
+    const g = Math.round(138 * (1 - rut) + 75 * rut + crown * 0.7 - shoulder * 30);
+    const bl = Math.round(88 * (1 - rut) + 44 * rut + crown * 0.4 - shoulder * 22);
+    c.fillStyle = `rgb(${Math.max(0, Math.min(255, r))},${Math.max(0, Math.min(255, g))},${Math.max(0, Math.min(255, bl))})`;
     c.fillRect(x, 0, 1, sz);
 
-    const bv = Math.round(150 - rut * 75);
+    const bv = Math.round(162 - rut * 95);
     b.fillStyle = `rgb(${bv},${bv},${bv})`;
     b.fillRect(x, 0, 1, sz);
 
-    const rv = Math.round(244 - rut * 12);
+    const rv = Math.round(244 - rut * 10);
     rg.fillStyle = `rgb(${rv},${rv},${rv})`;
     rg.fillRect(x, 0, 1, sz);
   }
 
-  for (let i = 0; i < 6000; i++) {
-    const px = rng() * sz, py = rng() * sz, rad = 0.8 + rng() * 2.4;
-    c.fillStyle = rng() < 0.5 ? "rgba(232,202,160,0.22)" : "rgba(98,68,42,0.24)";
+  for (let i = 0; i < 8500; i++) {
+    const px = rng() * sz, py = rng() * sz, rad = 0.8 + rng() * 2.6;
+    c.fillStyle = rng() < 0.48 ? "rgba(224,186,138,0.24)" : "rgba(82,54,32,0.28)";
     c.beginPath(); c.arc(px, py, rad, 0, Math.PI * 2); c.fill();
-    b.fillStyle = rng() < 0.5 ? "rgba(220,220,220,0.38)" : "rgba(65,65,65,0.38)";
-    b.fillRect(px, py, rad + 0.5, rad + 0.5);
+    b.fillStyle = rng() < 0.5 ? "rgba(232,232,232,0.44)" : "rgba(48,48,48,0.44)";
+    b.fillRect(px, py, rad + 0.6, rad + 0.6);
   }
 
   cachedRoad = {

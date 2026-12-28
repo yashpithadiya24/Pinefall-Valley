@@ -101,12 +101,12 @@ export function evalTerrainAt(
   const cliffWall = smoothstep(-70, -54, z) * (1 - smoothstep(-50, -34, z));
   h += cliffBandX * cliffWall * 6.5;
 
-  // Raised headwater plateau cradling upper waterfall pool (z < -34, centered near x=-32)
+  // Raised headwater plateau cradling compact upper waterfall pool (z in [-58, -32], centered near x=-32)
   const upperPlateau =
-    (1 - smoothstep(16, 36, Math.abs(x + 32))) *
-    smoothstep(-28, -42, z) *
-    (1 - smoothstep(-94, -112, z));
-  h = h * (1 - upperPlateau * 0.55) + 9.5 * (upperPlateau * 0.55);
+    (1 - smoothstep(14, 28, Math.abs(x + 32))) *
+    smoothstep(-28, -40, z) *
+    (1 - smoothstep(-60, -76, z));
+  h = h * (1 - upperPlateau * 0.62) + 9.4 * (upperPlateau * 0.62);
 
   // Flat riverbank shelf for grizzly_bear beside Waterfall Bridge exit (guaranteed slope <= 8 deg)
   const bearShelfD = Math.hypot(x + 42, z + 20);
@@ -122,13 +122,14 @@ export function evalTerrainAt(
     h = h * (1 - mudWeight * 0.65) + 2.15 * (mudWeight * 0.65);
   }
 
-  // 2. Carve deeper & wider Upper & Lower River Channels (-0.6 m deeper floor eliminates bank z-fighting!)
+  // 2. Carve organic upper waterfall oval pool & deeper lower river channel (-0.6 m floor stops z-fighting)
   const upQ = queryNearestOnPolyline(x, z, river.upper);
   const loQ = queryNearestOnPolyline(x, z, river.lower);
-  const riverDist = Math.min(upQ.dist, loQ.dist);
+  const poolEllip = Math.hypot((x + 32) / 8.0, (z + 44.5) / 11.2);
+  const riverDist = Math.min(poolEllip * 7.8, loQ.dist);
 
-  if (upQ.dist < 16) {
-    const t = 1 - smoothstep(5.4, 16, upQ.dist);
+  if (poolEllip < 1.65) {
+    const t = 1 - smoothstep(0.75, 1.65, poolEllip);
     h = h * (1 - t) + (UPPER_WATER_Y - 1.95) * t;
   }
   if (loQ.dist < 20) {

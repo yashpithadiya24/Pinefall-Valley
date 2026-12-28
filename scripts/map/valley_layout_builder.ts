@@ -92,7 +92,7 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     { id: "stag_crossing", model: "public/models/valley_stag.glb", x: -82, y: gY(-82, 23), z: 23, rotY: yaw(0.3, 1), role: "wildlife" },
   ];
 
-  const instances = buildWildernessScatter(hf, routes, river, structures);
+  const instances = buildWildernessScatter(hf, routes, river, structures, wildlife);
 
   return {
     version: 1,

@@ -22,10 +22,10 @@ export const OUTPOSTS: OutpostPlacement[] = [
   { id: "summit_camp", label: "Summit Camp", x: 84, y: 22.0, z: -94, padRadius: 14 },
 ];
 
-// Upper river spring sits south of leg3_safe (z = -124) so leg3_safe stays completely dry!
+// Compact headwater spring feeding the organic upper oval pool behind the waterfall lip
 export const UPPER_RIVER_CTRL: Vec3[] = [
-  { x: -34, y: UPPER_WATER_Y, z: -86 }, { x: -32, y: UPPER_WATER_Y, z: -68 },
-  { x: -32, y: UPPER_WATER_Y, z: -50 }, { x: -32, y: UPPER_WATER_Y, z: -36 },
+  { x: -32, y: UPPER_WATER_Y, z: -55 }, { x: -31.5, y: UPPER_WATER_Y, z: -47 },
+  { x: -32, y: UPPER_WATER_Y, z: -39.5 }, { x: -32, y: UPPER_WATER_Y, z: -34.0 },
 ];
 
 // Waterfall cliff drop at (-32, 7.6 -> 1.6, -34 .. -28)

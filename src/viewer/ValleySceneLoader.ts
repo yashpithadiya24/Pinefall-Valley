@@ -28,11 +28,11 @@ const STAGED_AT_BASECAMP: ModelPlacement[] = [
   { id: "stage_gear", model: "public/models/camp_gear_pack.glb", x: 10.2, y: 3.0, z: 113.2, rotY: -0.3 },
 ];
 
-// Subtle per-instance multiplicative tints (deep pine, olive-sunlit, blue-spruce; warm/cool rock)
-const PINE_TINTS = [0xffffff, 0xe8f2d8, 0xd8ead8, 0xf2f4d4, 0xd2e6e0, 0xe4ead0];
-const BUSH_TINTS = [0xffffff, 0xe6f0d0, 0xd6e6c8, 0xf0ecc8, 0xd8e4d4];
-const GRASS_TINTS = [0xffffff, 0xf4f0c4, 0xdcecc0, 0xe8efc8, 0xf8e8b8];
-const ROCK_TINTS = [0xffffff, 0xf6efe2, 0xe4e8ea, 0xeee6d8, 0xdedbd4];
+// Rich woodland multiplicative tints calibrated to baked pine/bush albedo (spruce, pine, sunlit moss, cedar)
+const PINE_TINTS = [0xffffff, 0xbcd6be, 0xa8c8bd, 0xe8dfa8, 0x9ab8a0, 0xc8dab8];
+const BUSH_TINTS = [0xe8ecc8, 0xb0c8a0, 0x9cb490, 0xd4dca8, 0x8ea88c];
+const GRASS_TINTS = [0xf2ecc0, 0xd0e2a8, 0xbfd498, 0xe6e0a0, 0xffffff];
+const ROCK_TINTS = [0xf4ece0, 0xdadfe0, 0xe4dcd0, 0xc8ccd0, 0xeee6d8];
 
 export class ValleySceneLoader {
   private readonly gltfLoader = new GLTFLoader();
@@ -87,9 +87,9 @@ export class ValleySceneLoader {
         obj.material = new THREE.MeshStandardMaterial({
           map: roadTex.map,
           bumpMap: roadTex.bumpMap,
-          bumpScale: 0.08,
+          bumpScale: 0.11,
           roughnessMap: roadTex.roughnessMap,
-          roughness: 0.96,
+          roughness: 0.95,
           metalness: 0.0,
           envMapIntensity: 0.12,
           polygonOffset: true,
