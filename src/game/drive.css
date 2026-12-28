@@ -1,0 +1,233 @@
+.drive-top-left {
+  max-width: 300px;
+}
+
+.vehicle-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.veh-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 7px;
+  font-size: 11px;
+  line-height: 1.15;
+}
+
+.veh-pill kbd {
+  background: rgba(44, 38, 32, 0.1);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 9.5px;
+  font-family: ui-monospace, monospace;
+}
+
+.veh-pill.active kbd {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+.veh-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 10.5px;
+}
+
+.veh-stats .k {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 9.5px;
+}
+
+.stat-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(44, 38, 32, 0.12);
+  overflow: hidden;
+}
+
+.stat-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.stat-fill.power {
+  background: var(--accent-warm);
+}
+
+.stat-fill.cargo {
+  background: #4e6f8c;
+}
+
+.drive-bottom-center {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.speed-gauge {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 78px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-num {
+  font-size: 26px;
+  font-weight: 850;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.speed-unit {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.drive-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+}
+
+.drive-route-box {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.drive-route-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.drive-route-name {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.drive-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-horn.pulse {
+  background: var(--accent-warm);
+  color: #fffdf7;
+  border-color: var(--accent-warm);
+  transform: scale(1.06);
+}
+
+.drive-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(201, 106, 36, 0.94);
+  color: #fffdf7;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.touch-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .touch-layer {
+    display: block;
+  }
+  .drive-bottom-center {
+    bottom: 92px;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .drive-hint-desktop {
+    display: none;
+  }
+}
+
+.touch-cluster {
+  position: fixed;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.touch-left {
+  left: 12px;
+}
+
+.touch-right {
+  right: 12px;
+}
+
+.touch-btn {
+  appearance: none;
+  touch-action: none;
+  user-select: none;
+  border: 1px solid var(--border);
+  background: var(--parchment);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+  min-width: 56px;
+  height: 54px;
+  padding: 0 12px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.touch-btn.pressed {
+  transform: scale(0.95);
+  background: var(--accent);
+  color: #fffdf7;
+}
+
+.touch-brake {
+  background: rgba(192, 57, 43, 0.88);
+  color: #fffdf7;
+  border-color: transparent;
+}
+
+.touch-gas {
+  background: rgba(61, 111, 68, 0.92);
+  color: #fffdf7;
+  border-color: transparent;
+  min-width: 74px;
+}
+
+.touch-horn {
+  background: rgba(201, 106, 36, 0.9);
+  color: #fffdf7;
+  border-color: transparent;
+}

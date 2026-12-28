@@ -13,16 +13,20 @@ import {
 
 export interface LoadedValley {
   group: THREE.Group;
+  stagedVehiclesGroup: THREE.Group;
   layout: ValleyLayout;
   cache: Map<string, GLTF>;
   loadedModelCount: number;
   water: EnhancedWater;
 }
 
-const STAGED_AT_BASECAMP: ModelPlacement[] = [
+const STAGED_BASECAMP_VEHICLES: ModelPlacement[] = [
   { id: "stage_pickup", model: "public/models/trail_pickup.glb", x: -6.5, y: 3.0, z: 114, rotY: 0.25 },
   { id: "stage_buggy", model: "public/models/mud_buggy.glb", x: -2.0, y: 3.0, z: 119, rotY: -0.15 },
   { id: "stage_truck", model: "public/models/timber_truck.glb", x: 3.5, y: 3.0, z: 118, rotY: 0.08 },
+];
+
+const STAGED_BASECAMP_PROPS: ModelPlacement[] = [
   { id: "stage_crate", model: "public/models/supply_crate.glb", x: 11.5, y: 3.0, z: 113.5, rotY: 0.4 },
   { id: "stage_timber", model: "public/models/timber_bundle.glb", x: 12.2, y: 3.0, z: 116.5, rotY: Math.PI * 0.48 },
   { id: "stage_gear", model: "public/models/camp_gear_pack.glb", x: 10.2, y: 3.0, z: 113.2, rotY: -0.3 },
@@ -139,31 +143,30 @@ export class ValleySceneLoader {
       group.add(buildInstancedBatches(proto.scene, spec.data, spec.key, spec.shadow, spec.tints ? [...spec.tints] : undefined, spec.seed));
     }
 
-    // 3. Static placed landmarks, hazards, wildlife & Basecamp staged vehicles (<= 5 draw calls)
-    const rawPlaced = new THREE.Group();
-    const placements: ModelPlacement[] = [
-      ...layout.structures,
-      ...layout.hazards,
-      ...layout.wildlife,
-      ...STAGED_AT_BASECAMP,
-    ];
-    for (const p of placements) {
-      const gltf = this.cache.get(toPublicUrl(p.model));
-      if (!gltf) continue;
-      const inst = gltf.scene.clone(true);
-      inst.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
-          o.material = o.material.clone();
-        }
-      });
-      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" });
-      inst.position.set(p.x, p.y, p.z);
-      inst.rotation.set(0, p.rotY, 0);
-      if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
-      rawPlaced.add(inst);
-    }
-    group.add(batchStaticWorld(rawPlaced, "valley_placed_static"));
+    // 3. Static placed landmarks, hazards, wildlife & Basecamp props (<= 5 draw calls)
+    const addPlaced = (list: ModelPlacement[], label: string): THREE.Group => {
+      const raw = new THREE.Group();
+      for (const p of list) {
+        const gltf = this.cache.get(toPublicUrl(p.model));
+        if (!gltf) continue;
+        const inst = gltf.scene.clone(true);
+        inst.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+            o.material = o.material.clone();
+          }
+        });
+        enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" });
+        inst.position.set(p.x, p.y, p.z);
+        inst.rotation.set(0, p.rotY, 0);
+        if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
+        raw.add(inst);
+      }
+      return batchStaticWorld(raw, label);
+    };
+    group.add(addPlaced([...layout.structures, ...layout.hazards, ...layout.wildlife, ...STAGED_BASECAMP_PROPS], "valley_placed_static"));
+    const stagedVehiclesGroup = addPlaced(STAGED_BASECAMP_VEHICLES, "valley_staged_vehicles");
+    group.add(stagedVehiclesGroup);
 
-    return { group, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
+    return { group, stagedVehiclesGroup, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
   }
 }

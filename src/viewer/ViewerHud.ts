@@ -7,6 +7,7 @@ export interface HudCallbacks {
   onAssetSelect(assetPath: string): void;
   onSpinToggle(spin: boolean): void;
   onBloomToggle(enabled: boolean): void;
+  onOpenDrive?(): void;
 }
 
 export interface PerfMetrics {
@@ -41,6 +42,7 @@ export class ViewerHud {
           <h1>Pinefall Valley</h1>
           <span>Phase 1 Viewer</span>
         </div>
+        ${cb.onOpenDrive ? `<button class="btn active" id="btn-drive-mode">Drive Mode</button>` : ""}
         <div class="mode-toggle">
           <button class="btn active" id="btn-valley">Pinefall Valley</button>
           <button class="btn" id="btn-gallery">Asset Gallery</button>
@@ -127,6 +129,7 @@ export class ViewerHud {
       this.bloomBtn.textContent = this.bloom ? "Glow / Bloom: On" : "Glow / Bloom: Off";
       cb.onBloomToggle(this.bloom);
     });
+    root.querySelector("#btn-drive-mode")?.addEventListener("click", () => cb.onOpenDrive?.());
   }
 
   setMode(mode: "valley" | "gallery"): void {

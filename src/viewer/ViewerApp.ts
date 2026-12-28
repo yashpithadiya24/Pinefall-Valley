@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { HERO_ASSET_MANIFEST } from "../map/ValleyAssets.ts";
@@ -10,25 +9,15 @@ import { createAtmosphereEffects, type AtmosphereSystem } from "./AtmosphereEffe
 import { VALLEY_CAMERA_PRESETS } from "./CameraPresets.ts";
 import { createLightingRig } from "./LightingRig.ts";
 import type { EnhancedWater } from "./MaterialEnhancer.ts";
+import { SceneInfoCapturePass } from "./SceneInfoCapturePass.ts";
 import { TurntableGallery } from "./TurntableGallery.ts";
 import { ValleySceneLoader } from "./ValleySceneLoader.ts";
 import { ViewerHud } from "./ViewerHud.ts";
 
-class SceneInfoCapturePass extends Pass {
-  calls = 0;
-  triangles = 0;
-  private readonly targetRenderer: THREE.WebGLRenderer;
-
-  constructor(renderer: THREE.WebGLRenderer) {
-    super();
-    this.targetRenderer = renderer;
-    this.needsSwap = false;
-  }
-
-  override render(): void {
-    this.calls = this.targetRenderer.info.render.calls;
-    this.triangles = this.targetRenderer.info.render.triangles;
-  }
+export interface ViewerAppOptions {
+  renderer?: THREE.WebGLRenderer;
+  loader?: ValleySceneLoader;
+  onOpenDrive?: () => void;
 }
 
 export class ViewerApp {
@@ -40,22 +29,28 @@ export class ViewerApp {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
   private readonly lighting: ReturnType<typeof createLightingRig>;
-  private readonly loader = new ValleySceneLoader();
+  private readonly loader: ValleySceneLoader;
+  private readonly ownsRenderer: boolean;
   private readonly gallery: TurntableGallery;
   private readonly hud: ViewerHud;
+  private readonly handleResize = () => this.onResize();
+  private readonly handleKeyDown = (e: KeyboardEvent) => this.onKeyDown(e);
   private valleyGroup: THREE.Group | null = null;
   private atmosphere: AtmosphereSystem | null = null;
   private water: EnhancedWater | null = null;
   private mode: "valley" | "gallery" = "valley";
   private bloomEnabled = false;
+  private disposed = false;
   private lerpGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private lastTime = performance.now();
   private fpsAccum = 0;
   private fpsFrames = 0;
   private loadedModels = 0;
 
-  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement, opts?: ViewerAppOptions) {
+    this.ownsRenderer = !opts?.renderer;
+    this.renderer = opts?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.loader = opts?.loader ?? new ValleySceneLoader();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -95,11 +90,12 @@ export class ViewerApp {
       onBloomToggle: (enabled) => {
         this.bloomEnabled = enabled;
       },
+      onOpenDrive: opts?.onOpenDrive,
     });
 
     this.jumpToPreset("overview");
-    window.addEventListener("resize", () => this.onResize());
-    window.addEventListener("keydown", (e) => this.onKeyDown(e));
+    window.addEventListener("resize", this.handleResize);
+    window.addEventListener("keydown", this.handleKeyDown);
 
     void this.bootstrap();
     this.renderer.setAnimationLoop(() => this.tick());
@@ -108,6 +104,8 @@ export class ViewerApp {
   private async bootstrap(): Promise<void> {
     try {
       const loaded = await this.loader.loadValley((msg) => this.hud.setLoading(msg));
+      if (this.disposed) return;
+      loaded.stagedVehiclesGroup.visible = true;
       this.valleyGroup = loaded.group;
       this.water = loaded.water;
       this.atmosphere = createAtmosphereEffects(loaded.layout.river.waterfallPoint);
@@ -232,5 +230,16 @@ export class ViewerApp {
       this.fpsAccum = 0;
       this.fpsFrames = 0;
     }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.renderer.setAnimationLoop(null);
+    window.removeEventListener("resize", this.handleResize);
+    window.removeEventListener("keydown", this.handleKeyDown);
+    this.controls.dispose();
+    this.composer.dispose();
+    if (this.ownsRenderer) this.renderer.dispose();
   }
 }
