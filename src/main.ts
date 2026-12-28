@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import "./viewer/viewer.css";
 import "./game/drive.css";
+import "./game/delivery.css";
 import { EventBus, type AppMode } from "./core/EventBus.ts";
 import { DriveApp } from "./game/DriveApp.ts";
 import { ValleySceneLoader } from "./viewer/ValleySceneLoader.ts";

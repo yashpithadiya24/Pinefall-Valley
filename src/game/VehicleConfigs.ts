@@ -1,5 +1,7 @@
 import type { VehicleId } from "../core/EventBus.ts";
 
+export const VEHICLE_WORLD_SCALE = 0.78;
+
 export interface WheelSpec {
   nodeName: string;
   isFront: boolean;
@@ -41,6 +43,7 @@ export interface VehicleConfig {
   handbrakeForce: number;
   maxSpeedMps: number;
   maxReverseSpeedMps: number;
+  slopeResistanceFactor: number;
   maxSteerRad: number;
   highSpeedSteerFactor: number;
   throttleRampUp: number;
@@ -84,24 +87,25 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 22,
     suspensionCompression: 3.1,
     suspensionRelaxation: 4.0,
-    maxEngineForce: 1850,
-    reverseEngineForce: 1350,
+    maxEngineForce: 1550,
+    reverseEngineForce: 1120,
     maxBrakeForce: 95,
     handbrakeForce: 190,
-    maxSpeedMps: 16.5,
-    maxReverseSpeedMps: 7.0,
+    maxSpeedMps: 7.5, // ~27 km/h flat off-road cap
+    maxReverseSpeedMps: 3.6,
+    slopeResistanceFactor: 1.0,
     maxSteerRad: 0.54,
-    highSpeedSteerFactor: 0.48,
-    throttleRampUp: 1.8,
+    highSpeedSteerFactor: 0.56,
+    throttleRampUp: 1.9,
     throttleRampDown: 4.2,
     frictionSlip: 2.35,
     sideFrictionStiffness: 1.25,
     mudGripMultiplier: 0.72,
     mudDragMultiplier: 0.74,
     cargoBedFloorY: 0.685,
-    cameraDistance: 8.6,
-    cameraHeight: 4.1,
-    cameraLookAhead: 1.6,
+    cameraDistance: 7.2,
+    cameraHeight: 3.4,
+    cameraLookAhead: 1.3,
     lowerCollider: { halfX: 0.80, halfY: 0.28, halfZ: 1.95, offsetY: 0.56, offsetZ: 0.0, massFraction: 0.84 },
     upperCollider: { halfX: 0.74, halfY: 0.32, halfZ: 0.90, offsetY: 1.22, offsetZ: 0.18, massFraction: 0.16 },
     wheels: [
@@ -128,14 +132,15 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 18,
     suspensionCompression: 2.9,
     suspensionRelaxation: 3.8,
-    maxEngineForce: 2050,
-    reverseEngineForce: 1500,
+    maxEngineForce: 1720,
+    reverseEngineForce: 1240,
     maxBrakeForce: 105,
     handbrakeForce: 210,
-    maxSpeedMps: 18.0,
-    maxReverseSpeedMps: 7.5,
+    maxSpeedMps: 8.6, // ~31 km/h flat off-road cap
+    maxReverseSpeedMps: 4.2,
+    slopeResistanceFactor: 0.85,
     maxSteerRad: 0.58,
-    highSpeedSteerFactor: 0.52,
+    highSpeedSteerFactor: 0.58,
     throttleRampUp: 2.1,
     throttleRampDown: 4.5,
     frictionSlip: 3.15,
@@ -143,9 +148,9 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     mudGripMultiplier: 0.94,
     mudDragMultiplier: 0.92,
     cargoBedFloorY: 0.72,
-    cameraDistance: 8.2,
-    cameraHeight: 4.0,
-    cameraLookAhead: 1.5,
+    cameraDistance: 6.9,
+    cameraHeight: 3.3,
+    cameraLookAhead: 1.2,
     lowerCollider: { halfX: 0.78, halfY: 0.26, halfZ: 1.72, offsetY: 0.62, offsetZ: -0.05, massFraction: 0.86 },
     upperCollider: { halfX: 0.68, halfY: 0.34, halfZ: 0.88, offsetY: 1.24, offsetZ: -0.10, massFraction: 0.14 },
     wheels: [
@@ -172,24 +177,25 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     suspensionStiffness: 16,
     suspensionCompression: 3.1,
     suspensionRelaxation: 4.0,
-    maxEngineForce: 2150,
-    reverseEngineForce: 1450,
+    maxEngineForce: 2050,
+    reverseEngineForce: 1380,
     maxBrakeForce: 155,
     handbrakeForce: 310,
-    maxSpeedMps: 13.5,
-    maxReverseSpeedMps: 5.8,
+    maxSpeedMps: 5.8, // ~21 km/h heavy crawler cap
+    maxReverseSpeedMps: 3.0,
+    slopeResistanceFactor: 0.75,
     maxSteerRad: 0.44,
-    highSpeedSteerFactor: 0.45,
-    throttleRampUp: 1.25,
+    highSpeedSteerFactor: 0.54,
+    throttleRampUp: 1.45,
     throttleRampDown: 3.4,
     frictionSlip: 2.05,
     sideFrictionStiffness: 1.15,
     mudGripMultiplier: 0.65,
     mudDragMultiplier: 0.70,
     cargoBedFloorY: 1.14,
-    cameraDistance: 11.4,
-    cameraHeight: 5.2,
-    cameraLookAhead: 2.2,
+    cameraDistance: 9.4,
+    cameraHeight: 4.2,
+    cameraLookAhead: 1.8,
     lowerCollider: { halfX: 0.98, halfY: 0.36, halfZ: 2.95, offsetY: 0.72, offsetZ: -0.45, massFraction: 0.92 },
     upperCollider: { halfX: 0.92, halfY: 0.56, halfZ: 0.95, offsetY: 1.66, offsetZ: 1.65, massFraction: 0.08 },
     wheels: [

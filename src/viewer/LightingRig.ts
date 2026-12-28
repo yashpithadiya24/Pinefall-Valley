@@ -5,6 +5,7 @@ export interface LightingRig {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   setMode(mode: "valley" | "gallery"): void;
+  setShadowSize(size: 1024 | 2048): void;
 }
 
 /** Builds a lightweight procedural sky-to-meadow PMREM environment map (zero HDR downloads). */
@@ -109,6 +110,13 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
         sun.shadow.camera.updateProjectionMatrix();
         hemi.intensity = 0.95;
       }
+    },
+    setShadowSize(size) {
+      if (sun.shadow.mapSize.x === size && sun.shadow.mapSize.y === size) return;
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(size, size);
+      sun.shadow.needsUpdate = true;
     },
   };
 }

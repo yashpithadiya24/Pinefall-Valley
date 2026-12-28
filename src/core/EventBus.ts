@@ -1,5 +1,8 @@
 export type AppMode = "drive" | "viewer";
 export type VehicleId = "trail_pickup" | "mud_buggy" | "timber_truck";
+export type OutpostId = "basecamp" | "river_station" | "pine_ridge" | "summit_camp";
+export type ContractId = "river_station" | "pine_ridge" | "summit_camp";
+export type DeliveryPhase = "BASECAMP" | "OUTBOUND" | "UNLOAD_CHOICE" | "RETURN" | "SUMMARY";
 export type RecoveryReason = "manual" | "water" | "flipped";
 
 export interface EventMap {
@@ -7,6 +10,17 @@ export interface EventMap {
   "vehicle:horn": { vehicleId: VehicleId; position: { x: number; y: number; z: number } };
   "vehicle:recovered": { vehicleId: VehicleId; reason: RecoveryReason };
   "mode:changed": { mode: AppMode };
+  "cargo:wobble": { intensity: number; graceRatio: number; intact: number; total: number };
+  "cargo:damaged": { intact: number; total: number; reason: "shock" | "flipped" };
+  "delivery:state": { phase: DeliveryPhase; targetId: OutpostId | null };
+  "delivery:complete": {
+    outpostId: ContractId;
+    coins: number;
+    timber: number;
+    intactPct: number;
+    elapsedSec: number;
+    salvage: boolean;
+  };
 }
 
 type Listener<T> = (payload: T) => void;

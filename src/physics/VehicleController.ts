@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import type { VehicleConfig } from "../game/VehicleConfigs.ts";
+import { VEHICLE_WORLD_SCALE, type VehicleConfig } from "../game/VehicleConfigs.ts";
 import type { PhysicsWorld } from "./PhysicsWorld.ts";
 import { attachWheelRig, syncWheelRigs, type WheelRigItem } from "./WheelRig.ts";
 
@@ -15,6 +15,11 @@ export interface VehicleTelemetry {
   quaternion: THREE.Quaternion;
   speedMps: number;
   speedKmh: number;
+  pitchDeg: number;
+  rollDeg: number;
+  lateralAccel: number;
+  longAccel: number;
+  verticalAccel: number;
   steerAngle: number;
   throttleSmoothed: number;
   groundedWheels: number;
@@ -34,17 +39,24 @@ export class VehicleController {
   readonly chassis: RAPIER.RigidBody;
   readonly controller: RAPIER.DynamicRayCastVehicleController;
   readonly modelRoot: THREE.Group | null;
+  readonly worldScale = VEHICLE_WORLD_SCALE;
   private readonly ownColliders = new Set<number>();
   private readonly wheelRigs: WheelRigItem[] = [];
   private readonly _pos = new THREE.Vector3();
   private readonly _quat = new THREE.Quaternion();
   private readonly _up = new THREE.Vector3();
   private readonly _fwd = new THREE.Vector3();
+  private readonly _right = new THREE.Vector3();
+  private readonly _prevVel = new THREE.Vector3();
   private readonly _euler = new THREE.Euler();
   private throttleSmoothed = 0;
   private steerSmoothed = 0;
   private lastGrounded = 0;
   private flippedTimer = 0;
+  private cargoLoadMult = 1.0;
+  private latAccel = 0;
+  private longAccel = 0;
+  private vertAccel = 0;
   private disposed = false;
 
   constructor(
@@ -57,53 +69,49 @@ export class VehicleController {
     this.physics = physics;
     this.config = config;
     this.modelRoot = modelRoot;
+    const sc = this.worldScale;
+    modelRoot?.scale.setScalar(sc);
 
     const half = spawnYaw * 0.5;
     this.chassis = physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(spawnPos.x, spawnPos.y, spawnPos.z)
         .setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) })
-        .setLinearDamping(0.08)
-        .setAngularDamping(1.1)
+        .setLinearDamping(0.12)
+        .setAngularDamping(1.2)
         .setCanSleep(false),
     );
 
     const addBox = (b: VehicleConfig["lowerCollider"], friction: number) =>
       physics.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(b.halfX, b.halfY, b.halfZ)
-          .setTranslation(0, b.offsetY, b.offsetZ)
-          .setMass(config.massKg * b.massFraction)
-          .setFriction(friction)
-          .setRestitution(0.04),
+        RAPIER.ColliderDesc.cuboid(b.halfX * sc, b.halfY * sc, b.halfZ * sc)
+          .setTranslation(0, b.offsetY * sc, b.offsetZ * sc)
+          .setMass(config.massKg * b.massFraction).setFriction(friction).setRestitution(0.04),
         this.chassis,
       );
     this.ownColliders.add(addBox(config.lowerCollider, 0.45).handle);
     this.ownColliders.add(addBox(config.upperCollider, 0.35).handle);
-
     this.controller = physics.world.createVehicleController(this.chassis);
     this.controller.indexUpAxis = 1;
     this.controller.setIndexForwardAxis = 2;
-
-    const connY = config.wheelRadius + config.suspensionNominalSag;
+    const localConnY = config.wheelRadius + config.suspensionNominalSag;
     for (const w of config.wheels) {
-      this.controller.addWheel(
-        { x: w.x, y: connY, z: w.z },
-        { x: 0, y: -1, z: 0 },
-        { x: -1, y: 0, z: 0 },
-        config.suspensionRestLength,
-        config.wheelRadius,
-      );
+      this.controller.addWheel({ x: w.x * sc, y: localConnY * sc, z: w.z * sc }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, config.suspensionRestLength * sc, config.wheelRadius * sc);
       const i = this.controller.numWheels() - 1;
-      this.controller.setWheelSuspensionStiffness(i, config.suspensionStiffness);
+      this.controller.setWheelSuspensionStiffness(i, config.suspensionStiffness / sc);
       this.controller.setWheelSuspensionCompression(i, config.suspensionCompression);
       this.controller.setWheelSuspensionRelaxation(i, config.suspensionRelaxation);
-      this.controller.setWheelMaxSuspensionTravel(i, config.suspensionMaxTravel);
+      this.controller.setWheelMaxSuspensionTravel(i, config.suspensionMaxTravel * sc);
       this.controller.setWheelFrictionSlip(i, config.frictionSlip);
       this.controller.setWheelSideFrictionStiffness(i, config.sideFrictionStiffness);
-      const rig = attachWheelRig(modelRoot, w.nodeName, i, w.x, connY, w.z, config);
+      const rig = attachWheelRig(modelRoot, w.nodeName, i, w.x, localConnY, w.z, config, sc);
       if (rig) this.wheelRigs.push(rig);
     }
     this.syncVisuals();
+  }
+
+  setCargoLoadMultiplier(mult: number): void {
+    this.cargoLoadMult = Math.max(0.7, Math.min(1.3, mult));
   }
 
   fixedUpdate(dt: number, input: DriveInput): void {
@@ -112,44 +120,44 @@ export class VehicleController {
     const pos = this.chassis.translation();
     const rot = this.chassis.rotation();
     this._quat.set(rot.x, rot.y, rot.z, rot.w);
-    const speed = this.controller.currentVehicleSpeed();
+    this._fwd.set(0, 0, 1).applyQuaternion(this._quat);
+    this._up.set(0, 1, 0).applyQuaternion(this._quat);
+    this._right.set(1, 0, 0).applyQuaternion(this._quat);
+    const lv = this.chassis.linvel();
+    const speed = lv.x * this._fwd.x + lv.y * this._fwd.y + lv.z * this._fwd.z;
     const absSpeed = Math.abs(speed);
     const inMud = this.physics.isInsideMudBasin(pos.x, pos.z);
+    const pitchDeg = (Math.asin(THREE.MathUtils.clamp(this._fwd.y, -1, 1)) * 180) / Math.PI;
 
-    // 1. Anti-jerk throttle ramping
+    // 1. Anti-jerk throttle ramping & speed-sensitive steering
     const rampRate =
-      Math.abs(input.throttle) > Math.abs(this.throttleSmoothed) && Math.sign(input.throttle) === Math.sign(this.throttleSmoothed || input.throttle)
+      Math.abs(input.throttle) > Math.abs(this.throttleSmoothed) &&
+      Math.sign(input.throttle) === Math.sign(this.throttleSmoothed || input.throttle)
         ? cfg.throttleRampUp
         : cfg.throttleRampDown;
     this.throttleSmoothed = moveTowards(this.throttleSmoothed, input.throttle, rampRate * dt);
-
-    // 2. Speed-sensitive steering (agile low-speed turn-in, steady high-speed tracking)
     const speedFrac = Math.min(1, absSpeed / cfg.maxSpeedMps);
-    const maxSteerNow = cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor));
-    const targetSteer = input.steer * maxSteerNow;
+    const targetSteer = input.steer * cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor));
     this.steerSmoothed = moveTowards(this.steerSmoothed, targetSteer, 2.8 * dt);
 
-    // 3. Engine force, braking, reverse transition, and gentle slope-hold
-    const wantReverse = this.throttleSmoothed < -0.04;
-    const wantForward = this.throttleSmoothed > 0.04;
+    // 2. Off-road capped drive force + authentic slope-grade load (pitch > 4 deg)
+    const uphillDeg = Math.max(0, pitchDeg - 4.0);
+    const gradeLoad = 1 + Math.min(1.15, (uphillDeg / 10.0) * 0.65 * cfg.slopeResistanceFactor * this.cargoLoadMult);
+    const maxFlatNow = cfg.maxSpeedMps * (inMud ? cfg.mudDragMultiplier : 1) * (uphillDeg > 0 ? 1 / gradeLoad : 1);
+    const wantFwd = this.throttleSmoothed > 0.04;
+    const wantRev = this.throttleSmoothed < -0.04;
     let engine = 0;
     let brake = 0;
-    if (input.handbrake) {
-      brake = cfg.handbrakeForce;
-    } else if (wantForward && speed < -1.0) {
-      brake = cfg.maxBrakeForce * 1.15;
-    } else if (wantReverse && speed > 1.0) {
-      brake = cfg.maxBrakeForce * 1.15;
-    } else if (wantForward) {
-      const cap = Math.max(0, 1 - Math.max(0, speed - (cfg.maxSpeedMps - 2.5)) / 2.5);
+    if (input.handbrake) brake = cfg.handbrakeForce;
+    else if ((wantFwd && speed < -0.6) || (wantRev && speed > 0.6)) brake = cfg.maxBrakeForce * 1.15;
+    else if (wantFwd) {
+      const cap = Math.max(0, Math.min(1, (maxFlatNow - speed) / 1.4));
       engine = cfg.maxEngineForce * this.throttleSmoothed * cap * (inMud ? cfg.mudDragMultiplier : 1);
-    } else if (wantReverse) {
-      const cap = Math.max(0, 1 - Math.max(0, -speed - (cfg.maxReverseSpeedMps - 2.0)) / 2.0);
+    } else if (wantRev) {
+      const cap = Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.2));
       engine = cfg.reverseEngineForce * this.throttleSmoothed * cap * (inMud ? cfg.mudDragMultiplier : 1);
-    } else if (absSpeed < 1.35) {
-      brake = 42; // Gentle slope-hold brake so vehicles rest cleanly on hills.
     } else {
-      brake = 4.5; // Light rolling resistance.
+      brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
     }
 
     const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1);
@@ -161,26 +169,30 @@ export class VehicleController {
       this.controller.setWheelBrake(i, input.handbrake && !w.isFront ? brake * 1.25 : brake);
       if (w.isFront) this.controller.setWheelSteering(i, this.steerSmoothed);
     }
-
     this.controller.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, (col) => !this.ownColliders.has(col.handle));
 
-    // 4. Level-landing suspension cushion & forgiving anti-roll stability
+    // 3. Level-landing cushion, forgiving anti-roll, and shock acceleration sampling
     let grounded = 0;
     for (let i = 0; i < count; i++) if (this.controller.wheelIsInContact(i)) grounded++;
-    this._up.set(0, 1, 0).applyQuaternion(this._quat);
-    const linVel = this.chassis.linvel();
-    if (this.lastGrounded === 0 && grounded > 0 && linVel.y < -3.0) {
-      this.chassis.setLinvel({ x: linVel.x, y: linVel.y * 0.62, z: linVel.z }, true);
+    const afterLv = this.chassis.linvel();
+    if (this.lastGrounded === 0 && grounded > 0 && afterLv.y < -2.6) {
+      this.chassis.setLinvel({ x: afterLv.x, y: afterLv.y * 0.58, z: afterLv.z }, true);
     }
     this.lastGrounded = grounded;
     if (grounded > 0 && this._up.y > 0.25) {
-      this._fwd.set(0, 0, 1).applyQuaternion(this._quat);
-      const angVel = this.chassis.angvel();
-      const rollRate = angVel.x * this._fwd.x + angVel.y * this._fwd.y + angVel.z * this._fwd.z;
+      const av = this.chassis.angvel();
+      const rollRate = av.x * this._fwd.x + av.y * this._fwd.y + av.z * this._fwd.z;
       this._euler.setFromQuaternion(this._quat, "YXZ");
-      const rollCorr = (-this._euler.z * 3.8 - rollRate * 0.9) * cfg.massKg * dt;
+      const rollCorr = (-this._euler.z * 4.2 - rollRate * 1.0) * cfg.massKg * dt;
       this.chassis.applyTorqueImpulse({ x: this._fwd.x * rollCorr, y: this._fwd.y * rollCorr, z: this._fwd.z * rollCorr }, true);
     }
+    const dvx = (afterLv.x - this._prevVel.x) / dt;
+    const dvy = (afterLv.y - this._prevVel.y) / dt;
+    const dvz = (afterLv.z - this._prevVel.z) / dt;
+    this.latAccel = dvx * this._right.x + dvy * this._right.y + dvz * this._right.z;
+    this.longAccel = dvx * this._fwd.x + dvy * this._fwd.y + dvz * this._fwd.z;
+    this.vertAccel = dvx * this._up.x + dvy * this._up.y + dvz * this._up.z;
+    this._prevVel.set(afterLv.x, afterLv.y, afterLv.z);
     this.flippedTimer = this._up.y < 0.35 && absSpeed < 2.2 ? this.flippedTimer + dt : 0;
   }
 
@@ -190,7 +202,7 @@ export class VehicleController {
     const r = this.chassis.rotation();
     this.modelRoot.position.set(t.x, t.y, t.z);
     this.modelRoot.quaternion.set(r.x, r.y, r.z, r.w);
-    syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength);
+    syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength * this.worldScale);
   }
 
   recover(target: { x: number; y: number; z: number }, yaw: number): void {
@@ -199,9 +211,9 @@ export class VehicleController {
     this.chassis.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }, true);
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.throttleSmoothed = 0;
-    this.steerSmoothed = 0;
-    this.flippedTimer = 0;
+    this._prevVel.set(0, 0, 0);
+    this.latAccel = this.longAccel = this.vertAccel = 0;
+    this.throttleSmoothed = this.steerSmoothed = this.flippedTimer = 0;
     this.syncVisuals();
   }
 
@@ -211,22 +223,18 @@ export class VehicleController {
     this._pos.set(t.x, t.y, t.z);
     this._quat.set(r.x, r.y, r.z, r.w);
     this._fwd.set(0, 0, 1).applyQuaternion(this._quat);
+    this._euler.setFromQuaternion(this._quat, "YXZ");
     const lv = this.chassis.linvel();
     const speedMps = lv.x * this._fwd.x + lv.y * this._fwd.y + lv.z * this._fwd.z;
     let groundedWheels = 0;
-    for (let i = 0; i < this.controller.numWheels(); i++) {
-      if (this.controller.wheelIsInContact(i)) groundedWheels++;
-    }
+    for (let i = 0; i < this.controller.numWheels(); i++) if (this.controller.wheelIsInContact(i)) groundedWheels++;
     return {
-      position: this._pos,
-      quaternion: this._quat,
-      speedMps,
-      speedKmh: Math.round(Math.abs(speedMps) * 3.6),
-      steerAngle: this.steerSmoothed,
-      throttleSmoothed: this.throttleSmoothed,
-      groundedWheels,
-      isFlipped: this.flippedTimer > 1.8,
-      isSubmerged: this.physics.isSubmergedInWater(t.x, t.y + 0.35, t.z),
+      position: this._pos, quaternion: this._quat, speedMps, speedKmh: Math.round(Math.abs(speedMps) * 3.6),
+      pitchDeg: (Math.asin(THREE.MathUtils.clamp(this._fwd.y, -1, 1)) * 180) / Math.PI,
+      rollDeg: (this._euler.z * 180) / Math.PI,
+      lateralAccel: this.latAccel, longAccel: this.longAccel, verticalAccel: this.vertAccel,
+      steerAngle: this.steerSmoothed, throttleSmoothed: this.throttleSmoothed, groundedWheels,
+      isFlipped: this.flippedTimer > 1.8, isSubmerged: this.physics.isSubmergedInWater(t.x, t.y + 0.3, t.z),
       inMud: this.physics.isInsideMudBasin(t.x, t.z),
     };
   }

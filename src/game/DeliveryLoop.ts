@@ -1,0 +1,234 @@
+import type { ContractId, DeliveryPhase, EventBus, OutpostId, VehicleId } from "../core/EventBus.ts";
+import type { OutpostPlacement } from "../map/ValleyTypes.ts";
+import { DELIVERY_CONTRACTS, SALVAGE_BONUS_MULTIPLIER } from "./Contracts.ts";
+
+export const ARRIVAL_RADIUS_M = 11.0;
+export const ARRIVAL_MAX_SPEED_MPS = 4.5;
+const STORAGE_KEY = "pinefall_valley_wallet_v1";
+
+export interface WalletBalance {
+  coins: number;
+  timber: number;
+}
+
+export interface DeliverySnapshot {
+  phase: DeliveryPhase;
+  contractId: ContractId;
+  vehicleId: VehicleId;
+  targetId: OutpostId | null;
+  progressPct: number;
+  elapsedSec: number;
+  salvageLoaded: boolean;
+  cargoIntact: number;
+  cargoTotal: number;
+  wallet: WalletBalance;
+}
+
+export interface DeliverySummary {
+  outpostId: ContractId;
+  outpostLabel: string;
+  coinsEarned: number;
+  timberEarned: number;
+  intactPct: number;
+  elapsedSec: number;
+  salvage: boolean;
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function defaultStorage(): StorageLike | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export class DeliveryLoop {
+  private readonly outposts = new Map<OutpostId, OutpostPlacement>();
+  private readonly bus: EventBus;
+  private readonly storage: StorageLike | null;
+  private phase: DeliveryPhase = "BASECAMP";
+  private contractId: ContractId = "river_station";
+  private vehicleId: VehicleId = "trail_pickup";
+  private elapsedSec = 0;
+  private legStartDist = 1;
+  private progressPct = 0;
+  private outboundRatio = 1;
+  private salvageLoaded = false;
+  private cargoIntact = 0;
+  private cargoTotal = 0;
+  private wallet: WalletBalance = { coins: 0, timber: 0 };
+  private lastSummary: DeliverySummary | null = null;
+
+  constructor(bus: EventBus, outposts: OutpostPlacement[], storage: StorageLike | null = defaultStorage()) {
+    this.bus = bus;
+    this.storage = storage;
+    for (const op of outposts) this.outposts.set(op.id, op);
+    this.wallet = this.loadWallet();
+  }
+
+  private loadWallet(): WalletBalance {
+    try {
+      const raw = this.storage?.getItem(STORAGE_KEY);
+      if (!raw) return { coins: 0, timber: 0 };
+      const parsed = JSON.parse(raw) as Partial<WalletBalance>;
+      return {
+        coins: Number.isFinite(parsed.coins) ? Math.max(0, Math.round(parsed.coins!)) : 0,
+        timber: Number.isFinite(parsed.timber) ? Math.max(0, Math.round(parsed.timber!)) : 0,
+      };
+    } catch {
+      return { coins: 0, timber: 0 };
+    }
+  }
+
+  private saveWallet(): void {
+    try {
+      this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.wallet));
+    } catch {
+      // Storage may be blocked in private/headless contexts.
+    }
+  }
+
+  getPhase(): DeliveryPhase { return this.phase; }
+  getContractId(): ContractId { return this.contractId; }
+  getVehicleId(): VehicleId { return this.vehicleId; }
+  getWallet(): WalletBalance { return { ...this.wallet }; }
+  getLastSummary(): DeliverySummary | null { return this.lastSummary; }
+
+  getTargetId(): OutpostId | null {
+    if (this.phase === "OUTBOUND") return this.contractId;
+    if (this.phase === "RETURN") return "basecamp";
+    return null;
+  }
+
+  getTargetOutpost(): OutpostPlacement | null {
+    const id = this.getTargetId();
+    return id ? this.outposts.get(id) ?? null : null;
+  }
+
+  openBasecamp(): void {
+    this.phase = "BASECAMP";
+    this.progressPct = 0;
+    this.elapsedSec = 0;
+    this.salvageLoaded = false;
+    this.emitState();
+  }
+
+  startDelivery(vehicleId: VehicleId, contractId: ContractId, cargoTotal: number): void {
+    this.vehicleId = vehicleId;
+    this.contractId = contractId;
+    this.phase = "OUTBOUND";
+    this.elapsedSec = 0;
+    this.salvageLoaded = false;
+    this.outboundRatio = 1;
+    this.cargoTotal = cargoTotal;
+    this.cargoIntact = cargoTotal;
+    this.progressPct = 0;
+    const base = this.outposts.get("basecamp");
+    const target = this.outposts.get(contractId);
+    this.legStartDist = base && target ? Math.max(20, Math.hypot(target.x - base.x, target.z - base.z)) : 120;
+    this.emitState();
+  }
+
+  syncCargo(intact: number, total: number): void {
+    this.cargoIntact = intact;
+    this.cargoTotal = total;
+  }
+
+  update(dt: number, x: number, z: number, speedMps: number): DeliveryPhase | null {
+    if (this.phase !== "OUTBOUND" && this.phase !== "RETURN") return null;
+    this.elapsedSec += dt;
+    const target = this.getTargetOutpost();
+    if (!target) return null;
+
+    const dist = Math.hypot(x - target.x, z - target.z);
+    this.progressPct = Math.max(0, Math.min(100, Math.round((1 - dist / this.legStartDist) * 100)));
+
+    if (dist <= ARRIVAL_RADIUS_M && Math.abs(speedMps) <= ARRIVAL_MAX_SPEED_MPS) {
+      if (this.phase === "OUTBOUND") {
+        this.outboundRatio = this.cargoTotal > 0 ? this.cargoIntact / this.cargoTotal : 1;
+        this.phase = "UNLOAD_CHOICE";
+        this.progressPct = 100;
+        this.emitState();
+        return "UNLOAD_CHOICE";
+      }
+      this.completeDelivery();
+      return "SUMMARY";
+    }
+    return null;
+  }
+
+  chooseReturn(loadSalvage: boolean, salvageCargoTotal = 0): void {
+    if (this.phase !== "UNLOAD_CHOICE") return;
+    this.salvageLoaded = loadSalvage;
+    this.cargoTotal = loadSalvage ? salvageCargoTotal : 0;
+    this.cargoIntact = this.cargoTotal;
+    this.phase = "RETURN";
+    this.progressPct = 0;
+    const base = this.outposts.get("basecamp");
+    const from = this.outposts.get(this.contractId);
+    this.legStartDist = base && from ? Math.max(20, Math.hypot(base.x - from.x, base.z - from.z)) : 120;
+    this.emitState();
+  }
+
+  private completeDelivery(): void {
+    const contract = DELIVERY_CONTRACTS[this.contractId];
+    const returnRatio = this.salvageLoaded && this.cargoTotal > 0 ? this.cargoIntact / this.cargoTotal : 1;
+    const combinedRatio = this.salvageLoaded ? this.outboundRatio * 0.65 + returnRatio * 0.35 : this.outboundRatio;
+    const integrityFactor = 0.5 + 0.5 * Math.max(0, Math.min(1, combinedRatio));
+    const salvageMult = this.salvageLoaded ? SALVAGE_BONUS_MULTIPLIER : 1.0;
+
+    const coinsEarned = Math.round(contract.rewardCoins * integrityFactor * salvageMult);
+    const timberEarned = Math.round(contract.rewardTimber * integrityFactor * salvageMult);
+    const intactPct = Math.round(Math.max(0, Math.min(1, combinedRatio)) * 100);
+
+    this.wallet = {
+      coins: this.wallet.coins + coinsEarned,
+      timber: this.wallet.timber + timberEarned,
+    };
+    this.saveWallet();
+    this.phase = "SUMMARY";
+    this.progressPct = 100;
+    this.lastSummary = {
+      outpostId: this.contractId,
+      outpostLabel: contract.label,
+      coinsEarned,
+      timberEarned,
+      intactPct,
+      elapsedSec: this.elapsedSec,
+      salvage: this.salvageLoaded,
+    };
+    this.emitState();
+    this.bus.emit("delivery:complete", {
+      outpostId: this.contractId,
+      coins: coinsEarned,
+      timber: timberEarned,
+      intactPct,
+      elapsedSec: this.elapsedSec,
+      salvage: this.salvageLoaded,
+    });
+  }
+
+  getSnapshot(): DeliverySnapshot {
+    return {
+      phase: this.phase,
+      contractId: this.contractId,
+      vehicleId: this.vehicleId,
+      targetId: this.getTargetId(),
+      progressPct: this.progressPct,
+      elapsedSec: this.elapsedSec,
+      salvageLoaded: this.salvageLoaded,
+      cargoIntact: this.cargoIntact,
+      cargoTotal: this.cargoTotal,
+      wallet: { ...this.wallet },
+    };
+  }
+
+  private emitState(): void {
+    this.bus.emit("delivery:state", { phase: this.phase, targetId: this.getTargetId() });
+  }
+}
