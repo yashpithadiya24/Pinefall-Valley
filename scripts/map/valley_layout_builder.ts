@@ -8,6 +8,7 @@ import type {
 } from "../../src/map/ValleyTypes.ts";
 import { HERO_ASSET_MANIFEST } from "../../src/map/ValleyAssets.ts";
 import {
+  BRIDGE_SPECS,
   HALF_WORLD,
   LOWER_WATER_Y,
   OUTPOSTS,
@@ -19,8 +20,27 @@ import {
 import { sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
 import { buildWildernessScatter } from "./valley_scatter.ts";
 
-const sampleAtT = (rt: RouteSpline, t: number) =>
-  rt.samples[Math.min(rt.samples.length - 1, Math.max(0, Math.round(t * (rt.samples.length - 1))))];
+function sampleAtDist(rt: RouteSpline, targetD: number) {
+  const pts = rt.samples;
+  if (targetD <= pts[0].dist) return pts[0];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (targetD >= a.dist && targetD <= b.dist) {
+      const k = (targetD - a.dist) / (b.dist - a.dist || 1);
+      const tx = a.tangentX + (b.tangentX - a.tangentX) * k;
+      const tz = a.tangentZ + (b.tangentZ - a.tangentZ) * k;
+      const tl = Math.hypot(tx, tz) || 1;
+      return {
+        x: +(a.x + (b.x - a.x) * k).toFixed(2),
+        y: +(a.y + (b.y - a.y) * k).toFixed(2),
+        z: +(a.z + (b.z - a.z) * k).toFixed(2),
+        t: a.t + (b.t - a.t) * k, dist: targetD, gradeDeg: a.gradeDeg,
+        tangentX: tx / tl, tangentZ: tz / tl,
+      };
+    }
+  }
+  return pts[pts.length - 1];
+}
 
 export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], river: RiverSampled): ValleyLayout {
   const byId = Object.fromEntries(routes.map((r) => [r.id, r])) as Record<RouteSpline["id"], RouteSpline>;
@@ -43,24 +63,29 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     { id: "fork_leg3", model: "public/models/fork_signpost.glb", x: -85, y: gY(-85, -59), z: -59, rotY: yaw(-0.7, 0.7), role: "signpost" },
   ];
 
-  const bDeckBaseY = r(4.0 - 0.96);
-  const hazards: ModelPlacement[] = [
-    { id: "bridge_wf_1", model: "public/models/bridge_segment.glb", x: -23.0, y: bDeckBaseY, z: -7.1, rotY: yaw(-1, -0.14), role: "bridge" },
-    { id: "bridge_wf_2", model: "public/models/bridge_segment.glb", x: -28.9, y: bDeckBaseY, z: -7.9, rotY: yaw(-1, -0.14), role: "bridge" },
-    { id: "bridge_wf_3", model: "public/models/bridge_segment.glb", x: -34.8, y: bDeckBaseY, z: -8.7, rotY: yaw(-1, -0.14), role: "bridge" },
-    { id: "bridge_safe_1", model: "public/models/bridge_segment.glb", x: -11.8, y: bDeckBaseY, z: 25.8, rotY: yaw(-1, 0.25), role: "bridge" },
-    { id: "bridge_safe_2", model: "public/models/bridge_segment.glb", x: -17.6, y: bDeckBaseY, z: 27.3, rotY: yaw(-1, 0.25), role: "bridge" },
-    { id: "bridge_safe_3", model: "public/models/bridge_segment.glb", x: -23.4, y: bDeckBaseY, z: 28.8, rotY: yaw(-1, 0.25), role: "bridge" },
-    { id: "waterfall_main", model: "public/models/waterfall_foam.glb", x: WATERFALL_POINT.x, y: r(LOWER_WATER_Y - 0.1), z: WATERFALL_POINT.z, rotY: 0, role: "waterfall" },
-  ];
+  const hazards: ModelPlacement[] = [];
+  for (const b of BRIDGE_SPECS) {
+    const baseY = r(b.deckY - 0.96);
+    const half = (b.segments - 1) * 0.5;
+    for (let i = 0; i < b.segments; i++) {
+      const off = (i - half) * b.segLen;
+      hazards.push({
+        id: `bridge_${b.id}_${i + 1}`, model: "public/models/bridge_segment.glb",
+        x: r(b.cx + b.dirX * off), y: baseY, z: r(b.cz + b.dirZ * off),
+        rotY: yaw(b.dirX, b.dirZ), role: "bridge",
+      });
+    }
+  }
+  // Lift waterfall_main to y=1.58 so its curved top lip (y=7.58) aligns flush within +-0.02 m of UPPER_WATER_Y (7.60)!
+  hazards.push({ id: "waterfall_main", model: "public/models/waterfall_foam.glb", x: WATERFALL_POINT.x, y: r(LOWER_WATER_Y - 0.02), z: WATERFALL_POINT.z, rotY: 0, role: "waterfall" });
 
-  [0.36, 0.50, 0.64].forEach((t, i) => {
-    const s = sampleAtT(byId.leg1_risky, t);
-    // Proud and flush (+0.03 m) inside the Mud Basin gap in road_surface
-    hazards.push({ id: `mud_rut_${i + 1}`, model: "public/models/mud_rut_patch.glb", x: s.x, y: r(sampleHeightfield(hf, s.x, s.z) + 0.03), z: s.z, rotY: yaw(s.tangentX, s.tangentZ), role: "mud" });
+  // 6 continuous mud_rut_patch segments end-to-end (5.6 m exact interpolated pitch on 6.0 m mesh, seated -0.05 m flush!)
+  [36.5, 42.1, 47.7, 53.3, 58.9, 64.5].forEach((d, i) => {
+    const s = sampleAtDist(byId.leg1_risky, d);
+    hazards.push({ id: `mud_rut_${i + 1}`, model: "public/models/mud_rut_patch.glb", x: s.x, y: r(sampleHeightfield(hf, s.x, s.z) - 0.05), z: s.z, rotY: yaw(s.tangentX, s.tangentZ), role: "mud" });
   });
   [0.22, 0.78].forEach((t, i) => {
-    const s = sampleAtT(byId.leg3_risky, t);
+    const s = sampleAtDist(byId.leg3_risky, t * byId.leg3_risky.lengthM);
     const sx = s.x - s.tangentZ * 2.2, sz = s.z + s.tangentX * 2.2;
     hazards.push({ id: `sawhorse_leg3_${i + 1}`, model: "public/models/roadblock_sawhorse.glb", x: r(sx), y: gY(sx, sz), z: r(sz), rotY: yaw(-s.tangentX, -s.tangentZ), role: "sawhorse" });
   });
@@ -70,7 +95,7 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     [0.58, 2.0, 1.25, 0], [0.63, -1.8, 1.72, 1], [0.68, -2.9, 1.60, 0], [0.73, 1.7, 1.30, 1],
   ];
   rockDefs.forEach(([t, side, sc, kind], i) => {
-    const s = sampleAtT(byId.leg3_risky, t);
+    const s = sampleAtDist(byId.leg3_risky, t * byId.leg3_risky.lengthM);
     const bx = s.x - s.tangentZ * side, bz = s.z + s.tangentX * side;
     hazards.push({
       id: `landslide_rock_${i + 1}`,

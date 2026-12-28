@@ -131,6 +131,32 @@ describe("Pinefall Valley map integrity", () => {
     expect(slopeDeg).toBeLessThanOrEqual(8);
   });
 
+  it("both wooden bridge endpoints sit solidly over bank terrain (zero water gap) and mud ford is continuous", () => {
+    const layout = readLayout();
+    for (const prefix of ["bridge_wf_", "bridge_safe_"]) {
+      const segs = layout.hazards
+        .filter((h) => h.id.startsWith(prefix))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      expect(segs.length).toBeGreaterThanOrEqual(4);
+      const first = segs[0];
+      const last = segs[segs.length - 1];
+      const fEndX = first.x - Math.sin(first.rotY) * 2.95;
+      const fEndZ = first.z - Math.cos(first.rotY) * 2.95;
+      const lEndX = last.x + Math.sin(last.rotY) * 2.95;
+      const lEndZ = last.z + Math.cos(last.rotY) * 2.95;
+      const deckY = first.y + 0.96;
+      expect(sampleHeightfield(layout.heightfield, fEndX, fEndZ), `${prefix} start bank`).toBeGreaterThanOrEqual(deckY - 0.35);
+      expect(sampleHeightfield(layout.heightfield, lEndX, lEndZ), `${prefix} end bank`).toBeGreaterThanOrEqual(deckY - 0.35);
+    }
+    const muds = layout.hazards.filter((h) => h.role === "mud").sort((a, b) => a.id.localeCompare(b.id));
+    expect(muds.length).toBeGreaterThanOrEqual(6);
+    for (let i = 1; i < muds.length; i++) {
+      expect(Math.hypot(muds[i].x - muds[i - 1].x, muds[i].z - muds[i - 1].z)).toBeLessThanOrEqual(6.05);
+    }
+    const wf = layout.hazards.find((h) => h.role === "waterfall")!;
+    expect(Math.abs(wf.y + 6.0 - layout.river.upperWaterY)).toBeLessThanOrEqual(0.05);
+  });
+
   it("all 27 hero & environment asset GLB paths in layout manifest exist in public/models/", () => {
     const layout = readLayout();
     expect(layout.assetManifest.length).toBe(27);

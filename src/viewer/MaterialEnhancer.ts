@@ -76,15 +76,15 @@ export function getRoadTextures(): RoadTextures {
     const rutL = Math.exp(-Math.pow((u - 0.30) / 0.072, 2));
     const rutR = Math.exp(-Math.pow((u - 0.70) / 0.072, 2));
     const rut = Math.max(rutL, rutR);
-    // Warm packed dirt #b88a58 (184,138,88) blended deeply into dark tire tracks #6e4b2c (110,75,44)
+    // High-contrast warm ochre #c2925e (194,146,94) + crisp dark tire tracks #5e3d22 (94,61,34)
     const crown = Math.sin(u * Math.PI) * 10;
-    const r = Math.round(184 * (1 - rut) + 110 * rut + crown - shoulder * 36);
-    const g = Math.round(138 * (1 - rut) + 75 * rut + crown * 0.7 - shoulder * 30);
-    const bl = Math.round(88 * (1 - rut) + 44 * rut + crown * 0.4 - shoulder * 22);
+    const r = Math.round(194 * (1 - rut) + 94 * rut + crown - shoulder * 34);
+    const g = Math.round(146 * (1 - rut) + 61 * rut + crown * 0.7 - shoulder * 28);
+    const bl = Math.round(94 * (1 - rut) + 34 * rut + crown * 0.4 - shoulder * 20);
     c.fillStyle = `rgb(${Math.max(0, Math.min(255, r))},${Math.max(0, Math.min(255, g))},${Math.max(0, Math.min(255, bl))})`;
     c.fillRect(x, 0, 1, sz);
 
-    const bv = Math.round(162 - rut * 95);
+    const bv = Math.round(168 - rut * 112);
     b.fillStyle = `rgb(${bv},${bv},${bv})`;
     b.fillRect(x, 0, 1, sz);
 

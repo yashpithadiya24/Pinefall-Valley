@@ -28,8 +28,29 @@ export const UPPER_RIVER_CTRL: Vec3[] = [
   { x: -32, y: UPPER_WATER_Y, z: -39.5 }, { x: -32, y: UPPER_WATER_Y, z: -34.0 },
 ];
 
-// Waterfall cliff drop at (-32, 7.6 -> 1.6, -34 .. -28)
+// Waterfall cliff drop at (-32, 7.6 -> 1.6, -33)
 export const WATERFALL_POINT: Vec3 = { x: -32, y: LOWER_WATER_Y, z: -33 };
+
+export interface BridgeSpec {
+  id: string;
+  routeId: "leg2_risky" | "leg2_safe";
+  cx: number;
+  cz: number;
+  dirX: number;
+  dirZ: number;
+  segments: number;
+  segLen: number;
+  deckY: number;
+}
+
+// Single source of truth: 4 x 6.0 m = 24.0 m spans overlapping both dry riverbanks by >= 3.0 m!
+export const BRIDGE_SPECS: BridgeSpec[] = [
+  { id: "wf", routeId: "leg2_risky", cx: -29.94, cz: -8.0, dirX: -0.9961, dirZ: -0.0881, segments: 4, segLen: 5.96, deckY: 4.0 },
+  { id: "safe", routeId: "leg2_safe", cx: -17.3, cz: 27.26, dirX: -0.961, dirZ: 0.275, segments: 4, segLen: 5.96, deckY: 4.0 },
+];
+
+export const MUD_BASIN_D_START = 34.8;
+export const MUD_BASIN_D_END = 67.2;
 
 // Lower turquoise river flows past waterfall bridge (z=-10), west of river_station, east of basecamp
 export const LOWER_RIVER_CTRL: Vec3[] = [

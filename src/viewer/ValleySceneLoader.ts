@@ -87,19 +87,24 @@ export class ValleySceneLoader {
         obj.material = new THREE.MeshStandardMaterial({
           map: roadTex.map,
           bumpMap: roadTex.bumpMap,
-          bumpScale: 0.11,
+          bumpScale: 0.12,
           roughnessMap: roadTex.roughnessMap,
           roughness: 0.95,
           metalness: 0.0,
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
           envMapIntensity: 0.12,
           polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
         });
+        obj.renderOrder = 1;
         obj.receiveShadow = true;
         obj.castShadow = false;
       } else if (obj.name === "water_surface") {
         obj.material = water.material;
+        obj.renderOrder = 2;
         obj.receiveShadow = true;
         obj.castShadow = false;
       } else if (obj.name === "horizon_skirt") {

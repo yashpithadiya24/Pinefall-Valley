@@ -1,5 +1,5 @@
 import type { HeightfieldSpec, InstancedPropTransform, ModelPlacement, RouteSpline } from "../../src/map/ValleyTypes.ts";
-import { HALF_WORLD, OUTPOSTS, WORLD_SIZE, queryNearestOnPolyline } from "./valley_routes.ts";
+import { BRIDGE_SPECS, HALF_WORLD, MUD_BASIN_D_END, MUD_BASIN_D_START, OUTPOSTS, WORLD_SIZE, queryNearestOnPolyline } from "./valley_routes.ts";
 import { fbm, sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
 
 function makeRng(seed: number): () => number {
@@ -84,47 +84,31 @@ export function buildWildernessScatter(
   const isClear = (x: number, z: number, roadBuf: number, riverBuf: number) =>
     minRoadD(x, z, routes) >= roadBuf && minOutpostD(x, z) >= 3.0 && minRiverD(x, z, river) >= riverBuf && clearOfStructs(x, z);
 
-  // 1. Fence guardrails (36+ sections) along leg1_safe, leg2_safe, leg3_risky drop-offs & bridge lead-ins
+  // 1. Fence guardrails (36+ sections) along drop-offs & outer ends (+-13.4 m) of both 24 m bridges
   const fences: InstancedPropTransform[] = [];
   const addCurveFence = (rt: RouteSpline, startI: number, endI: number, stride: number, side: number, off: number) => {
-    const pts = rt.samples;
-    for (let i = startI; i < Math.min(endI, pts.length - 4); i += stride) {
-      const s = pts[i];
-      const fx = s.x + s.tangentZ * off * side, fz = s.z - s.tangentX * off * side;
-      if (minOutpostD(fx, fz) >= 2.2 && !inDockExcl(fx, fz) && minRiverD(fx, fz, river) >= 7.5) {
+    for (let i = startI; i < Math.min(endI, rt.samples.length - 4); i += stride) {
+      const s = rt.samples[i], fx = s.x + s.tangentZ * off * side, fz = s.z - s.tangentX * off * side;
+      if (minOutpostD(fx, fz) >= 2.2 && !inDockExcl(fx, fz) && minRiverD(fx, fz, river) >= 7.5)
         fences.push({ x: r2(fx), y: gY(fx, fz), z: r2(fz), rotY: yaw(s.tangentZ * side, -s.tangentX * side), scale: 1 });
-      }
     }
   };
-  addCurveFence(byId.leg1_safe, 4, 38, 2, 1, 4.0);
-  addCurveFence(byId.leg2_safe, 20, 48, 3, -1, 4.1);
-  addCurveFence(byId.leg3_risky, 8, 42, 3, 1, 3.85);
-  for (const [fx, fz, ry] of [
-    [-19.5, -3.9, yaw(-1, -0.14)], [-19.5, -10.3, yaw(-1, -0.14)],
-    [-38.2, -6.1, yaw(-1, -0.14)], [-38.2, -12.1, yaw(-1, -0.14)],
-    [-8.5, 22.8, yaw(-1, 0.25)], [-8.5, 28.8, yaw(-1, 0.25)],
-  ] as const) {
-    fences.push({ x: fx, y: gY(fx, fz), z: fz, rotY: ry, scale: 1 });
+  addCurveFence(byId.leg1_safe, 4, 38, 2, 1, 4.0); addCurveFence(byId.leg2_safe, 22, 48, 3, -1, 4.1); addCurveFence(byId.leg3_risky, 8, 42, 3, 1, 3.85);
+  for (const b of BRIDGE_SPECS) for (const sgn of [-1, 1]) for (const side of [-1, 1]) {
+    const fx = b.cx + b.dirX * sgn * 13.4 - b.dirZ * side * 3.1, fz = b.cz + b.dirZ * sgn * 13.4 + b.dirX * side * 3.1;
+    fences.push({ x: r2(fx), y: gY(fx, fz), z: r2(fz), rotY: yaw(b.dirX * sgn, b.dirZ * sgn), scale: 1 });
   }
-
-  // 2. Waterfall Cliff Alcove (16 overlapping cliff rocks framing lip, organic oval pool & splash basin!)
+  // 2. Waterfall Cliff Alcove (18 overlapping boulders cradling lip, organic pool & cliff corners!)
   const cliffRocks: InstancedPropTransform[] = [
-    { x: -37.2, y: r2(gY(-37.2, -33.0) - 0.3), z: -33.0, rotY: 0.4, scale: 1.75 },
-    { x: -26.8, y: r2(gY(-26.8, -33.0) - 0.3), z: -33.0, rotY: 2.1, scale: 1.80 },
-    { x: -38.8, y: r2(gY(-38.8, -37.2) - 0.3), z: -37.2, rotY: 1.2, scale: 2.15 },
-    { x: -25.0, y: r2(gY(-25.0, -37.5) - 0.3), z: -37.5, rotY: 4.1, scale: 2.05 },
-    { x: -39.8, y: r2(gY(-39.8, -42.5) - 0.2), z: -42.5, rotY: 2.7, scale: 1.95 },
-    { x: -24.2, y: r2(gY(-24.2, -43.0) - 0.2), z: -43.0, rotY: 0.8, scale: 1.90 },
-    { x: -38.5, y: r2(gY(-38.5, -49.5) - 0.2), z: -49.5, rotY: 4.5, scale: 2.05 },
-    { x: -25.5, y: r2(gY(-25.5, -49.5) - 0.2), z: -49.5, rotY: 1.6, scale: 2.00 },
-    { x: -35.0, y: r2(gY(-35.0, -54.8) - 0.2), z: -54.8, rotY: 3.1, scale: 2.10 },
-    { x: -29.0, y: r2(gY(-29.0, -54.8) - 0.2), z: -54.8, rotY: 5.4, scale: 2.10 },
-    { x: -35.8, y: r2(gY(-35.8, -29.2) - 0.2), z: -29.2, rotY: 3.0, scale: 1.35 },
-    { x: -28.0, y: r2(gY(-28.0, -29.5) - 0.2), z: -29.5, rotY: 5.2, scale: 1.40 },
-    { x: -35.5, y: r2(gY(-35.5, -35.2) + 0.1), z: -35.2, rotY: 0.9, scale: 1.50 },
-    { x: -28.5, y: r2(gY(-28.5, -35.2) + 0.1), z: -35.2, rotY: 2.6, scale: 1.55 },
-    { x: -32.2, y: r2(gY(-32.2, -56.6) - 0.2), z: -56.6, rotY: 1.8, scale: 1.80 },
-    { x: -39.6, y: r2(gY(-39.6, -30.5) - 0.3), z: -30.5, rotY: 3.5, scale: 1.55 },
+    { x: -37.2, y: r2(gY(-37.2, -33.0) - 0.3), z: -33.0, rotY: 0.4, scale: 1.75 }, { x: -26.8, y: r2(gY(-26.8, -33.0) - 0.3), z: -33.0, rotY: 2.1, scale: 1.80 },
+    { x: -38.8, y: r2(gY(-38.8, -37.2) - 0.3), z: -37.2, rotY: 1.2, scale: 2.15 }, { x: -25.0, y: r2(gY(-25.0, -37.5) - 0.3), z: -37.5, rotY: 4.1, scale: 2.05 },
+    { x: -39.8, y: r2(gY(-39.8, -42.5) - 0.2), z: -42.5, rotY: 2.7, scale: 1.95 }, { x: -24.2, y: r2(gY(-24.2, -43.0) - 0.2), z: -43.0, rotY: 0.8, scale: 1.90 },
+    { x: -38.5, y: r2(gY(-38.5, -49.5) - 0.2), z: -49.5, rotY: 4.5, scale: 2.05 }, { x: -25.5, y: r2(gY(-25.5, -49.5) - 0.2), z: -49.5, rotY: 1.6, scale: 2.00 },
+    { x: -35.0, y: r2(gY(-35.0, -54.8) - 0.2), z: -54.8, rotY: 3.1, scale: 2.10 }, { x: -29.0, y: r2(gY(-29.0, -54.8) - 0.2), z: -54.8, rotY: 5.4, scale: 2.10 },
+    { x: -35.8, y: r2(gY(-35.8, -29.2) - 0.2), z: -29.2, rotY: 3.0, scale: 1.35 }, { x: -28.0, y: r2(gY(-28.0, -29.5) - 0.2), z: -29.5, rotY: 5.2, scale: 1.40 },
+    { x: -35.5, y: r2(gY(-35.5, -35.2) - 0.1), z: -35.2, rotY: 0.9, scale: 1.60 }, { x: -28.5, y: r2(gY(-28.5, -35.2) - 0.1), z: -35.2, rotY: 2.6, scale: 1.65 },
+    { x: -34.2, y: r2(gY(-34.2, -33.9) - 0.2), z: -33.9, rotY: 1.4, scale: 1.25 }, { x: -29.8, y: r2(gY(-29.8, -33.9) - 0.2), z: -33.9, rotY: 4.8, scale: 1.25 },
+    { x: -32.2, y: r2(gY(-32.2, -56.6) - 0.2), z: -56.6, rotY: 1.8, scale: 1.80 }, { x: -39.6, y: r2(gY(-39.6, -30.5) - 0.3), z: -30.5, rotY: 3.5, scale: 1.55 },
   ];
 
   // 3. Dense, Towering Clustered Wilderness Forest (2,600-3,000 pines, multi-scale canopy!)
@@ -207,13 +191,26 @@ export function buildWildernessScatter(
     }
   }
 
-  // 6. Roadside stones (340+) & Cliff rocks (160+) along embankments, creek banks & bridge abutments
+  // 6. Roadside stones (340+) & Riprap boulders + shrubs anchoring the Mud Basin causeway!
   const stones: InstancedPropTransform[] = [
     { x: -35.0, y: gY(-35.0, -27.5), z: -27.5, rotY: 0.6, scale: 1.45 }, { x: -28.8, y: gY(-28.8, -27.5), z: -27.5, rotY: 2.2, scale: 1.40 },
-    { x: -20.5, y: gY(-20.5, -4.4), z: -4.4, rotY: 0.4, scale: 1.25 }, { x: -20.5, y: gY(-20.5, -9.8), z: -9.8, rotY: 1.9, scale: 1.30 },
-    { x: -37.2, y: gY(-37.2, -6.4), z: -6.4, rotY: 2.8, scale: 1.20 }, { x: -37.2, y: gY(-37.2, -11.4), z: -11.4, rotY: 4.1, scale: 1.25 },
-    { x: -9.2, y: gY(-9.2, 23.2), z: 23.2, rotY: 0.9, scale: 1.20 }, { x: -9.2, y: gY(-9.2, 28.2), z: 28.2, rotY: 3.4, scale: 1.20 },
   ];
+  for (const b of BRIDGE_SPECS) {
+    for (const sgn of [-1, 1]) for (const side of [-1, 1]) {
+      const sx = b.cx + b.dirX * sgn * 12.2 - b.dirZ * side * 2.8, sz = b.cz + b.dirZ * sgn * 12.2 + b.dirX * side * 2.8;
+      stones.push({ x: r2(sx), y: gY(sx, sz), z: r2(sz), rotY: r2(rng() * 6.28), scale: 1.3 });
+    }
+  }
+  byId.leg1_risky.samples.filter((s) => s.dist >= MUD_BASIN_D_START && s.dist <= MUD_BASIN_D_END).forEach((s, idx) => {
+    if (idx % 2 !== 0) return;
+    const side = idx % 4 === 0 ? 1 : -1;
+    const rx = s.x - s.tangentZ * side * 4.85, rz = s.z + s.tangentX * side * 4.85;
+    cliffRocks.push({ x: r2(rx), y: r2(gY(rx, rz) - 0.28), z: r2(rz), rotY: r2(idx * 1.1), scale: r2(0.85 + (idx % 3) * 0.22) });
+    const sx = s.x - s.tangentZ * (-side) * 3.85, sz = s.z + s.tangentX * (-side) * 3.85;
+    stones.push({ x: r2(sx), y: r2(gY(sx, sz) - 0.12), z: r2(sz), rotY: r2(idx * 0.7), scale: 1.25 });
+    const bx = s.x - s.tangentZ * side * 5.65, bz = s.z + s.tangentX * side * 5.65;
+    bushes.push({ x: r2(bx), y: r2(gY(bx, bz) - 0.12), z: r2(bz), rotY: r2(idx * 1.4), scale: 1.05 });
+  });
   for (let tries = 0; tries < 5000 && stones.length < 340; tries++) {
     let x: number, z: number;
     if (rng() < 0.70) {

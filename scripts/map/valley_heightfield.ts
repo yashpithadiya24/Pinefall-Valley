@@ -1,5 +1,6 @@
 import type { HeightfieldSpec, RouteSpline, Vec3 } from "../../src/map/ValleyTypes.ts";
 import {
+  BRIDGE_SPECS,
   HALF_WORLD,
   LOWER_RIVER_CTRL,
   LOWER_WATER_Y,
@@ -122,25 +123,30 @@ export function evalTerrainAt(
     h = h * (1 - mudWeight * 0.65) + 2.15 * (mudWeight * 0.65);
   }
 
-  // 2. Carve organic upper waterfall oval pool & deeper lower river channel (-0.6 m floor stops z-fighting)
-  const upQ = queryNearestOnPolyline(x, z, river.upper);
+  // 2. Carve organic upper waterfall oval pool & lower river (stop lower carve north of z=-33.2 to seal cliff lip!)
   const loQ = queryNearestOnPolyline(x, z, river.lower);
-  const poolEllip = Math.hypot((x + 32) / 8.0, (z + 44.5) / 11.2);
+  const poolEllip = Math.hypot((x + 32) / 7.8, (z + 44.5) / 10.6);
   const riverDist = Math.min(poolEllip * 7.8, loQ.dist);
 
-  if (poolEllip < 1.65) {
-    const t = 1 - smoothstep(0.75, 1.65, poolEllip);
+  if (poolEllip < 1.55) {
+    const t = 1 - smoothstep(0.70, 1.55, poolEllip);
     h = h * (1 - t) + (UPPER_WATER_Y - 1.95) * t;
   }
-  if (loQ.dist < 20) {
-    const t = 1 - smoothstep(7.8, 20, loQ.dist);
+  const southOfLip = smoothstep(-34.6, -31.0, z);
+  if (loQ.dist < 18.5 && southOfLip > 0) {
+    const t = (1 - smoothstep(7.4, 18.5, loQ.dist)) * southOfLip;
     h = h * (1 - t) + (LOWER_WATER_Y - 1.95) * t;
   }
 
-  // 3. Identify bridge spans so carved river channel stays OPEN beneath bridge decks!
-  const inBridgeGap =
-    (loQ.dist < 9.5 && Math.abs(z + 8) < 9.0) || // leg2_risky waterfall bridge gorge
-    (loQ.dist < 9.5 && Math.abs(z - 30) < 8.5); // leg2_safe lower timber bridge crossing
+  // Solid rocky cliff shelf directly behind & flanking the waterfall lip (seals H=0 gap completely!)
+  const wfLipW = (1 - smoothstep(2.8, 10.5, Math.abs(x + 32))) * smoothstep(-38.0, -35.6, z) * (1 - smoothstep(-34.2, -32.2, z));
+  if (wfLipW > 0) {
+    const targetLip = Math.abs(x + 32) < 2.6 ? 7.35 : 8.6;
+    h = h * (1 - wfLipW) + targetLip * wfLipW;
+  }
+
+  // 3. Identify bridge center channels (keep gorge deep strictly inside +-7.5 m of river center)
+  const inBridgeGap = BRIDGE_SPECS.some((b) => Math.abs((x - b.cx) * b.dirX + (z - b.cz) * b.dirZ) < 8.0 && Math.abs(-(x - b.cx) * b.dirZ + (z - b.cz) * b.dirX) < 5.5);
 
   // 4. Carve smooth roadbeds (keep gorge open where bridges span the river)
   let roadDist = Infinity;
@@ -154,9 +160,9 @@ export function evalTerrainAt(
       roadDist = q.dist;
       nearestRoadTier = r.tier;
     }
-    const skipBridge =
-      (r.id === "leg2_risky" && loQ.dist < 8.0 && Math.abs(q.point.z + 8) < 9.0) ||
-      (r.id === "leg2_safe" && loQ.dist < 8.0 && Math.abs(q.point.z - 30) < 8.5);
+    const skipBridge = BRIDGE_SPECS.some(
+      (b) => r.id === b.routeId && Math.abs((q.point.x - b.cx) * b.dirX + (q.point.z - b.cz) * b.dirZ) < 9.0,
+    );
     if (skipBridge) continue;
 
     const inner = r.halfWidth + 0.6;
@@ -179,6 +185,20 @@ export function evalTerrainAt(
     if (d < op.padRadius + 13) {
       const w = 1 - smoothstep(op.padRadius + 1.5, op.padRadius + 13, d);
       h = h * (1 - w) + op.y * w;
+    }
+  }
+
+  // Raised solid dirt abutment embankments at BOTH ends of every 24 m bridge (level at deckY = 4.00 m!)
+  for (const b of BRIDGE_SPECS) {
+    const halfSpan = (b.segments * b.segLen) * 0.5;
+    for (const sgn of [-1, 1]) {
+      const ax = b.cx + b.dirX * sgn * (halfSpan - 0.8);
+      const az = b.cz + b.dirZ * sgn * (halfSpan - 0.8);
+      const ad = Math.hypot(x - ax, z - az);
+      if (ad < 8.5) {
+        const aw = 1 - smoothstep(3.2, 8.5, ad);
+        h = h * (1 - aw) + b.deckY * aw;
+      }
     }
   }
 

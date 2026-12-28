@@ -1,7 +1,7 @@
 import { Document, NodeIO } from "@gltf-transform/core";
 import type { HeightfieldSpec, RouteSpline, Vec3 } from "../../src/map/ValleyTypes.ts";
 import { HF_CELL, HF_COLS, HF_ROWS, evalTerrainAt, fbm, sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
-import { LOWER_WATER_Y, OUTPOSTS, UPPER_WATER_Y, queryNearestOnPolyline } from "./valley_routes.ts";
+import { BRIDGE_SPECS, LOWER_WATER_Y, MUD_BASIN_D_END, MUD_BASIN_D_START, OUTPOSTS, UPPER_WATER_Y, queryNearestOnPolyline } from "./valley_routes.ts";
 
 const srgbByte = (c: number) => Math.round(Math.pow(Math.max(0, Math.min(1, c)), 2.2) * 255);
 const rgb = (r: number, g: number, b: number): [number, number, number, number] => [srgbByte(r), srgbByte(g), srgbByte(b), 255];
@@ -61,7 +61,7 @@ function appendWeldedRiverRibbon(
   }
 }
 
-// Compact organic oval upper waterfall pool tucked strictly behind the cliff lip (no square corners!)
+// Compact organic oval upper waterfall pool tucked strictly inside cliff lip (z=-33.9 -> waterfall_foam back z=-34.28)
 function appendOrganicUpperPool(
   y: number, pos: number[], norm: number[], uv: number[], indices: number[],
 ): void {
@@ -75,10 +75,10 @@ function appendOrganicUpperPool(
     const wobble = 1.0 + 0.08 * Math.sin(a * 3 + 0.6) + 0.05 * Math.cos(a * 5);
     let px = cx + Math.cos(a) * rx * wobble;
     let pz = cz + Math.sin(a) * rz * wobble;
-    // Taper front spout cleanly right into waterfall lip (z = -33.2, narrow width)
-    if (pz > -36.5) {
-      pz = Math.min(-33.1, pz);
-      px = cx + (px - cx) * 0.42;
+    // Align front spout flush into waterfall_foam top curved lip (z = -33.78, width x in [-34.0, -30.0])!
+    if (pz > -37.0) {
+      pz = Math.min(-33.78, pz);
+      px = cx + Math.max(-2.0, Math.min(2.0, (px - cx) * 0.44));
     }
     pos.push(px, y, pz);
     norm.push(0, 1, 0);
@@ -91,57 +91,64 @@ function appendOrganicUpperPool(
   }
 }
 
-function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], river: RiverSampled) {
-  const pos: number[] = [], norm: number[] = [], uv: number[] = [];
-  const pushQuad = (a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3, u0: number, u1: number, v0: number, v1: number) => {
+function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], _river: RiverSampled) {
+  const pos: number[] = [], norm: number[] = [], uv: number[] = [], col: number[] = [];
+  const pushQuad = (a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3, u0: number, u1: number, v0: number, v1: number, ca0: number, ca1: number, cb0: number, cb1: number) => {
     const ux = b0.x - a0.x, uy = b0.y - a0.y, uz = b0.z - a0.z;
     const vx = a1.x - a0.x, vy = a1.y - a0.y, vz = a1.z - a0.z;
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    nx /= nl; ny /= nl; nz /= nl;
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const bA = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255);
     pos.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, a1.x, a1.y, a1.z, a1.x, a1.y, a1.z, b0.x, b0.y, b0.z, b1.x, b1.y, b1.z);
     uv.push(u0, v0, u0, v1, u1, v0, u1, v0, u0, v1, u1, v1);
+    col.push(255, 255, 255, bA(ca0), 255, 255, 255, bA(cb0), 255, 255, 255, bA(ca1), 255, 255, 255, bA(ca1), 255, 255, 255, bA(cb0), 255, 255, 255, bA(cb1));
     for (let k = 0; k < 6; k++) norm.push(nx, ny, nz);
   };
-  // Smooth road-to-mud height taper (-0.08 m over ~3.5 m entering/exiting Mud Basin!)
-  const mudLiftFor = (rtId: RouteSpline["id"], t: number): number => {
-    if (rtId !== "leg1_risky") return 0.04;
-    if (t >= 0.29 && t <= 0.34) return 0.04 - ((t - 0.29) / 0.05) * 0.12;
-    if (t >= 0.66 && t <= 0.71) return -0.08 + ((t - 0.66) / 0.05) * 0.12;
-    return 0.04;
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  const roadAlphaAndLift = (rt: RouteSpline, d: number): [number, number] => {
+    // Feather 3.5 m at route starts/ends (Outpost pad entries)
+    let alpha = Math.min(clamp01(d / 3.5), clamp01((rt.lengthM - d) / 3.5));
+    let lift = 0.04;
+    if (rt.id === "leg1_risky") {
+      if (d >= MUD_BASIN_D_START - 3.5 && d <= MUD_BASIN_D_START) {
+        const k = (MUD_BASIN_D_START - d) / 3.5;
+        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.09;
+      } else if (d >= MUD_BASIN_D_END && d <= MUD_BASIN_D_END + 3.5) {
+        const k = (d - MUD_BASIN_D_END) / 3.5;
+        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.09;
+      }
+    }
+    return [alpha, lift];
   };
   for (const rt of routes) {
     const hw = 3.1, pts = rt.samples;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
-      const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;
-      const riverD = queryNearestOnPolyline(mx, mz, river.lower).dist;
-      const skipBridge =
-        (rt.id === "leg2_risky" && riverD < 9.5 && Math.abs(mz + 8) < 9.0) ||
-        (rt.id === "leg2_safe" && riverD < 9.5 && Math.abs(mz - 30) < 8.5);
-      const tMid = (a.t + b.t) * 0.5;
-      if (skipBridge || (rt.id === "leg1_risky" && tMid > 0.34 && tMid < 0.66)) continue;
-      const row = (s: typeof a): [Vec3, Vec3, Vec3, Vec3] => {
-        const lift = mudLiftFor(rt.id, s.t);
+      const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5, dMid = (a.dist + b.dist) * 0.5;
+      // Run dirt road right up to outer planks of every 24 m bridge (skip strictly inside +-11.2 m span!)
+      const skipBridge = BRIDGE_SPECS.some((br) => rt.id === br.routeId && Math.abs((mx - br.cx) * br.dirX + (mz - br.cz) * br.dirZ) < 11.2);
+      if (skipBridge || (rt.id === "leg1_risky" && dMid > MUD_BASIN_D_START && dMid < MUD_BASIN_D_END)) continue;
+      const row = (s: typeof a) => {
+        const [al, lift] = roadAlphaAndLift(rt, s.dist);
         const nx = -s.tangentZ, nz = s.tangentX;
         const lx = s.x + nx * hw, lz = s.z + nz * hw, rx = s.x - nx * hw, rz = s.z - nz * hw;
-        const lox = s.x + nx * (hw + 0.5), loz = s.z + nz * (hw + 0.5);
-        const rox = s.x - nx * (hw + 0.5), roz = s.z - nz * (hw + 0.5);
-        return [
-          { x: lox, y: sampleHeightfield(hf, lox, loz) - 0.14, z: loz },
-          { x: lx, y: sampleHeightfield(hf, lx, lz) + lift, z: lz },
-          { x: rx, y: sampleHeightfield(hf, rx, rz) + lift, z: rz },
-          { x: rox, y: sampleHeightfield(hf, rox, roz) - 0.14, z: roz },
-        ];
+        const lox = s.x + nx * (hw + 0.5), loz = s.z + nz * (hw + 0.5), rox = s.x - nx * (hw + 0.5), roz = s.z - nz * (hw + 0.5);
+        return {
+          al,
+          p: [
+            { x: lox, y: sampleHeightfield(hf, lox, loz) - 0.14, z: loz }, { x: lx, y: sampleHeightfield(hf, lx, lz) + lift, z: lz },
+            { x: rx, y: sampleHeightfield(hf, rx, rz) + lift, z: rz }, { x: rox, y: sampleHeightfield(hf, rox, roz) - 0.14, z: roz },
+          ] as [Vec3, Vec3, Vec3, Vec3],
+        };
       };
-      const ra = row(a), rb = row(b), v0 = a.dist / 8, v1 = b.dist / 8;
-      pushQuad(ra[0], ra[1], rb[0], rb[1], 0.0, 0.1, v0, v1);
-      pushQuad(ra[1], ra[2], rb[1], rb[2], 0.1, 0.9, v0, v1);
-      pushQuad(ra[2], ra[3], rb[2], rb[3], 0.9, 1.0, v0, v1);
+      const ra = row(a), rb = row(b), v0 = a.dist / 6, v1 = b.dist / 6;
+      pushQuad(ra.p[0], ra.p[1], rb.p[0], rb.p[1], 0.0, 0.1, v0, v1, 0, ra.al, 0, rb.al);
+      pushQuad(ra.p[1], ra.p[2], rb.p[1], rb.p[2], 0.1, 0.9, v0, v1, ra.al, ra.al, rb.al, rb.al);
+      pushQuad(ra.p[2], ra.p[3], rb.p[2], rb.p[3], 0.9, 1.0, v0, v1, ra.al, 0, rb.al, 0);
     }
   }
-  return { pos: new Float32Array(pos), norm: new Float32Array(norm), uv: new Float32Array(uv) };
+  return { pos: new Float32Array(pos), norm: new Float32Array(norm), uv: new Float32Array(uv), col: new Uint8Array(col) };
 }
 
 function buildHorizonSkirt(hf: HeightfieldSpec) {
@@ -218,8 +225,8 @@ export async function writeValleyGlb(
     .setAttribute("COLOR_0", doc.createAccessor().setType("VEC4").setNormalized(true).setArray(colors).setBuffer(buf));
   scene.addChild(doc.createNode("terrain_surface").setMesh(doc.createMesh("terrain_surface").addPrimitive(tPrim)));
   const road = buildRoadRibbon(hf, routes, river);
-  const roadMat = doc.createMaterial("road_dirt_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.95);
-  const rPrim = doc.createPrimitive().setMaterial(roadMat).setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(road.pos).setBuffer(buf)).setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(road.norm).setBuffer(buf)).setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(road.uv).setBuffer(buf));
+  const roadMat = doc.createMaterial("road_dirt_mat").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.95).setAlphaMode("BLEND");
+  const rPrim = doc.createPrimitive().setMaterial(roadMat).setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(road.pos).setBuffer(buf)).setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(road.norm).setBuffer(buf)).setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(road.uv).setBuffer(buf)).setAttribute("COLOR_0", doc.createAccessor().setType("VEC4").setNormalized(true).setArray(road.col).setBuffer(buf));
   scene.addChild(doc.createNode("road_surface").setMesh(doc.createMesh("road_surface").addPrimitive(rPrim)));
   // Continuous welded water_surface (single indexed mesh: organic upper pool + seamless lower river ribbon!)
   const wPos: number[] = [], wNorm: number[] = [], wUv: number[] = [], wIdx: number[] = [];

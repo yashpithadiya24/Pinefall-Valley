@@ -118,25 +118,53 @@ export function createAtmosphereEffects(waterfallPos: Vec3): AtmosphereSystem {
   syncClouds();
   group.add(cloudMesh);
 
-  // 3. Waterfall spray & mist particle puff system (1 draw call)
+  // 3. Natural billowing waterfall splash mist (horizontal spawn, soft outward drift + scale-up/fade, 1 draw call!)
   const sprite = makeSoftCircleSprite();
-  const mistCount = 84;
+  const mistCount = 68;
   const mistPos = new Float32Array(mistCount * 3);
+  const mistVel = new Float32Array(mistCount * 3);
   const mistLife = new Float32Array(mistCount);
-  const mistSpeed = new Float32Array(mistCount);
-  for (let i = 0; i < mistCount; i++) {
-    mistLife[i] = Math.random();
-    mistSpeed[i] = 0.25 + Math.random() * 0.35;
-    mistPos[i * 3] = waterfallPos.x + (Math.random() - 0.5) * 5.2;
-    mistPos[i * 3 + 1] = waterfallPos.y + mistLife[i] * 4.5;
-    mistPos[i * 3 + 2] = waterfallPos.z + 0.8 + mistLife[i] * 3.8;
-  }
+  const mistRate = new Float32Array(mistCount);
+  const mistAlpha = new Float32Array(mistCount);
+  const mistSize = new Float32Array(mistCount);
+  const resetMist = (i: number, initLife: number) => {
+    mistLife[i] = initLife;
+    mistRate[i] = 0.28 + Math.random() * 0.22;
+    mistPos[i * 3] = waterfallPos.x + (Math.random() - 0.5) * 4.4;
+    mistPos[i * 3 + 1] = waterfallPos.y + 0.2 + initLife * 1.4;
+    mistPos[i * 3 + 2] = waterfallPos.z + 0.35 + Math.random() * 1.3;
+    mistVel[i * 3] = (Math.random() - 0.5) * 0.95;
+    mistVel[i * 3 + 1] = 0.7 + Math.random() * 0.7;
+    mistVel[i * 3 + 2] = (Math.random() - 0.5) * 0.8 + 0.25;
+  };
+  for (let i = 0; i < mistCount; i++) resetMist(i, Math.random());
   const mistGeo = new THREE.BufferGeometry();
   mistGeo.setAttribute("position", new THREE.BufferAttribute(mistPos, 3));
-  const mist = new THREE.Points(
-    mistGeo,
-    new THREE.PointsMaterial({ map: sprite, color: 0xf4fbff, size: 3.1, transparent: true, opacity: 0.42, depthWrite: false }),
-  );
+  mistGeo.setAttribute("aAlpha", new THREE.BufferAttribute(mistAlpha, 1));
+  mistGeo.setAttribute("aSize", new THREE.BufferAttribute(mistSize, 1));
+  const mistMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uMap: { value: sprite } },
+    vertexShader: `
+      attribute float aAlpha; attribute float aSize; varying float vAlpha;
+      void main() {
+        vAlpha = aAlpha;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (260.0 / max(1.0, -mv.z));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap; varying float vAlpha;
+      void main() {
+        vec4 t = texture2D(uMap, gl_PointCoord);
+        if (t.a * vAlpha < 0.01) discard;
+        gl_FragColor = vec4(0.95, 0.985, 1.0, t.a * vAlpha);
+      }
+    `,
+  });
+  const mist = new THREE.Points(mistGeo, mistMat);
   mist.name = "waterfall_mist";
   group.add(mist);
 
@@ -169,17 +197,17 @@ export function createAtmosphereEffects(waterfallPos: Vec3): AtmosphereSystem {
       syncClouds();
 
       const mp = mistGeo.getAttribute("position") as THREE.BufferAttribute;
+      const ma = mistGeo.getAttribute("aAlpha") as THREE.BufferAttribute;
+      const ms = mistGeo.getAttribute("aSize") as THREE.BufferAttribute;
       for (let i = 0; i < mistCount; i++) {
-        mistLife[i] += mistSpeed[i] * dt;
-        if (mistLife[i] >= 1) {
-          mistLife[i] = 0;
-          mp.setX(i, waterfallPos.x + (Math.random() - 0.5) * 4.8);
-        }
+        mistLife[i] += mistRate[i] * dt;
+        if (mistLife[i] >= 1) resetMist(i, 0);
         const l = mistLife[i];
-        mp.setY(i, waterfallPos.y + 0.3 + l * 4.4);
-        mp.setZ(i, waterfallPos.z + 0.7 + l * 4.0);
+        mp.setXYZ(i, mp.getX(i) + mistVel[i * 3] * dt, mp.getY(i) + mistVel[i * 3 + 1] * dt, mp.getZ(i) + mistVel[i * 3 + 2] * dt);
+        ma.setX(i, Math.sin(l * Math.PI) * 0.42 * (1 - l * 0.35));
+        ms.setX(i, 1.4 + l * 3.2);
       }
-      mp.needsUpdate = true;
+      mp.needsUpdate = true; ma.needsUpdate = true; ms.needsUpdate = true;
 
       const dp = dustGeo.getAttribute("position") as THREE.BufferAttribute;
       const t = performance.now() * 0.0004;
