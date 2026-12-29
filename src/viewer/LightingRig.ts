@@ -74,7 +74,8 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.045;
+  sun.shadow.radius = 3;
   sun.shadow.camera.near = 20;
   sun.shadow.camera.far = 390;
   const d = 158;
@@ -93,7 +94,8 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
   const _right = new THREE.Vector3();
   const _up = new THREE.Vector3();
   const _dir = sunOffset.clone().normalize();
-  _right.set(1, 0, 0).cross(_dir).normalize();
+  // Match Three.js Object3D.lookAt() basis using world up (0, 1, 0) so texel snapping is axis-exact.
+  _right.set(0, 1, 0).cross(_dir).normalize();
   _up.copy(_dir).cross(_right).normalize();
 
   return {

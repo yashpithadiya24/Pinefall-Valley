@@ -1,175 +1,86 @@
-import * as THREE from "three";
+import type { ContractId } from "../core/EventBus.ts";
 import type { LiveBargeRig } from "../viewer/BargeMeshBuilder.ts";
 
-export type BargeState = "DOCKED" | "LOADING" | "CROSSING" | "UNLOADING";
-export type BargeSide = "east" | "west";
+export const BARGE_MOORED_POS = { x: -16.0, y: 1.25, z: 16.0, rotY: 2.8501 };
+export const RAMP_REST_RAD = 0.22; // Rests naturally toward the River Station pier.
 
-export interface BargeEndpoint {
-  berthX: number;
-  berthZ: number;
-  yaw: number;
-  landX: number;
-  landY: number;
-  landZ: number;
-  landYaw: number;
-}
-
-export const BARGE_WATER_Y = 1.25;
-export const BARGE_PROMPT_RADIUS = 16;
-export const RAMP_STOWED_RAD = 1.01; // ~58 deg upright per asset_conventions.md
-export const RAMP_LOWERED_RAD = 0.08;
-
-// East berth beside River Station pad (-8, 4, 18); west berth along clear river channel to (-44, 4.08, -10).
-export const BARGE_ENDPOINTS: Record<BargeSide, BargeEndpoint> = {
-  east: { berthX: -16.0, berthZ: 16.0, yaw: 2.8501, landX: -6.5, landY: 4.0, landZ: 18.0, landYaw: -Math.PI * 0.65 },
-  west: { berthX: -27.5, berthZ: -0.5, yaw: 2.68, landX: -44.0, landY: 4.08, landZ: -10.0, landYaw: -Math.PI * 0.68 },
-};
-
-const LOADING_SEC = 1.0;
-const CROSSING_SEC = 4.6;
-const UNLOADING_SEC = 1.0;
-
-export interface BargePose {
+export interface BargeAmbientPose {
   x: number;
   y: number;
   z: number;
+  rotX: number;
   rotY: number;
+  rotZ: number;
   rampAngleRad: number;
-  ridingVehiclePos: { x: number; y: number; z: number; yaw: number } | null;
 }
 
-// Pure state machine (DOCKED -> LOADING -> CROSSING -> UNLOADING -> DOCKED), testable in Node.
+// Lightweight ambient moored River Station export barge (bobbing + gentle roll + celebratory unload horn).
 export class BargeFerrySim {
-  state: BargeState = "DOCKED";
-  side: BargeSide = "east";
-  targetSide: BargeSide = "west";
-  stateTimer = 0;
-  rampAngleRad = RAMP_STOWED_RAD;
-  private bobTime = 0;
-  x = BARGE_ENDPOINTS.east.berthX;
-  y = BARGE_WATER_Y;
-  z = BARGE_ENDPOINTS.east.berthZ;
-  rotY = BARGE_ENDPOINTS.east.yaw;
+  private time = 0;
+  private hornBobTimer = 0;
+  hornCount = 0;
+  pose: BargeAmbientPose = {
+    x: BARGE_MOORED_POS.x,
+    y: BARGE_MOORED_POS.y,
+    z: BARGE_MOORED_POS.z,
+    rotX: 0,
+    rotY: BARGE_MOORED_POS.rotY,
+    rotZ: 0,
+    rampAngleRad: RAMP_REST_RAD,
+  };
 
-  canBoard(px: number, pz: number): boolean {
-    if (this.state !== "DOCKED") return false;
-    const ep = BARGE_ENDPOINTS[this.side];
-    const dBerth = Math.hypot(px - ep.berthX, pz - ep.berthZ);
-    const dLand = Math.hypot(px - ep.landX, pz - ep.landZ);
-    return Math.min(dBerth, dLand) <= BARGE_PROMPT_RADIUS;
-  }
-
-  board(): boolean {
-    if (this.state !== "DOCKED") return false;
-    this.targetSide = this.side === "east" ? "west" : "east";
-    this.state = "LOADING";
-    this.stateTimer = 0;
-    return true;
-  }
-
-  step(dt: number, playerNearDock: boolean): { pose: BargePose; arrivedLand: BargeEndpoint | null } {
-    this.bobTime += dt;
-    const bobY = BARGE_WATER_Y + Math.sin(this.bobTime * 1.45) * 0.055;
-    let arrivedLand: BargeEndpoint | null = null;
-    let riding = false;
-
-    if (this.state === "DOCKED") {
-      const ep = BARGE_ENDPOINTS[this.side];
-      this.x = ep.berthX;
-      this.z = ep.berthZ;
-      this.rotY = ep.yaw;
-      const targetRamp = playerNearDock ? RAMP_LOWERED_RAD : RAMP_STOWED_RAD;
-      this.rampAngleRad += (targetRamp - this.rampAngleRad) * Math.min(1, dt * 4.5);
-    } else if (this.state === "LOADING") {
-      this.stateTimer += dt;
-      const k = Math.min(1, this.stateTimer / LOADING_SEC);
-      this.rampAngleRad = RAMP_LOWERED_RAD + (RAMP_STOWED_RAD - RAMP_LOWERED_RAD) * k;
-      riding = true;
-      if (this.stateTimer >= LOADING_SEC) {
-        this.state = "CROSSING";
-        this.stateTimer = 0;
-      }
-    } else if (this.state === "CROSSING") {
-      this.stateTimer += dt;
-      const u = Math.min(1, this.stateTimer / CROSSING_SEC);
-      const s = u * u * (3 - 2 * u);
-      const a = BARGE_ENDPOINTS[this.side];
-      const b = BARGE_ENDPOINTS[this.targetSide];
-      // Gentle curve along open river channel (-23.8, 7.8) keeping clear of both bridges.
-      const cx = -23.8;
-      const cz = 7.8;
-      const inv = 1 - s;
-      this.x = inv * inv * a.berthX + 2 * inv * s * cx + s * s * b.berthX;
-      this.z = inv * inv * a.berthZ + 2 * inv * s * cz + s * s * b.berthZ;
-      this.rotY = a.yaw + (b.yaw - a.yaw) * s;
-      this.rampAngleRad = RAMP_STOWED_RAD;
-      riding = true;
-      if (this.stateTimer >= CROSSING_SEC) {
-        this.side = this.targetSide;
-        this.state = "UNLOADING";
-        this.stateTimer = 0;
-      }
-    } else if (this.state === "UNLOADING") {
-      this.stateTimer += dt;
-      const k = Math.min(1, this.stateTimer / UNLOADING_SEC);
-      this.rampAngleRad = RAMP_STOWED_RAD + (RAMP_LOWERED_RAD - RAMP_STOWED_RAD) * k;
-      riding = true;
-      if (this.stateTimer >= UNLOADING_SEC) {
-        this.state = "DOCKED";
-        this.stateTimer = 0;
-        arrivedLand = BARGE_ENDPOINTS[this.side];
-      }
-    }
-
-    this.y = bobY;
-    return {
-      pose: {
-        x: this.x,
-        y: this.y,
-        z: this.z,
-        rotY: this.rotY,
-        rampAngleRad: this.rampAngleRad,
-        ridingVehiclePos: riding ? { x: this.x, y: this.y + 0.92, z: this.z, yaw: this.rotY + Math.PI * 0.5 } : null,
-      },
-      arrivedLand,
+  step(dt: number): BargeAmbientPose {
+    this.time += dt;
+    this.hornBobTimer = Math.max(0, this.hornBobTimer - dt);
+    const cheer = this.hornBobTimer > 0 ? Math.sin(this.hornBobTimer * 14) * 0.035 : 0;
+    this.pose = {
+      x: BARGE_MOORED_POS.x,
+      y: BARGE_MOORED_POS.y + Math.sin(this.time * 1.4) * 0.055 + cheer,
+      z: BARGE_MOORED_POS.z,
+      rotX: Math.sin(this.time * 1.05) * 0.014,
+      rotY: BARGE_MOORED_POS.rotY,
+      rotZ: Math.sin(this.time * 0.9) * 0.025,
+      rampAngleRad: RAMP_REST_RAD + Math.sin(this.time * 1.4) * 0.018,
     };
+    return this.pose;
+  }
+
+  triggerUnloadHorn(outpostId: ContractId): boolean {
+    if (outpostId !== "river_station") return false;
+    this.hornCount += 1;
+    this.hornBobTimer = 0.85;
+    return true;
   }
 }
 
 export class BargeFerry {
   readonly sim = new BargeFerrySim();
   private readonly rig: LiveBargeRig | null;
+  private readonly onHorn?: () => void;
 
-  constructor(rig: LiveBargeRig | null) {
+  constructor(rig: LiveBargeRig | null, onHorn?: () => void) {
     this.rig = rig;
+    this.onHorn = onHorn;
     this.syncRig();
   }
 
-  getPrompt(px: number, pz: number): string | null {
-    if (!this.sim.canBoard(px, pz)) return null;
-    const dest = this.sim.side === "east" ? "West Bank" : "River Station";
-    return `Press F — Ride River Barge to ${dest}`;
+  notifyUnloadAt(outpostId: ContractId): boolean {
+    if (!this.sim.triggerUnloadHorn(outpostId)) return false;
+    this.onHorn?.();
+    return true;
   }
 
-  board(px: number, pz: number): boolean {
-    if (!this.sim.canBoard(px, pz)) return false;
-    return this.sim.board();
-  }
-
-  isRiding(): boolean {
-    return this.sim.state !== "DOCKED";
-  }
-
-  update(dt: number, px: number, pz: number): { pose: BargePose; arrivedLand: BargeEndpoint | null } {
-    const res = this.sim.step(dt, this.sim.canBoard(px, pz));
+  update(dt: number): BargeAmbientPose {
+    const pose = this.sim.step(dt);
     this.syncRig();
-    return res;
+    return pose;
   }
 
   private syncRig(): void {
     if (!this.rig) return;
-    this.rig.group.position.set(this.sim.x, this.sim.y, this.sim.z);
-    this.rig.group.rotation.y = this.sim.rotY;
-    if (this.rig.rampPivot) this.rig.rampPivot.rotation.x = -this.sim.rampAngleRad;
+    const p = this.sim.pose;
+    this.rig.group.position.set(p.x, p.y, p.z);
+    this.rig.group.rotation.set(p.rotX, p.rotY, p.rotZ);
+    if (this.rig.rampPivot) this.rig.rampPivot.rotation.x = -p.rampAngleRad;
   }
 }

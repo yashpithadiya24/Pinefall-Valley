@@ -34,28 +34,10 @@ export function stepVehicleAndBarge(
   vehicle: VehicleController,
   cargo: CargoManager,
   barge: BargeFerry | null,
-  hud: DriveHud,
 ): void {
-  const curTel = vehicle.getTelemetry();
-  const bargeRes = barge?.update(dt, curTel.position.x, curTel.position.z);
-  if (bargeRes) physics.setBargePose(bargeRes.pose.x, bargeRes.pose.y, bargeRes.pose.z, bargeRes.pose.rotY);
-
-  if (bargeRes?.pose.ridingVehiclePos) {
-    const rp = bargeRes.pose.ridingVehiclePos;
-    const h = rp.yaw * 0.5;
-    vehicle.chassis.setTranslation({ x: rp.x, y: rp.y, z: rp.z }, true);
-    vehicle.chassis.setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) }, true);
-    vehicle.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    vehicle.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    vehicle.capturePrevPose();
-    vehicle.syncVisuals(1);
-    return;
-  }
-  if (bargeRes?.arrivedLand) {
-    const al = bargeRes.arrivedLand;
-    vehicle.recover({ x: al.landX, y: al.landY, z: al.landZ }, al.landYaw, 0.65);
-    hud.showTrailToast("Disembarked from River Barge!", 2400);
-    return;
+  if (barge) {
+    const pose = barge.update(dt);
+    physics.setBargePose(pose.x, pose.y, pose.z, pose.rotY);
   }
   physics.step(dt, (subDt) => {
     vehicle.capturePrevPose();

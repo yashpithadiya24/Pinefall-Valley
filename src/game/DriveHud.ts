@@ -40,7 +40,6 @@ export class DriveHud {
   private readonly perfBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement;
   private readonly pauseOverlay: HTMLDivElement;
-  private readonly bargePromptEl: HTMLDivElement;
   private readonly basecampBtn: HTMLButtonElement;
   private readonly progPanel: HTMLDivElement;
   private readonly progTitleEl: HTMLSpanElement;
@@ -77,7 +76,6 @@ export class DriveHud {
     this.perfBtn = root.querySelector("#btn-perf-lite")!;
     this.muteBtn = root.querySelector("#btn-mute")!;
     this.pauseOverlay = root.querySelector("#pause-overlay")!;
-    this.bargePromptEl = root.querySelector("#barge-prompt")!;
     this.basecampBtn = root.querySelector("#btn-open-basecamp")!;
     this.progPanel = root.querySelector("#delivery-bar")!;
     this.progTitleEl = root.querySelector("#prog-title")!;
@@ -133,11 +131,6 @@ export class DriveHud {
 
   setPaused(paused: boolean): void {
     this.pauseOverlay.classList.toggle("hidden", !paused);
-  }
-
-  setBargePrompt(text: string | null): void {
-    this.bargePromptEl.classList.toggle("hidden", !text);
-    if (text) this.bargePromptEl.textContent = text;
   }
 
   setActiveVehicle(id: VehicleId): void {

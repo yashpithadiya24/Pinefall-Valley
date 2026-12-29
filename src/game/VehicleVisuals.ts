@@ -57,6 +57,13 @@ export async function loadVehicleMesh(
     batched.scale.copy(scl);
     root.add(batched);
   }
+  // Prevent jagged self-shadow stripes across hood, cab & wheels.
+  root.traverse((m) => {
+    if (m instanceof THREE.Mesh) {
+      m.castShadow = true;
+      m.receiveShadow = false;
+    }
+  });
   return root;
 }
 
@@ -67,8 +74,8 @@ export function createContactShadow(widthM: number, lengthM: number): THREE.Mesh
   cv.width = cv.height = sz;
   const ctx = cv.getContext("2d")!;
   const grad = ctx.createRadialGradient(sz / 2, sz / 2, sz * 0.08, sz / 2, sz / 2, sz * 0.48);
-  grad.addColorStop(0, "rgba(18, 16, 12, 0.58)");
-  grad.addColorStop(0.58, "rgba(18, 16, 12, 0.28)");
+  grad.addColorStop(0, "rgba(18, 16, 12, 0.34)");
+  grad.addColorStop(0.58, "rgba(18, 16, 12, 0.16)");
   grad.addColorStop(1, "rgba(18, 16, 12, 0.0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, sz, sz);

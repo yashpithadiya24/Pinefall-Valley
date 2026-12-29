@@ -9,6 +9,7 @@ import { OutpostBeacon } from "./OutpostBeacon.ts";
 
 export interface CoordinatorHooks {
   onStartDelivery(): void;
+  onOutpostUnload?(outpostId: ContractId): void;
   spawnForDelivery(vehicleId: VehicleId): Promise<THREE.Group | null>;
   getActiveVehicle(): { id: VehicleId; modelRoot: THREE.Group | null; setLoad(mult: number): void } | null;
 }
@@ -107,10 +108,12 @@ export class DeliveryCoordinator {
     if (!this.loop || this.modal.isOpen()) return;
     const transition = this.loop.update(dt, x, z, speedMps);
     if (transition === "UNLOAD_CHOICE") {
-      const outpost = this.loaded?.layout.outposts.find((o) => o.id === this.loop!.getContractId()) ?? null;
+      const outpostId = this.loop.getContractId();
+      const outpost = this.loaded?.layout.outposts.find((o) => o.id === outpostId) ?? null;
       this.beacon?.triggerCraneFor(outpost);
       this.beacon?.setTarget(null);
-      this.modal.showUnloadChoice(this.loop.getContractId(), this.cargo.sim.intact, this.cargo.sim.total);
+      this.hooks.onOutpostUnload?.(outpostId);
+      this.modal.showUnloadChoice(outpostId, this.cargo.sim.intact, this.cargo.sim.total);
     } else if (transition === "SUMMARY") {
       this.beacon?.setTarget(null);
       const sum = this.loop.getLastSummary();

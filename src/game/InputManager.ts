@@ -5,7 +5,6 @@ export interface InputCallbacks {
   onHorn(): void;
   onRecover(): void;
   onSwapVehicle(id: VehicleId): void;
-  onBoardBarge?(): void;
   onToggleMute?(): void;
   onTogglePause?(): void;
   onUserInteract?(): void;
@@ -58,7 +57,6 @@ export class InputManager {
       }
       if (code === "KeyH") this.cb.onHorn();
       else if (code === "KeyR") this.cb.onRecover();
-      else if (code === "KeyF") this.cb.onBoardBarge?.();
       else if (code === "KeyM") this.cb.onToggleMute?.();
       else if (code === "Escape") this.cb.onTogglePause?.();
     }

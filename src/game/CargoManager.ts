@@ -66,7 +66,7 @@ export class CargoManager {
       });
       enhanceModelMaterials(raw);
       const clone = batchStaticWorld(raw, `cargo_${s.model.split("/").pop()}`);
-      clone.traverse((m) => { if (m instanceof THREE.Mesh) { m.castShadow = true; m.receiveShadow = true; } });
+      clone.traverse((m) => { if (m instanceof THREE.Mesh) { m.castShadow = true; m.receiveShadow = false; } });
       clone.position.set(s.x, s.y, s.z);
       clone.rotation.set(0, s.rotY, 0);
       clone.scale.setScalar(s.scale);

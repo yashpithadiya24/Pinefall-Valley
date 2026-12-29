@@ -3,7 +3,7 @@ import path from "node:path";
 import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ValleyLayout } from "../src/map/ValleyTypes.ts";
-import { BARGE_ENDPOINTS, BargeFerrySim, RAMP_LOWERED_RAD, RAMP_STOWED_RAD } from "../src/game/BargeFerry.ts";
+import { BARGE_MOORED_POS, BargeFerrySim, RAMP_REST_RAD } from "../src/game/BargeFerry.ts";
 import { PhysicsWorld, ensureRapierInit } from "../src/physics/PhysicsWorld.ts";
 import { buildInstancedBatches, partitionSpatialGrid } from "../src/viewer/InstancedPropBuilder.ts";
 
@@ -78,41 +78,26 @@ describe("Step 2D 4x4 spatial frustum-culled instancing", () => {
   });
 });
 
-describe("Step 2D BargeFerry state machine & ramp interpolation", () => {
-  it("transitions DOCKED -> LOADING -> CROSSING -> UNLOADING -> DOCKED and interpolates ramp_front", () => {
+describe("Step 2F moored ambient River Station barge", () => {
+  it("gently bobs and rolls at River Station pier and triggers celebratory horn on river_station unload", () => {
     const sim = new BargeFerrySim();
-    expect(sim.state).toBe("DOCKED");
-    expect(sim.side).toBe("east");
-    expect(sim.canBoard(BARGE_ENDPOINTS.east.landX, BARGE_ENDPOINTS.east.landZ)).toBe(true);
-
-    // Lower ramp smoothly while docked with player nearby.
-    const initRamp = sim.rampAngleRad;
-    for (let i = 0; i < 30; i++) sim.step(0.05, true);
-    expect(sim.rampAngleRad).toBeLessThan(initRamp);
-    expect(sim.rampAngleRad).toBeCloseTo(RAMP_LOWERED_RAD, 1);
-
-    // Board and step through LOADING -> CROSSING -> UNLOADING -> DOCKED.
-    expect(sim.board()).toBe(true);
-    expect(sim.state).toBe("LOADING");
-    const seen = new Set<string>([sim.state]);
-    let arrived = null;
-    for (let i = 0; i < 200; i++) {
-      const r = sim.step(0.05, false);
-      seen.add(sim.state);
-      if (r.arrivedLand) {
-        arrived = r.arrivedLand;
-        break;
-      }
+    const ySamples: number[] = [];
+    const rollSamples: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      const p = sim.step(0.05);
+      expect(p.x).toBe(BARGE_MOORED_POS.x);
+      expect(p.z).toBe(BARGE_MOORED_POS.z);
+      expect(Math.abs(p.rampAngleRad - RAMP_REST_RAD)).toBeLessThan(0.05);
+      ySamples.push(p.y);
+      rollSamples.push(p.rotZ);
     }
-    expect(seen.has("LOADING")).toBe(true);
-    expect(seen.has("CROSSING")).toBe(true);
-    expect(seen.has("UNLOADING")).toBe(true);
-    expect(sim.state).toBe("DOCKED");
-    expect(sim.side).toBe("west");
-    expect(arrived).toEqual(BARGE_ENDPOINTS.west);
+    expect(Math.max(...ySamples) - Math.min(...ySamples)).toBeGreaterThan(0.05);
+    expect(Math.max(...rollSamples) - Math.min(...rollSamples)).toBeGreaterThan(0.02);
 
-    // Step after leaving dock to stow ramp back upright.
-    for (let i = 0; i < 40; i++) sim.step(0.05, false);
-    expect(sim.rampAngleRad).toBeCloseTo(RAMP_STOWED_RAD, 1);
+    expect(sim.triggerUnloadHorn("pine_ridge")).toBe(false);
+    expect(sim.triggerUnloadHorn("summit_camp")).toBe(false);
+    expect(sim.hornCount).toBe(0);
+    expect(sim.triggerUnloadHorn("river_station")).toBe(true);
+    expect(sim.hornCount).toBe(1);
   });
 });

@@ -61,14 +61,14 @@ export class DriveApp {
     });
     this.coordinator = new DeliveryCoordinator(this.bus, hudRoot, this.cargo, this.hud, {
       onStartDelivery: () => this.hazards?.resetForNewDelivery(),
+      onOutpostUnload: (outpostId) => this.barge?.notifyUnloadAt(outpostId),
       spawnForDelivery: (vid) => this.spawnVehicle(vid, BASECAMP_SPAWN, BASECAMP_SPAWN.yaw, "outbound"),
       getActiveVehicle: () => (this.vehicle ? { id: this.activeVehicleId, modelRoot: this.vehicle.modelRoot, setLoad: (m) => this.vehicle?.setCargoLoadMultiplier(m) } : null),
     });
     this.input = new InputManager({
       onHorn: () => this.triggerHorn(),
       onRecover: () => this.triggerRecover("manual"),
-      onSwapVehicle: (id) => { if (!this.coordinator.isModalOpen() && !this.paused && !this.barge?.isRiding()) void this.swapVehicle(id); },
-      onBoardBarge: () => this.tryBoardBarge(),
+      onSwapVehicle: (id) => { if (!this.coordinator.isModalOpen() && !this.paused) void this.swapVehicle(id); },
       onToggleMute: () => this.toggleMute(),
       onTogglePause: () => this.togglePause(),
       onUserInteract: () => this.audio.unlock(),
@@ -99,7 +99,7 @@ export class DriveApp {
       this.physics = new PhysicsWorld(loaded.layout);
       this.recovery = new RecoveryHelper(loaded.layout);
       this.hazards = new HazardManager(this.bus, this.scene, loaded, this.physics);
-      this.barge = new BargeFerry(loaded.bargeRig);
+      this.barge = new BargeFerry(loaded.bargeRig, () => this.audio.playBargeHorn());
       this.chaseCam = new ChaseCamera(this.camera, (x, z) => this.physics?.sampleGroundHeight(x, z) ?? 0);
       this.coordinator.init(this.scene, loaded);
       await this.spawnVehicle("trail_pickup", BASECAMP_SPAWN, BASECAMP_SPAWN.yaw, "outbound");
@@ -120,12 +120,6 @@ export class DriveApp {
   private togglePause(): void {
     if (this.coordinator.isModalOpen()) return;
     this.paused = !this.paused; this.audio.setPaused(this.paused); this.hud.setPaused(this.paused);
-  }
-  private tryBoardBarge(): void {
-    if (!this.vehicle || !this.barge || this.paused || this.coordinator.isModalOpen()) return;
-    if (this.barge.board(this.vehicle.getTelemetry().position.x, this.vehicle.getTelemetry().position.z)) {
-      this.audio.playBargeHorn(); this.hud.showTrailToast("All aboard! River Barge departing...", 3000);
-    }
   }
 
   private async spawnVehicle(id: VehicleId, pos: { x: number; y: number; z: number }, yaw: number, loadKind: "outbound" | "salvage" | "empty"): Promise<THREE.Group | null> {
@@ -193,17 +187,17 @@ export class DriveApp {
       if (this.physics && this.vehicle) {
         const open = this.coordinator.isModalOpen();
         const inp = open ? { throttle: 0, steer: 0, handbrake: true } : this.input.sample();
-        stepVehicleAndBarge(dt, open, inp, this.physics, this.vehicle, this.cargo, this.barge, this.hud);
+        stepVehicleAndBarge(dt, open, inp, this.physics, this.vehicle, this.cargo, this.barge);
 
         const tel = this.vehicle.getTelemetry();
-        this.vehicle.getInterpolatedPose(this.barge?.isRiding() ? 1 : this.physics.getInterpolationAlpha(), this._iPos, this._iQuat);
+        this.vehicle.getInterpolatedPose(this.physics.getInterpolationAlpha(), this._iPos, this._iQuat);
         this.chaseCam?.update(dt, { position: this._iPos, quaternion: this._iQuat, speedMps: tel.speedMps }, this.vehicle.config);
         this.lighting.followTarget(this._iPos);
         if (this.loaded && (this.cullTick++ % 3 === 0)) updateFoliageCulling(this.loaded.foliageChunks, this._iPos, this.isLite);
         updateContactShadowPose(this.contactShadow, this.physics, this._iPos, this._iQuat);
         this.audio.update(this.activeVehicleId, tel.speedKmh, tel.throttleSmoothed, tel.pitchDeg, this.physics.distanceToRiver(tel.position.x, tel.position.z));
 
-        if (!open && !this.barge?.isRiding()) {
+        if (!open) {
           if (this.recoverCooldown <= 0 && tel.isSubmerged) this.triggerRecover("water");
           else if (this.recoverCooldown <= 0 && tel.isFlipped) this.triggerRecover("flipped");
           const hz = this.hazards?.update(dt, this.coordinator.getPhase(), this.activeVehicleId, tel.position, tel.speedMps);
@@ -212,8 +206,7 @@ export class DriveApp {
             if (hz.bumpJolt > 0) this.vehicle.applyBumpJolt(hz.bumpJolt);
             this.hud.setWaterfallMist(hz.inWaterfallSpray); this.hud.setWildlifePrompt(hz.wildlifePrompt);
           }
-          this.hud.setBargePrompt(this.barge?.getPrompt(tel.position.x, tel.position.z) ?? null);
-        } else this.hud.setBargePrompt(null);
+        }
 
         this.coordinator.update(dt, tel.position.x, tel.position.z, tel.speedMps);
         this.hudAccum += dt;

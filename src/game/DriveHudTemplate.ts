@@ -19,7 +19,7 @@ export const DRIVE_HUD_HTML = `
       <span class="k">Grip</span><div class="stat-bar"><div class="stat-fill" id="stat-grip"></div></div>
       <span class="k">Cargo</span><div class="stat-bar"><div class="stat-fill cargo" id="stat-cargo"></div></div>
     </div>
-    <div class="hud-hint drive-hint-desktop">WASD: Drive · Space: Brake · H: Horn · F: Barge · R: Recover · M: Mute</div>
+    <div class="hud-hint drive-hint-desktop">WASD: Drive · Space: Brake · H: Horn · R: Recover · M: Mute · Esc: Pause</div>
   </div>
 
   <div class="hud-panel delivery-top-center hidden" id="delivery-bar">
@@ -73,7 +73,6 @@ export const DRIVE_HUD_HTML = `
   <div class="mist-overlay hidden" id="mist-overlay"></div>
   <div class="trail-toast hidden" id="trail-toast"></div>
   <div class="wildlife-prompt hidden" id="wildlife-prompt"></div>
-  <div class="barge-prompt hidden" id="barge-prompt"></div>
   <div class="drive-toast hidden" id="drive-toast"></div>
   <div class="touch-layer" id="touch-layer"></div>
   <div class="loading-banner" id="d-loading">Initializing physics...</div>
