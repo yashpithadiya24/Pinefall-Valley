@@ -30,38 +30,18 @@ function formatTimer(sec: number): string {
 export class DriveHud {
   readonly touchContainer: HTMLDivElement;
   private readonly pillButtons = new Map<VehicleId, HTMLButtonElement>();
-  private readonly powerFill: HTMLDivElement;
-  private readonly gripFill: HTMLDivElement;
-  private readonly cargoFill: HTMLDivElement;
-  private readonly catEl: HTMLSpanElement;
-  private readonly speedEl: HTMLSpanElement;
-  private readonly routeEl: HTMLSpanElement;
-  private readonly hornBtn: HTMLButtonElement;
-  private readonly perfBtn: HTMLButtonElement;
-  private readonly muteBtn: HTMLButtonElement;
-  private readonly pauseOverlay: HTMLDivElement;
-  private readonly basecampBtn: HTMLButtonElement;
-  private readonly progPanel: HTMLDivElement;
-  private readonly progTitleEl: HTMLSpanElement;
-  private readonly progTimerEl: HTMLSpanElement;
-  private readonly progFillEl: HTMLDivElement;
-  private readonly truckMarkerEl: HTMLDivElement;
-  private readonly cargoBoxEl: HTMLDivElement;
-  private readonly coinsEl: HTMLSpanElement;
-  private readonly timberEl: HTMLSpanElement;
-  private readonly fpsEl: HTMLSpanElement;
-  private readonly callsEl: HTMLSpanElement;
-  private readonly trisEl: HTMLSpanElement;
-  private readonly loadingEl: HTMLDivElement;
-  private readonly toastEl: HTMLDivElement;
-  private readonly trailToastEl: HTMLDivElement;
-  private readonly wildlifeEl: HTMLDivElement;
-  private readonly mistEl: HTMLDivElement;
-  private liteMode = false;
-  private hornTimeout = 0;
-  private toastTimeout = 0;
-  private trailToastTimeout = 0;
-  private wobbleTimeout = 0;
+  private readonly powerFill: HTMLDivElement; private readonly gripFill: HTMLDivElement; private readonly cargoFill: HTMLDivElement;
+  private readonly catEl: HTMLSpanElement; private readonly speedEl: HTMLSpanElement; private readonly routeEl: HTMLSpanElement;
+  private readonly hornBtn: HTMLButtonElement; private readonly perfBtn: HTMLButtonElement; private readonly muteBtn: HTMLButtonElement;
+  private readonly pauseOverlay: HTMLDivElement; private readonly basecampBtn: HTMLButtonElement;
+  private readonly progPanel: HTMLDivElement; private readonly progTitleEl: HTMLSpanElement; private readonly progTimerEl: HTMLSpanElement;
+  private readonly progFillEl: HTMLDivElement; private readonly truckMarkerEl: HTMLDivElement; private readonly cargoBoxEl: HTMLDivElement;
+  private readonly compassPillEl: HTMLDivElement; private readonly compassArrowEl: HTMLSpanElement; private readonly compassTextEl: HTMLSpanElement;
+  private readonly coinsEl: HTMLSpanElement; private readonly timberEl: HTMLSpanElement;
+  private readonly fpsEl: HTMLSpanElement; private readonly callsEl: HTMLSpanElement; private readonly trisEl: HTMLSpanElement;
+  private readonly loadingEl: HTMLDivElement; private readonly toastEl: HTMLDivElement; private readonly trailToastEl: HTMLDivElement;
+  private readonly wildlifeEl: HTMLDivElement; private readonly mistEl: HTMLDivElement;
+  private liteMode = false; private hornTimeout = 0; private toastTimeout = 0; private trailToastTimeout = 0; private wobbleTimeout = 0;
 
   constructor(root: HTMLElement, cb: DriveHudCallbacks) {
     root.innerHTML = DRIVE_HUD_HTML;
@@ -83,6 +63,9 @@ export class DriveHud {
     this.progFillEl = root.querySelector("#prog-fill")!;
     this.truckMarkerEl = root.querySelector("#truck-marker")!;
     this.cargoBoxEl = root.querySelector("#cargo-box")!;
+    this.compassPillEl = root.querySelector("#compass-pill")!;
+    this.compassArrowEl = root.querySelector("#compass-arrow")!;
+    this.compassTextEl = root.querySelector("#compass-text")!;
     this.coinsEl = root.querySelector("#w-coins")!;
     this.timberEl = root.querySelector("#w-timber")!;
     this.fpsEl = root.querySelector("#d-fps")!;
@@ -131,6 +114,20 @@ export class DriveHud {
 
   setPaused(paused: boolean): void {
     this.pauseOverlay.classList.toggle("hidden", !paused);
+  }
+
+  setVehicleUnlocks(map: Record<VehicleId, boolean>): void {
+    for (const [id, btn] of this.pillButtons) {
+      btn.classList.toggle("locked", !map[id]);
+    }
+  }
+
+  setCompass(angleRad: number | null, label: string, distM: number): void {
+    this.compassPillEl.classList.toggle("hidden", angleRad === null);
+    if (angleRad === null) return;
+    const deg = (angleRad * 180) / Math.PI;
+    this.compassArrowEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    this.compassTextEl.textContent = `${label.toUpperCase()} · ${Math.max(0, Math.round(distM))} m`;
   }
 
   setActiveVehicle(id: VehicleId): void {

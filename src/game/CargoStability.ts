@@ -66,6 +66,22 @@ export class CargoStabilitySim {
   intact = 0;
   wobbleTimer = 0;
   damageCooldown = 0;
+  private graceSec = WOBBLE_GRACE_SEC;
+  private shockTolerance = 1.0;
+
+  setStrapsUpgrade(level: number): void {
+    const lvl = Math.max(0, Math.min(3, Math.round(level)));
+    this.graceSec = WOBBLE_GRACE_SEC + lvl * 0.08;
+    this.shockTolerance = 1 + lvl * 0.14;
+  }
+
+  getGraceSec(): number {
+    return this.graceSec;
+  }
+
+  getShockTolerance(): number {
+    return this.shockTolerance;
+  }
 
   reset(totalUnits: number): void {
     this.total = Math.max(0, totalUnits);
@@ -84,7 +100,7 @@ export class CargoStabilitySim {
     const longScore = Math.abs(sample.longAccel) / 14.0;
     const vertScore = Math.abs(sample.verticalAccel) / 15.0;
     const rollScore = Math.abs(sample.rollDeg) / 26.0;
-    const shockIntensity = Math.max(latScore, longScore, vertScore, rollScore);
+    const shockIntensity = Math.max(latScore, longScore, vertScore, rollScore) / this.shockTolerance;
 
     if (sample.isFlipped && this.damageCooldown <= 0) {
       this.intact = Math.max(0, this.intact - 1);
@@ -95,8 +111,8 @@ export class CargoStabilitySim {
 
     if (shockIntensity >= 1.0 && this.damageCooldown <= 0) {
       this.wobbleTimer += dt;
-      const graceRatio = Math.min(1, this.wobbleTimer / WOBBLE_GRACE_SEC);
-      if (this.wobbleTimer >= WOBBLE_GRACE_SEC) {
+      const graceRatio = Math.min(1, this.wobbleTimer / this.graceSec);
+      if (this.wobbleTimer >= this.graceSec) {
         this.intact = Math.max(0, this.intact - 1);
         this.wobbleTimer = 0;
         this.damageCooldown = DAMAGE_COOLDOWN_SEC;
@@ -105,8 +121,8 @@ export class CargoStabilitySim {
       return { shockIntensity, wobbling: true, graceRatio, damaged: false };
     }
 
-    // Player eased off before 0.22 s elapsed -> recover cargo cleanly with 0 loss.
+    // Player eased off before graceSec elapsed -> recover cargo cleanly with 0 loss.
     this.wobbleTimer = Math.max(0, this.wobbleTimer - dt * 2.4);
-    return { shockIntensity, wobbling: false, graceRatio: this.wobbleTimer / WOBBLE_GRACE_SEC, damaged: false };
+    return { shockIntensity, wobbling: false, graceRatio: this.wobbleTimer / this.graceSec, damaged: false };
   }
 }

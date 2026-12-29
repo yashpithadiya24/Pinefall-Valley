@@ -1,12 +1,17 @@
-import type * as THREE from "three";
+import * as THREE from "three";
+import type { OutpostPlacement } from "../map/ValleyTypes.ts";
 import type { BargeFerry } from "./BargeFerry.ts";
 import type { CargoManager } from "./CargoManager.ts";
 import type { DriveHud } from "./DriveHud.ts";
-import type { DriveInput, VehicleController } from "../physics/VehicleController.ts";
+import { computeCompassHeading, type DriveJuice } from "./DriveJuice.ts";
+import { VEHICLE_WORLD_SCALE, type VehicleConfig } from "./VehicleConfigs.ts";
+import type { DriveInput, VehicleController, VehicleTelemetry } from "../physics/VehicleController.ts";
 import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
 import { updateFoliageCulling } from "../viewer/InstancedPropBuilder.ts";
 import type { LightingRig } from "../viewer/LightingRig.ts";
 import type { LoadedValley } from "../viewer/ValleySceneLoader.ts";
+
+const _fwd = new THREE.Vector3();
 
 export function applyPerfLiteSettings(
   renderer: THREE.WebGLRenderer,
@@ -45,4 +50,31 @@ export function stepVehicleAndBarge(
     if (!open) cargo.update(subDt, vehicle.getTelemetry());
   });
   vehicle.syncVisuals(physics.getInterpolationAlpha());
+}
+
+export function updateJuiceAndCompass(
+  dt: number,
+  juice: DriveJuice | null,
+  hud: DriveHud,
+  iPos: THREE.Vector3,
+  iQuat: THREE.Quaternion,
+  tel: VehicleTelemetry,
+  cfg: VehicleConfig,
+  target: OutpostPlacement | null,
+  inSpray: boolean,
+  isDeliveryActive: boolean,
+): void {
+  if (juice) {
+    const halfTrack = cfg.lowerCollider.halfX * 0.92 * VEHICLE_WORLD_SCALE;
+    const rearOff = (cfg.lowerCollider.halfZ + 0.25) * VEHICLE_WORLD_SCALE;
+    juice.update(dt, iPos, iQuat, tel.speedKmh, tel.groundedWheels, tel.inMud, inSpray, halfTrack, rearOff);
+  }
+  if (isDeliveryActive && target) {
+    _fwd.set(0, 0, 1).applyQuaternion(iQuat);
+    const dx = target.x - iPos.x;
+    const dz = target.z - iPos.z;
+    hud.setCompass(computeCompassHeading(_fwd.x, _fwd.z, dx, dz), target.label, Math.hypot(dx, dz));
+  } else {
+    hud.setCompass(null, "", 0);
+  }
 }

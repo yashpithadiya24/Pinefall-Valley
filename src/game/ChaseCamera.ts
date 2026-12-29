@@ -10,20 +10,33 @@ export interface ChaseCameraTarget {
 const BASE_FOV = 48;
 const MAX_FOV_BOOST = 9;
 const MIN_TERRAIN_CLEARANCE = 1.45;
+const SHAKE_DURATION_SEC = 0.25;
 
 export class ChaseCamera {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly groundSampler: (x: number, z: number) => number;
   private readonly _fwd = new THREE.Vector3();
+  private readonly _right = new THREE.Vector3();
   private readonly _desiredPos = new THREE.Vector3();
   private readonly _desiredLook = new THREE.Vector3();
   private readonly _smoothLook = new THREE.Vector3();
   private smoothedYaw = Math.PI;
+  private shakeIntensity = 0;
+  private shakeTimer = 0;
+  private shakePhase = 0;
   private initialized = false;
 
   constructor(camera: THREE.PerspectiveCamera, groundSampler: (x: number, z: number) => number) {
     this.camera = camera;
     this.groundSampler = groundSampler;
+  }
+
+  addShake(amount: number): void {
+    const next = Math.min(0.45, Math.max(0, amount));
+    if (next >= this.shakeIntensity * (this.shakeTimer / SHAKE_DURATION_SEC)) {
+      this.shakeIntensity = next;
+    }
+    this.shakeTimer = SHAKE_DURATION_SEC;
   }
 
   snap(target: ChaseCameraTarget, cfg: VehicleConfig): void {
@@ -65,6 +78,17 @@ export class ChaseCamera {
     const lookAlpha = 1 - Math.exp(-dt * 9.0);
     this._smoothLook.lerp(this._desiredLook, lookAlpha);
     this.camera.lookAt(this._smoothLook);
+
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      this.shakePhase += dt * 42;
+      const ratio = this.shakeTimer / SHAKE_DURATION_SEC;
+      const amp = this.shakeIntensity * ratio * ratio;
+      this._right.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      this.camera.position.addScaledVector(this._right, Math.sin(this.shakePhase * 1.3) * amp);
+      this.camera.position.y += Math.cos(this.shakePhase * 1.9) * amp * 0.72;
+      this.camera.lookAt(this._smoothLook);
+    }
 
     const speedFrac = Math.min(1, Math.abs(target.speedMps) / cfg.maxSpeedMps);
     const targetFov = BASE_FOV + speedFrac * speedFrac * MAX_FOV_BOOST;

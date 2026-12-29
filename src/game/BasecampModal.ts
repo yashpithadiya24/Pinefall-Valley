@@ -1,19 +1,17 @@
 import type { ContractId, VehicleId } from "../core/EventBus.ts";
 import type { ValleyLayout } from "../map/ValleyTypes.ts";
-import { CONTRACT_ORDER, DELIVERY_CONTRACTS } from "./Contracts.ts";
+import { renderBasecampHtml, renderSummaryHtml } from "./BasecampModalHtml.ts";
+import { DELIVERY_CONTRACTS } from "./Contracts.ts";
 import type { DeliverySummary, WalletBalance } from "./DeliveryLoop.ts";
-import { renderRouteMapSvg } from "./RouteMapSvg.ts";
-import { VEHICLE_CONFIGS, VEHICLE_ORDER } from "./VehicleConfigs.ts";
+import type { ProgressionSnapshot, UpgradeKey } from "./ProgressionStore.ts";
 
 export interface ModalCallbacks {
   onStartDelivery(vehicleId: VehicleId, contractId: ContractId): void;
+  onUnlockVehicle(vehicleId: VehicleId): void;
+  onBuyUpgrade(key: UpgradeKey): void;
+  onToggleSandboxUnlock(enabled: boolean): void;
   onChooseReturn(loadSalvage: boolean): void;
   onNextDelivery(): void;
-}
-
-function formatTime(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export class BasecampModal {
@@ -23,6 +21,16 @@ export class BasecampModal {
   private selectedVehicle: VehicleId = "trail_pickup";
   private selectedContract: ContractId = "river_station";
   private wallet: WalletBalance = { coins: 0, timber: 0 };
+  private prog: ProgressionSnapshot = {
+    unlockedVehicles: ["trail_pickup"],
+    sandboxUnlockAll: false,
+    upgrades: { mudTires: 0, cargoStraps: 0, turboLowGear: 0 },
+    contractRecords: {
+      river_station: { stars: 0, bestTimeSec: null },
+      pine_ridge: { stars: 0, bestTimeSec: null },
+      summit_camp: { stars: 0, bestTimeSec: null },
+    },
+  };
 
   constructor(parent: HTMLElement, cb: ModalCallbacks) {
     this.cb = cb;
@@ -35,12 +43,26 @@ export class BasecampModal {
     this.layout = layout;
   }
 
-  showBasecamp(vehicleId: VehicleId, contractId: ContractId, wallet: WalletBalance): void {
+  showBasecamp(
+    vehicleId: VehicleId,
+    contractId: ContractId,
+    wallet: WalletBalance,
+    prog: ProgressionSnapshot,
+  ): void {
     this.selectedVehicle = vehicleId;
     this.selectedContract = contractId;
     this.wallet = wallet;
+    this.prog = prog;
     this.renderBasecamp();
     this.host.classList.remove("hidden");
+  }
+
+  refreshProgression(wallet: WalletBalance, prog: ProgressionSnapshot): void {
+    this.wallet = wallet;
+    this.prog = prog;
+    if (this.isOpen() && this.host.querySelector(".basecamp-card")) {
+      this.renderBasecamp();
+    }
   }
 
   showUnloadChoice(contractId: ContractId, intact: number, total: number): void {
@@ -54,11 +76,11 @@ export class BasecampModal {
         <h2>Cargo Unloaded — ${pct}% Intact</h2>
         <p class="modal-sub">Choose your return haul back to Basecamp:</p>
         <div class="choice-stack">
-          <button class="btn choice-btn primary" id="btn-salvage">
+          <button class="btn choice-btn primary" id="btn-salvage" type="button">
             <strong>Load Return Salvage (+40% Bonus)</strong>
             <span>Carry salvage crates back · Up to ${bonusCoins} Coins / ${bonusTimber} Timber</span>
           </button>
-          <button class="btn choice-btn" id="btn-light">
+          <button class="btn choice-btn" id="btn-light" type="button">
             <strong>Return Light (Standard Payout)</strong>
             <span>Empty bed, faster climb · Up to ${c.rewardCoins} Coins / ${c.rewardTimber} Timber</span>
           </button>
@@ -76,24 +98,9 @@ export class BasecampModal {
     this.host.classList.remove("hidden");
   }
 
-  showSummary(summary: DeliverySummary, wallet: WalletBalance): void {
-    this.host.innerHTML = `
-      <div class="parchment-card compact-card">
-        <div class="modal-kicker">${summary.salvage ? "Return Salvage Complete" : "Delivery Complete"}</div>
-        <h2>${summary.outpostLabel} Round Trip</h2>
-        <div class="summary-grid">
-          <div class="sum-stat"><span class="k">Coins Earned</span><span class="v gold">+${summary.coinsEarned}</span></div>
-          <div class="sum-stat"><span class="k">Timber Earned</span><span class="v pine">+${summary.timberEarned}</span></div>
-          <div class="sum-stat"><span class="k">Cargo Intact</span><span class="v">${summary.intactPct}%</span></div>
-          <div class="sum-stat"><span class="k">Elapsed Time</span><span class="v">${formatTime(summary.elapsedSec)}</span></div>
-        </div>
-        <div class="modal-wallet-note">Total Balance: <strong>${wallet.coins} Coins</strong> · <strong>${wallet.timber} Timber</strong></div>
-        <button class="btn play-cta" id="btn-next-delivery">NEXT DELIVERY</button>
-      </div>
-    `;
-    this.host.querySelector("#btn-next-delivery")?.addEventListener("click", () => {
-      this.cb.onNextDelivery();
-    });
+  showSummary(summary: DeliverySummary, wallet: WalletBalance, stars: number, bestTimeSec: number | null): void {
+    this.host.innerHTML = renderSummaryHtml(summary, wallet, stars, bestTimeSec);
+    this.host.querySelector("#btn-next-delivery")?.addEventListener("click", () => this.cb.onNextDelivery());
     this.host.classList.remove("hidden");
   }
 
@@ -106,75 +113,14 @@ export class BasecampModal {
   }
 
   private renderBasecamp(): void {
-    const vehCards = VEHICLE_ORDER.map((id) => {
-      const cfg = VEHICLE_CONFIGS[id];
-      const active = id === this.selectedVehicle ? " selected" : "";
-      return `
-        <button class="veh-card${active}" data-vehicle="${id}">
-          <div class="veh-card-head">
-            <span class="veh-card-name">${cfg.label}</span>
-            <span class="veh-card-cat">${cfg.category}</span>
-          </div>
-          <div class="veh-stats">
-            <span class="k">Power</span><div class="stat-bar"><div class="stat-fill power" style="width:${cfg.stats.power * 10}%"></div></div>
-            <span class="k">Grip</span><div class="stat-bar"><div class="stat-fill" style="width:${cfg.stats.grip * 10}%"></div></div>
-            <span class="k">Cargo</span><div class="stat-bar"><div class="stat-fill cargo" style="width:${cfg.stats.cargo * 10}%"></div></div>
-          </div>
-          <div class="veh-card-meta">${Math.round(cfg.maxSpeedMps * 3.6)} km/h · ${cfg.wheels.length}WD</div>
-        </button>
-      `;
-    }).join("");
+    this.host.innerHTML = renderBasecampHtml(this.layout, this.selectedVehicle, this.selectedContract, this.prog, this.wallet);
 
-    const contractCards = CONTRACT_ORDER.map((id) => {
-      const c = DELIVERY_CONTRACTS[id];
-      const active = id === this.selectedContract ? " selected" : "";
-      return `
-        <button class="contract-card${active}" data-contract="${id}">
-          <div class="contract-head">
-            <strong>${c.label}</strong>
-            <span class="badge">${c.lengthLabel} · ${c.difficulty}</span>
-          </div>
-          <div class="contract-routes">${c.routesSummary}</div>
-          <div class="contract-reward">${c.rewardCoins} Coins · ${c.rewardTimber} Timber</div>
-        </button>
-      `;
-    }).join("");
-
-    const mapHtml = this.layout ? renderRouteMapSvg(this.layout, this.selectedContract) : "";
-
-    this.host.innerHTML = `
-      <div class="parchment-card basecamp-card">
-        <div class="basecamp-header">
-          <div>
-            <div class="modal-kicker">Basecamp Outpost — Vehicle Select</div>
-            <h2>Pinefall Valley Dispatch</h2>
-          </div>
-          <div class="wallet-pill">
-            <span class="gold">${this.wallet.coins} Coins</span>
-            <span class="sep">·</span>
-            <span class="pine">${this.wallet.timber} Timber</span>
-          </div>
-        </div>
-        <div class="basecamp-body">
-          <div class="basecamp-col">
-            <div class="section-label">1. Select Hero Vehicle</div>
-            <div class="veh-card-grid">${vehCards}</div>
-          </div>
-          <div class="basecamp-col">
-            <div class="section-label">2. Wilderness Route Map</div>
-            <div class="route-picker-row">
-              ${mapHtml}
-              <div class="contract-list">${contractCards}</div>
-            </div>
-          </div>
-        </div>
-        <div class="basecamp-footer">
-          <span class="legend-note"><i class="leg-safe"></i> Safe Road &nbsp; <i class="leg-risk"></i> Shortcut Hazard</span>
-          <button class="btn play-cta" id="btn-play-delivery">PLAY</button>
-        </div>
-      </div>
-    `;
-
+    this.host.querySelectorAll<HTMLElement>("[data-unlock]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.cb.onUnlockVehicle(el.dataset.unlock as VehicleId);
+      });
+    });
     this.host.querySelectorAll<HTMLElement>("[data-vehicle]").forEach((el) => {
       el.addEventListener("click", () => {
         this.selectedVehicle = el.dataset.vehicle as VehicleId;
@@ -187,7 +133,14 @@ export class BasecampModal {
         this.renderBasecamp();
       });
     });
+    this.host.querySelectorAll<HTMLElement>("[data-upgrade]").forEach((el) => {
+      el.addEventListener("click", () => this.cb.onBuyUpgrade(el.dataset.upgrade as UpgradeKey));
+    });
+    this.host.querySelector<HTMLInputElement>("#chk-sandbox-unlock")?.addEventListener("change", (e) => {
+      this.cb.onToggleSandboxUnlock((e.target as HTMLInputElement).checked);
+    });
     this.host.querySelector("#btn-play-delivery")?.addEventListener("click", () => {
+      if (!this.prog.sandboxUnlockAll && !this.prog.unlockedVehicles.includes(this.selectedVehicle)) return;
       this.hide();
       this.cb.onStartDelivery(this.selectedVehicle, this.selectedContract);
     });

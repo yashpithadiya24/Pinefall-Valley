@@ -46,6 +46,7 @@ export class VehicleController {
   private readonly _euler = new THREE.Euler();
   private throttleSmoothed = 0; private steerSmoothed = 0; private lastGrounded = 0; private flippedTimer = 0;
   private cargoLoadMult = 1.0; private hazardMudDragExtra = 0; private hazardGripMult = 1.0;
+  private mudDragReduction = 0; private wetGripBonus = 1.0; private uphillTorqueMult = 1.0; private topSpeedMult = 1.0;
   private latAccel = 0; private longAccel = 0; private vertAccel = 0; private disposed = false;
 
   constructor(physics: PhysicsWorld, config: VehicleConfig, spawnPos: { x: number; y: number; z: number }, spawnYaw: number, modelRoot: THREE.Group | null = null) {
@@ -106,6 +107,11 @@ export class VehicleController {
     this.hazardMudDragExtra = Math.max(0, Math.min(0.45, mudDragExtra));
     this.hazardGripMult = Math.max(0.5, Math.min(1.0, gripMultiplier));
   }
+  setUpgradeLevels(mudTires: number, turboLowGear: number): void {
+    const mt = Math.max(0, Math.min(3, Math.round(mudTires))); const tg = Math.max(0, Math.min(3, Math.round(turboLowGear)));
+    this.mudDragReduction = 0.15 * mt; this.wetGripBonus = 1 + 0.08 * mt;
+    this.uphillTorqueMult = 1 + 0.12 * tg; this.topSpeedMult = 1 + 0.07 * tg;
+  }
   applyBumpJolt(strength: number): void {
     const lv = this.chassis.linvel();
     this.chassis.setLinvel({ x: lv.x, y: lv.y + 0.55 * strength, z: lv.z }, true);
@@ -128,41 +134,30 @@ export class VehicleController {
     const pitchDeg = (Math.asin(THREE.MathUtils.clamp(this._fwd.y, -1, 1)) * 180) / Math.PI;
 
     // 1. Anti-jerk throttle ramping & speed-sensitive steering
-    const rampRate =
-      Math.abs(input.throttle) > Math.abs(this.throttleSmoothed) &&
-      Math.sign(input.throttle) === Math.sign(this.throttleSmoothed || input.throttle)
-        ? cfg.throttleRampUp
-        : cfg.throttleRampDown;
+    const rampRate = Math.abs(input.throttle) > Math.abs(this.throttleSmoothed) && Math.sign(input.throttle) === Math.sign(this.throttleSmoothed || input.throttle) ? cfg.throttleRampUp : cfg.throttleRampDown;
     this.throttleSmoothed = moveTowards(this.throttleSmoothed, input.throttle, rampRate * dt);
-    const speedFrac = Math.min(1, absSpeed / cfg.maxSpeedMps);
-    const targetSteer = input.steer * cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor));
-    this.steerSmoothed = moveTowards(this.steerSmoothed, targetSteer, 2.8 * dt);
+    const speedFrac = Math.min(1, absSpeed / (cfg.maxSpeedMps * this.topSpeedMult));
+    this.steerSmoothed = moveTowards(this.steerSmoothed, input.steer * cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor)), 2.8 * dt);
 
     // 2. Full low-gear uphill torque + smooth speed-proportional governor near top speed
     const uphillT = THREE.MathUtils.clamp((pitchDeg - 3.0) / 10.0, 0, 1);
-    const mudDrag = inMud ? Math.max(0.35, cfg.mudDragMultiplier * (1 - this.hazardMudDragExtra)) : 1.0;
-    const baseTargetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult);
-    const targetSpeed = baseTargetSpeed * mudDrag;
-    const wantFwd = this.throttleSmoothed > 0.04;
-    const wantRev = this.throttleSmoothed < -0.04;
-    let engine = 0;
-    let brake = 0;
+    const rawMud = inMud ? Math.max(0.35, cfg.mudDragMultiplier * (1 - this.hazardMudDragExtra)) : 1.0;
+    const mudDrag = inMud ? Math.min(1.0, 1 - (1 - rawMud) * (1 - this.mudDragReduction)) : 1.0;
+    const targetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult) * this.topSpeedMult * mudDrag;
+    const wantFwd = this.throttleSmoothed > 0.04; const wantRev = this.throttleSmoothed < -0.04;
+    let engine = 0; let brake = 0;
     if (input.handbrake) brake = cfg.handbrakeForce;
     else if ((wantFwd && speed < -0.6) || (wantRev && speed > 0.6)) brake = cfg.maxBrakeForce * 1.15;
     else if (wantFwd) {
-      // Never cut torque at low speeds! Taper smoothly only within top 1.8 m/s of targetSpeed.
-      const overspeed = speed - (targetSpeed - 1.8);
-      const gov = overspeed <= 0 ? 1.0 : Math.max(0, 1 - overspeed / 1.8);
-      const lowGearBoost = 1.0 + uphillT * 0.25;
+      const gov = speed - (targetSpeed - 1.8) <= 0 ? 1.0 : Math.max(0, 1 - (speed - (targetSpeed - 1.8)) / 1.8);
+      const lowGearBoost = (1.0 + uphillT * 0.25) * THREE.MathUtils.lerp(1.0, this.uphillTorqueMult, uphillT);
       engine = cfg.maxEngineForce * this.throttleSmoothed * gov * lowGearBoost * (inMud ? Math.max(0.72, mudDrag) : 1.0);
     } else if (wantRev) {
-      const gov = Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.4));
-      engine = cfg.reverseEngineForce * this.throttleSmoothed * gov;
-    } else {
-      brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
-    }
+      engine = cfg.reverseEngineForce * this.throttleSmoothed * Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.4));
+    } else brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
 
-    const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1) * this.hazardGripMult;
+    const wet = inMud || this.hazardGripMult < 0.999;
+    const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1) * this.hazardGripMult * (wet ? this.wetGripBonus : 1);
     const count = this.controller.numWheels();
     for (let i = 0; i < count; i++) {
       const w = cfg.wheels[i];

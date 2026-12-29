@@ -4,8 +4,8 @@ import "./game/drive.css";
 import "./game/delivery.css";
 import { EventBus, type AppMode } from "./core/EventBus.ts";
 import { DriveApp } from "./game/DriveApp.ts";
+import { LoadingOverlay } from "./game/LoadingOverlay.ts";
 import { ValleySceneLoader } from "./viewer/ValleySceneLoader.ts";
-import { ViewerApp } from "./viewer/ViewerApp.ts";
 
 const canvas = document.getElementById("viewer-canvas") as HTMLCanvasElement | null;
 const hudRoot = document.getElementById("hud-root");
@@ -26,9 +26,19 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const loader = new ValleySceneLoader();
 const bus = new EventBus();
 let activeApp: { dispose(): void } | null = null;
+let splash: LoadingOverlay | null = null;
+let mountSeq = 0;
 
-function mountMode(mode: AppMode): void {
+function dismissSplash(): void {
+  splash?.dismiss();
+  splash = null;
+}
+
+async function mountMode(mode: AppMode): Promise<void> {
+  const seq = ++mountSeq;
   activeApp?.dispose();
+  activeApp = null;
+  dismissSplash();
   hudRoot!.innerHTML = "";
   const url = new URL(window.location.href);
   if (mode === "viewer") url.searchParams.set("mode", "viewer");
@@ -36,17 +46,27 @@ function mountMode(mode: AppMode): void {
   window.history.replaceState(null, "", url.toString());
 
   if (mode === "viewer") {
+    const { ViewerApp } = await import("./viewer/ViewerApp.ts");
+    if (seq !== mountSeq) return;
     activeApp = new ViewerApp(canvas!, hudRoot!, {
       renderer,
       loader,
       onOpenDrive: () => bus.emit("mode:changed", { mode: "drive" }),
     });
   } else {
-    activeApp = new DriveApp(hudRoot!, { renderer, loader, bus });
+    splash = new LoadingOverlay(document.body);
+    activeApp = new DriveApp(hudRoot!, {
+      renderer,
+      loader,
+      bus,
+      onLoadProgress: (pct, msg) => splash?.setProgress(pct, msg),
+      onLoadReady: () => dismissSplash(),
+      onLoadError: (msg) => splash?.setError(msg),
+    });
   }
 }
 
-bus.on("mode:changed", ({ mode }) => mountMode(mode));
+bus.on("mode:changed", ({ mode }) => void mountMode(mode));
 
 const initialMode: AppMode = new URLSearchParams(window.location.search).get("mode") === "viewer" ? "viewer" : "drive";
-mountMode(initialMode);
+void mountMode(initialMode);

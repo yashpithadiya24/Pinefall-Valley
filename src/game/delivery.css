@@ -308,7 +308,7 @@
 
 .trail-toast {
   position: fixed;
-  top: 72px;
+  top: 98px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(44, 38, 32, 0.88);
@@ -322,6 +322,113 @@
   pointer-events: none;
   z-index: 12;
 }
+
+.compass-pill {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: var(--parchment-strong);
+  border: 1.25px solid rgba(94, 76, 54, 0.34);
+  box-shadow: var(--shadow);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 11;
+}
+
+.compass-arrow {
+  display: inline-block;
+  color: var(--accent-warm);
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.06s linear;
+}
+
+.veh-pill.locked { opacity: 0.52; border-style: dashed; }
+.veh-card.locked { opacity: 0.86; border-style: dashed; background: rgba(245, 238, 224, 0.78); }
+.veh-lock-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 6px; }
+.veh-price { font-size: 10.5px; font-weight: 800; color: var(--accent-warm); }
+.unlock-btn {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 850;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--accent-warm);
+  color: #fffdf7;
+  cursor: pointer;
+}
+.unlock-btn.disabled { background: rgba(44, 38, 32, 0.25); color: rgba(255, 255, 255, 0.85); }
+
+.contract-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.contract-record { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); font-weight: 700; }
+.star-row { display: inline-flex; gap: 1px; letter-spacing: 0; }
+.star { color: rgba(44, 38, 32, 0.2); font-size: 12px; }
+.star.lit { color: #d99518; }
+.summary-stars { font-size: 26px; margin: 4px 0 2px; }
+.summary-stars .star { font-size: 26px; }
+
+.garage-section { margin-top: 10px; }
+.upg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+@media (max-width: 740px) { .upg-grid { grid-template-columns: 1fr; } }
+.upg-card {
+  background: rgba(255, 252, 245, 0.86);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.upg-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 4px; }
+.upg-pips { display: inline-flex; gap: 2px; }
+.upg-pip { width: 7px; height: 7px; border-radius: 50%; background: rgba(44, 38, 32, 0.16); display: inline-block; }
+.upg-pip.on { background: var(--accent); }
+.upg-effect { font-size: 9.5px; color: var(--muted); line-height: 1.2; flex: 1; }
+.upg-btn { margin-top: 2px; font-size: 10.5px; font-weight: 800; padding: 3px 6px; }
+.upg-btn:disabled { opacity: 0.45; cursor: default; }
+.upg-btn.maxed { background: rgba(61, 111, 68, 0.14); color: var(--accent); }
+
+.footer-left { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.sandbox-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.play-cta:disabled { opacity: 0.48; cursor: not-allowed; }
+
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #efe5cf 0%, #e4d5b6 55%, #d6e1d3 100%);
+  transition: opacity 0.42s ease;
+}
+.boot-splash.fade-out { opacity: 0; pointer-events: none; }
+.boot-splash-card {
+  width: min(390px, 88vw);
+  text-align: center;
+  padding: 26px 28px;
+  border-radius: 18px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 1.5px solid rgba(94, 76, 54, 0.34);
+  box-shadow: 0 20px 50px rgba(34, 26, 18, 0.18);
+  color: var(--ink);
+}
+.boot-title { margin: 4px 0; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: #2b3d28; }
+.boot-sub { margin: 0 0 18px; font-size: 12px; color: var(--muted); font-weight: 650; }
+.boot-progress-track { height: 9px; border-radius: 99px; background: rgba(44, 38, 32, 0.12); overflow: hidden; }
+.boot-progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3d6f44, #c98a2c); transition: width 0.28s ease; }
+.boot-status { margin-top: 10px; font-size: 11.5px; font-weight: 750; color: var(--muted); }
+.boot-error { color: #a12c1d; }
 
 .wildlife-prompt {
   position: fixed;

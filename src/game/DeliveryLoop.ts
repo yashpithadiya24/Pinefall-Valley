@@ -75,22 +75,12 @@ export class DeliveryLoop {
     try {
       const raw = this.storage?.getItem(STORAGE_KEY);
       if (!raw) return { coins: 0, timber: 0 };
-      const parsed = JSON.parse(raw) as Partial<WalletBalance>;
-      return {
-        coins: Number.isFinite(parsed.coins) ? Math.max(0, Math.round(parsed.coins!)) : 0,
-        timber: Number.isFinite(parsed.timber) ? Math.max(0, Math.round(parsed.timber!)) : 0,
-      };
-    } catch {
-      return { coins: 0, timber: 0 };
-    }
+      const p = JSON.parse(raw) as Partial<WalletBalance>;
+      return { coins: Number.isFinite(p.coins) ? Math.max(0, Math.round(p.coins!)) : 0, timber: Number.isFinite(p.timber) ? Math.max(0, Math.round(p.timber!)) : 0 };
+    } catch { return { coins: 0, timber: 0 }; }
   }
-
   private saveWallet(): void {
-    try {
-      this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.wallet));
-    } catch {
-      // Storage may be blocked in private/headless contexts.
-    }
+    try { this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.wallet)); } catch { /* blocked */ }
   }
 
   getPhase(): DeliveryPhase { return this.phase; }
@@ -104,10 +94,15 @@ export class DeliveryLoop {
     this.saveWallet();
   }
 
-  resetSave(): void {
-    this.wallet = { coins: 0, timber: 0 };
+  spend(coins: number, timber = 0): boolean {
+    const c = Math.max(0, Math.round(coins)); const t = Math.max(0, Math.round(timber));
+    if (this.wallet.coins < c || this.wallet.timber < t) return false;
+    this.wallet = { coins: this.wallet.coins - c, timber: this.wallet.timber - t };
     this.saveWallet();
+    return true;
   }
+
+  resetSave(): void { this.wallet = { coins: 0, timber: 0 }; this.saveWallet(); }
 
   getTargetId(): OutpostId | null {
     if (this.phase === "OUTBOUND") return this.contractId;

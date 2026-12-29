@@ -40,6 +40,11 @@ export const DRIVE_HUD_HTML = `
     </div>
   </div>
 
+  <div class="compass-pill hidden" id="compass-pill">
+    <span class="compass-arrow" id="compass-arrow" aria-hidden="true">▲</span>
+    <span class="compass-text" id="compass-text">RIVER STATION · 0 m</span>
+  </div>
+
   <div class="hud-panel hud-top-right">
     <div class="perf-stat"><span class="label">FPS</span><span class="val" id="d-fps">--</span></div>
     <div class="perf-stat"><span class="label">Draw</span><span class="val" id="d-calls">--</span></div>
