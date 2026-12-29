@@ -117,6 +117,9 @@ export class VehicleController {
     this.chassis.setLinvel({ x: lv.x, y: lv.y + 0.55 * strength, z: lv.z }, true);
     this.vertAccel += 13.5 * strength; this.latAccel += (Math.random() < 0.5 ? -1 : 1) * 8.5 * strength;
   }
+  applyLoadImpulse(strength = 1.0): void {
+    this.chassis.applyImpulse({ x: 0, y: -this.config.massKg * 0.42 * strength, z: 0 }, true);
+  }
 
   fixedUpdate(dt: number, input: DriveInput): void {
     if (this.disposed) return;

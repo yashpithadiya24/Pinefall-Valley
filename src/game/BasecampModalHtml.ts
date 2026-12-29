@@ -1,16 +1,9 @@
-import type { ContractId, VehicleId } from "../core/EventBus.ts";
+import type { ContractId } from "../core/EventBus.ts";
+import type { ValleyLayout } from "../map/ValleyTypes.ts";
 import { CONTRACT_ORDER, DELIVERY_CONTRACTS } from "./Contracts.ts";
 import type { DeliverySummary, WalletBalance } from "./DeliveryLoop.ts";
-import {
-  UPGRADE_CONFIGS,
-  UPGRADE_KEYS,
-  VEHICLE_UNLOCK_COSTS,
-  type ProgressionSnapshot,
-  type UpgradeKey,
-} from "./ProgressionStore.ts";
+import type { ProgressionSnapshot } from "./ProgressionStore.ts";
 import { renderRouteMapSvg } from "./RouteMapSvg.ts";
-import type { ValleyLayout } from "../map/ValleyTypes.ts";
-import { VEHICLE_CONFIGS, VEHICLE_ORDER } from "./VehicleConfigs.ts";
 
 export function formatModalTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -22,61 +15,6 @@ export function renderStars(earned: number): string {
   return `<span class="star-row" aria-label="${clamped} of 3 stars">${[0, 1, 2]
     .map((i) => `<span class="star${i < clamped ? " lit" : ""}">★</span>`)
     .join("")}</span>`;
-}
-
-export function renderVehicleCardsHtml(
-  selectedVehicle: VehicleId,
-  prog: ProgressionSnapshot,
-  wallet: WalletBalance,
-): string {
-  return VEHICLE_ORDER.map((id) => {
-    const cfg = VEHICLE_CONFIGS[id];
-    const unlocked = prog.sandboxUnlockAll || prog.unlockedVehicles.includes(id);
-    const active = id === selectedVehicle ? " selected" : "";
-    const cost = VEHICLE_UNLOCK_COSTS[id];
-    const canAfford = wallet.coins >= cost.coins && wallet.timber >= cost.timber;
-    const speedKmh = Math.round(cfg.maxSpeedMps * (1 + 0.07 * prog.upgrades.turboLowGear) * 3.6);
-    const lockFooter = unlocked
-      ? `<div class="veh-card-meta">${speedKmh} km/h · ${cfg.wheels.length}WD</div>`
-      : `<div class="veh-lock-row">
-           <span class="veh-price">Locked · ${cost.coins} c · ${cost.timber} t</span>
-           <span class="unlock-btn${canAfford ? "" : " disabled"}" data-unlock="${id}">UNLOCK</span>
-         </div>`;
-
-    return `
-      <button class="veh-card${active}${unlocked ? "" : " locked"}" data-vehicle="${id}" type="button">
-        <div class="veh-card-head">
-          <span class="veh-card-name">${unlocked ? "" : "🔒 "}${cfg.label}</span>
-          <span class="veh-card-cat">${cfg.category}</span>
-        </div>
-        <div class="veh-stats">
-          <span class="k">Power</span><div class="stat-bar"><div class="stat-fill power" style="width:${cfg.stats.power * 10}%"></div></div>
-          <span class="k">Grip</span><div class="stat-bar"><div class="stat-fill" style="width:${cfg.stats.grip * 10}%"></div></div>
-          <span class="k">Cargo</span><div class="stat-bar"><div class="stat-fill cargo" style="width:${cfg.stats.cargo * 10}%"></div></div>
-        </div>
-        ${lockFooter}
-      </button>
-    `;
-  }).join("");
-}
-
-export function renderGarageUpgradesHtml(prog: ProgressionSnapshot, wallet: WalletBalance): string {
-  const items = UPGRADE_KEYS.map((key: UpgradeKey) => {
-    const cfg = UPGRADE_CONFIGS[key];
-    const lvl = prog.upgrades[key];
-    const nextCost: number | null = lvl === 3 ? null : cfg.costs[lvl];
-    const canAfford = nextCost !== null && wallet.coins >= nextCost;
-    const pips = [0, 1, 2].map((i) => `<i class="upg-pip${i < lvl ? " on" : ""}"></i>`).join("");
-    const btnLabel = nextCost === null ? "MAX" : `${nextCost} c`;
-    return `
-      <div class="upg-card">
-        <div class="upg-head"><strong>${cfg.label}</strong><span class="upg-pips">${pips}</span></div>
-        <div class="upg-effect">${cfg.effectLabel}</div>
-        <button class="btn upg-btn${nextCost === null ? " maxed" : ""}" data-upgrade="${key}" ${canAfford ? "" : "disabled"} type="button">${btnLabel}</button>
-      </div>
-    `;
-  }).join("");
-  return `<div class="garage-section"><div class="section-label">Garage Upgrades</div><div class="upg-grid">${items}</div></div>`;
 }
 
 export function renderContractsHtml(selectedContract: ContractId, prog: ProgressionSnapshot): string {
@@ -101,21 +39,21 @@ export function renderContractsHtml(selectedContract: ContractId, prog: Progress
   }).join("");
 }
 
-export function renderBasecampHtml(
+export function renderContractsModalHtml(
   layout: ValleyLayout | null,
-  selectedVehicle: VehicleId,
   selectedContract: ContractId,
   prog: ProgressionSnapshot,
   wallet: WalletBalance,
+  activeVehicleLabel: string,
 ): string {
-  const selectedUnlocked = prog.sandboxUnlockAll || prog.unlockedVehicles.includes(selectedVehicle);
   const mapHtml = layout ? renderRouteMapSvg(layout, selectedContract) : "";
   return `
-    <div class="parchment-card basecamp-card">
+    <div class="parchment-card contracts-card modal-has-close">
+      <button class="modal-close-x" id="btn-close-contracts" type="button" aria-label="Close Contracts">✕</button>
       <div class="basecamp-header">
         <div>
-          <div class="modal-kicker">Basecamp Outpost — Vehicle Select</div>
-          <h2>Pinefall Valley Dispatch</h2>
+          <div class="modal-kicker">Basecamp Dispatch · ${activeVehicleLabel}</div>
+          <h2>Delivery Contracts</h2>
         </div>
         <div class="wallet-pill">
           <span class="gold">${wallet.coins} Coins</span>
@@ -123,26 +61,16 @@ export function renderBasecampHtml(
           <span class="pine">${wallet.timber} Timber</span>
         </div>
       </div>
-      <div class="basecamp-body">
-        <div class="basecamp-col">
-          <div class="section-label">1. Select Hero Vehicle</div>
-          <div class="veh-card-grid">${renderVehicleCardsHtml(selectedVehicle, prog, wallet)}</div>
-        </div>
-        <div class="basecamp-col">
-          <div class="section-label">2. Wilderness Route Map</div>
-          <div class="route-picker-row">
-            ${mapHtml}
-            <div class="contract-list">${renderContractsHtml(selectedContract, prog)}</div>
-          </div>
-          ${renderGarageUpgradesHtml(prog, wallet)}
-        </div>
+      <div class="route-picker-row wide">
+        ${mapHtml}
+        <div class="contract-list">${renderContractsHtml(selectedContract, prog)}</div>
       </div>
       <div class="basecamp-footer">
         <div class="footer-left">
           <span class="legend-note"><i class="leg-safe"></i> Safe Road &nbsp; <i class="leg-risk"></i> Shortcut Hazard</span>
-          <label class="sandbox-toggle"><input type="checkbox" id="chk-sandbox-unlock"${prog.sandboxUnlockAll ? " checked" : ""}/> Sandbox: Unlock All</label>
+          <button class="btn" id="btn-contracts-to-garage" type="button">Open Garage</button>
         </div>
-        <button class="btn play-cta" id="btn-play-delivery" ${selectedUnlocked ? "" : "disabled"} type="button">${selectedUnlocked ? "PLAY" : "LOCKED"}</button>
+        <button class="btn play-cta" id="btn-play-delivery" type="button">PLAY</button>
       </div>
     </div>
   `;

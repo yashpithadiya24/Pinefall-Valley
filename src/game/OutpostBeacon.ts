@@ -10,6 +10,8 @@ export class OutpostBeacon {
   private readonly cranes: CraneRig[];
   private activeCrane: CraneRig | null = null;
   private craneAnimTimer = 0;
+  private craneAnimDuration = 1.5;
+  private craneTargetYaw: number | null = null;
   private time = 0;
 
   constructor(cranes: CraneRig[]) {
@@ -69,13 +71,26 @@ export class OutpostBeacon {
     let bestD = Infinity;
     for (const c of this.cranes) {
       const d = Math.hypot(c.x - outpost.x, c.z - outpost.z);
-      if (d < bestD) {
-        bestD = d;
-        best = c;
-      }
+      if (d < bestD) { bestD = d; best = c; }
     }
     this.activeCrane = best;
+    this.craneAnimDuration = 5.5;
     this.craneAnimTimer = 5.5;
+    this.craneTargetYaw = null;
+  }
+
+  slewCraneToward(x: number, z: number, durationSec = 1.4): void {
+    if (this.cranes.length === 0) return;
+    let best = this.cranes[0];
+    let bestD = Infinity;
+    for (const c of this.cranes) {
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    this.activeCrane = best;
+    this.craneAnimDuration = Math.max(0.4, durationSec);
+    this.craneAnimTimer = this.craneAnimDuration;
+    this.craneTargetYaw = Math.atan2(x - best.x, z - best.z);
   }
 
   update(dt: number): void {
@@ -90,12 +105,17 @@ export class OutpostBeacon {
 
     if (this.activeCrane && this.craneAnimTimer > 0) {
       this.craneAnimTimer = Math.max(0, this.craneAnimTimer - dt);
-      const t = (5.5 - this.craneAnimTimer);
+      const t = this.craneAnimDuration - this.craneAnimTimer;
+      const frac = Math.min(1, t / this.craneAnimDuration);
       if (this.activeCrane.turret) {
-        this.activeCrane.turret.rotation.y = this.activeCrane.baseTurretY + Math.sin(t * 1.1) * 0.55;
+        this.activeCrane.turret.rotation.y =
+          this.craneTargetYaw !== null
+            ? this.activeCrane.turret.rotation.y + (this.craneTargetYaw - this.activeCrane.turret.rotation.y) * Math.min(1, dt * 6.0)
+            : this.activeCrane.baseTurretY + Math.sin(t * 1.1) * 0.55;
       }
       if (this.activeCrane.hook) {
-        this.activeCrane.hook.position.y = this.activeCrane.baseHookY - (0.5 - 0.5 * Math.cos(t * 1.8)) * 1.15;
+        const dip = this.craneTargetYaw !== null ? Math.sin(frac * Math.PI) * 1.35 : (0.5 - 0.5 * Math.cos(t * 1.8)) * 1.15;
+        this.activeCrane.hook.position.y = this.activeCrane.baseHookY - dip;
       }
     }
   }

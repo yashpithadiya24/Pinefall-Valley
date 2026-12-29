@@ -4,11 +4,41 @@ import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
 import { batchStaticWorld } from "../viewer/InstancedPropBuilder.ts";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
+import { PAINT_SWATCHES, type PaintId } from "./PaintSwatches.ts";
 
-// Collapses all non-wheel chassis nodes into <=3 PBR-bucketed meshes and each wheel_* into 1 mesh.
+const PRIMARY_PAINT_MATERIALS = new Set(["mustard_yellow", "olive_green", "barn_red"]);
+
+function extractPaintMeshes(node: THREE.Object3D, out: THREE.Mesh[]): boolean {
+  if (!(node instanceof THREE.Mesh)) return false;
+  const mat = node.material;
+  if (!(mat instanceof THREE.MeshStandardMaterial)) return false;
+  if (!PRIMARY_PAINT_MATERIALS.has(mat.name)) return false;
+  out.push(node);
+  return true;
+}
+
+/** Applies a curated paint swatch live to the vehicle's primary body material(s) with zero .glb edits. */
+export function applyVehiclePaint(root: THREE.Group | null, paintId: PaintId): void {
+  if (!root) return;
+  const mats = root.userData.paintMaterials as THREE.MeshStandardMaterial[] | undefined;
+  if (!mats || mats.length === 0) return;
+  const swatch = PAINT_SWATCHES[paintId] ?? PAINT_SWATCHES.classic;
+  for (const mat of mats) {
+    const def = mat.userData.defaultPaintColor as THREE.Color | undefined;
+    if (swatch.hex === null) {
+      if (def) mat.color.copy(def);
+    } else {
+      mat.color.set(swatch.hex);
+    }
+    mat.needsUpdate = true;
+  }
+}
+
+// Collapses non-wheel, non-paint chassis nodes into <=3 PBR-bucketed meshes and keeps primary paint swappable.
 export async function loadVehicleMesh(
   loader: ValleySceneLoader,
   modelPath: string,
+  paintId: PaintId = "classic",
 ): Promise<THREE.Group> {
   const gltf = await loader.loadGltf(modelPath);
   const src = gltf.scene.clone(true);
@@ -23,6 +53,7 @@ export async function loadVehicleMesh(
   root.name = "hero_vehicle_batched";
 
   const wheels: THREE.Object3D[] = [];
+  const paintMeshes: THREE.Mesh[] = [];
   const bodyRaw = new THREE.Group();
   src.updateMatrixWorld(true);
   const children = [...src.children];
@@ -31,15 +62,29 @@ export async function loadVehicleMesh(
     if (ch.children.length > 0 && !(ch instanceof THREE.Mesh)) {
       for (const sub of [...ch.children]) {
         if (sub.name.startsWith("wheel_")) wheels.push(sub);
-        else bodyRaw.add(sub);
+        else if (!extractPaintMeshes(sub, paintMeshes)) bodyRaw.add(sub);
       }
     } else if (ch.name.startsWith("wheel_")) {
       wheels.push(ch);
-    } else {
+    } else if (!extractPaintMeshes(ch, paintMeshes)) {
       bodyRaw.add(ch);
     }
   }
   root.add(batchStaticWorld(bodyRaw, "vehicle_body"));
+
+  if (paintMeshes.length > 0) {
+    const sharedMat = paintMeshes[0].material as THREE.MeshStandardMaterial;
+    sharedMat.userData.defaultPaintColor = sharedMat.color.clone();
+    const paintGroup = new THREE.Group();
+    paintGroup.name = "vehicle_body_paint";
+    for (const pm of paintMeshes) {
+      pm.material = sharedMat;
+      paintGroup.add(pm);
+    }
+    root.add(paintGroup);
+    root.userData.paintMaterials = [sharedMat];
+    applyVehiclePaint(root, paintId);
+  }
 
   for (const w of wheels) {
     const pos = w.position.clone();

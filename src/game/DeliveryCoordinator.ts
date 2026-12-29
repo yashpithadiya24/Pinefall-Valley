@@ -5,7 +5,9 @@ import { BasecampModal } from "./BasecampModal.ts";
 import type { CargoManager } from "./CargoManager.ts";
 import { DeliveryLoop } from "./DeliveryLoop.ts";
 import type { DriveHud } from "./DriveHud.ts";
+import { GarageModal } from "./GarageModal.ts";
 import { OutpostBeacon } from "./OutpostBeacon.ts";
+import type { PaintId } from "./PaintSwatches.ts";
 import {
   ProgressionStore,
   UPGRADE_CONFIGS,
@@ -13,63 +15,66 @@ import {
   type UpgradeKey,
   type UpgradeLevels,
 } from "./ProgressionStore.ts";
+import { uiAudio } from "./UiAudio.ts";
 import { VEHICLE_CONFIGS } from "./VehicleConfigs.ts";
 
 export interface CoordinatorHooks {
   onStartDelivery(): void;
   onOutpostUnload?(outpostId: ContractId): void;
   onUpgradesChanged?(upgrades: UpgradeLevels): void;
+  onPaintChanged?(vehicleId: VehicleId, paintId: PaintId): void;
+  onEquipVehicle(vehicleId: VehicleId): Promise<THREE.Group | null>;
   spawnForDelivery(vehicleId: VehicleId): Promise<THREE.Group | null>;
-  getActiveVehicle(): { id: VehicleId; modelRoot: THREE.Group | null; setLoad(mult: number): void } | null;
+  getActiveVehicle(): { id: VehicleId; modelRoot: THREE.Group | null; pos: THREE.Vector3; setLoad(mult: number): void } | null;
 }
 
 export class DeliveryCoordinator {
   private readonly modal: BasecampModal;
+  private readonly garage: GarageModal;
   private readonly cargo: CargoManager;
   private readonly hud: DriveHud;
   private readonly hooks: CoordinatorHooks;
   private readonly progression = new ProgressionStore();
+  private readonly bus: EventBus;
   private loop: DeliveryLoop | null = null;
   private beacon: OutpostBeacon | null = null;
-  private loaded: LoadedValley | null = null;
-  private readonly bus: EventBus;
+  private waitingForUnloadAnim = false;
 
   constructor(bus: EventBus, hudRoot: HTMLElement, cargo: CargoManager, hud: DriveHud, hooks: CoordinatorHooks) {
-    this.bus = bus;
-    this.cargo = cargo;
-    this.hud = hud;
-    this.hooks = hooks;
+    this.bus = bus; this.cargo = cargo; this.hud = hud; this.hooks = hooks;
     this.modal = new BasecampModal(hudRoot, {
-      onStartDelivery: (vid, cid) => void this.startDelivery(vid, cid),
+      onStartDelivery: (cid) => void this.startDelivery(cid),
+      onOpenGarageFromContracts: () => this.openGarage(),
+      onCloseContracts: () => this.hud.setBasecampPillsVisible(true),
+      onChooseReturn: (salvage) => void this.chooseReturn(salvage),
+      onNextDelivery: () => this.openContracts(),
+    });
+    this.garage = new GarageModal(hudRoot, {
+      onEquipVehicle: (vid) => void this.equipVehicle(vid),
       onUnlockVehicle: (vid) => this.unlockVehicle(vid),
       onBuyUpgrade: (key) => this.buyUpgrade(key),
+      onSelectPaint: (vid, pid) => this.selectPaint(vid, pid),
       onToggleSandboxUnlock: (on) => this.setSandboxUnlock(on),
-      onChooseReturn: (salvage) => void this.chooseReturn(salvage),
-      onNextDelivery: () => this.openBasecamp(),
+      onOpenContractsFromGarage: () => this.openContracts(),
     });
   }
 
   init(scene: THREE.Scene, loaded: LoadedValley): void {
-    this.loaded = loaded;
     this.loop = new DeliveryLoop(this.bus, loaded.layout.outposts);
     this.beacon = new OutpostBeacon(loaded.cranes);
     scene.add(this.beacon.group);
     this.modal.setLayout(loaded.layout);
     this.applyUpgrades();
-    this.syncUnlockHud();
   }
 
-  isModalOpen(): boolean {
-    return this.modal.isOpen();
-  }
-
-  isVehicleUnlocked(id: VehicleId): boolean {
-    return this.progression.isVehicleUnlocked(id);
-  }
-
-  getUpgradeLevels(): UpgradeLevels {
-    return this.progression.getUpgradeLevels();
-  }
+  isModalOpen(): boolean { return this.modal.isOpen() || this.garage.isOpen(); }
+  isVehicleUnlocked(id: VehicleId): boolean { return this.progression.isVehicleUnlocked(id); }
+  getVehiclePaint(id: VehicleId): PaintId { return this.progression.getVehiclePaint(id); }
+  getUpgradeLevels(): UpgradeLevels { return this.progression.getUpgradeLevels(); }
+  getPhase() { return this.loop?.getPhase() ?? "BASECAMP"; }
+  getTargetOutpost() { return this.loop?.getTargetOutpost() ?? null; }
+  addBonusCoins(amount: number): void { this.loop?.addBonusCoins(amount); }
+  syncCargo(intact: number, total: number): void { this.loop?.syncCargo(intact, total); }
 
   currentLoadKind(): "outbound" | "salvage" | "empty" {
     if (!this.loop) return "outbound";
@@ -77,71 +82,100 @@ export class DeliveryCoordinator {
     return "outbound";
   }
 
-  getPhase() {
-    return this.loop?.getPhase() ?? "BASECAMP";
+  closeTopModalOnEsc(): boolean {
+    if (this.garage.isOpen()) { this.garage.hide(); return true; }
+    if (this.modal.canCloseWithEsc()) { this.modal.hide(); return true; }
+    return false;
   }
 
-  getTargetOutpost() {
-    return this.loop?.getTargetOutpost() ?? null;
+  openContracts(): void {
+    if (!this.loop) return;
+    this.garage.hide(true);
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    this.modal.showContracts(this.loop.getContractId(), this.loop.getWallet(), this.progression.getSnapshot(), VEHICLE_CONFIGS[activeId].label);
   }
 
-  addBonusCoins(amount: number): void {
-    this.loop?.addBonusCoins(amount);
+  openGarage(): void {
+    if (!this.loop) return;
+    this.modal.hide(true);
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    this.garage.show(activeId, this.loop.getWallet(), this.progression.getSnapshot());
+  }
+
+  returnToBasecamp(): void {
+    if (!this.loop) return;
+    this.waitingForUnloadAnim = false;
+    this.modal.hide(true);
+    this.garage.hide(true);
+    this.loop.openBasecamp();
+    this.beacon?.setTarget(null);
+    this.hud.setBasecampPillsVisible(true);
   }
 
   resetSave(): void {
     this.loop?.resetSave();
     this.progression.reset();
     this.applyUpgrades();
-    this.syncUnlockHud();
-    if (this.loop) this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot());
-    this.hud.showToast("Save reset (0 c, 0 t, unlocks & upgrades cleared)", 2000);
-  }
-
-  syncCargo(intact: number, total: number): void {
-    this.loop?.syncCargo(intact, total);
-  }
-
-  openBasecamp(): void {
-    if (!this.loop) return;
     const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
-    this.loop.openBasecamp();
-    this.beacon?.setTarget(null);
-    this.syncUnlockHud();
-    this.modal.showBasecamp(activeId, this.loop.getContractId(), this.loop.getWallet(), this.progression.getSnapshot());
+    this.hooks.onPaintChanged?.(activeId, "classic");
+    if (this.loop) {
+      this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot(), VEHICLE_CONFIGS[activeId].label);
+      this.garage.refresh(activeId, this.loop.getWallet(), this.progression.getSnapshot());
+    }
+    this.hud.showToast("Save reset (Coins, Timber, unlocks & paint cleared)", 2000);
+  }
+
+  private async equipVehicle(id: VehicleId): Promise<void> {
+    if (!this.loop || !this.progression.isVehicleUnlocked(id)) return;
+    await this.hooks.onEquipVehicle(id);
+    this.applyUpgrades();
+    this.garage.refresh(id, this.loop.getWallet(), this.progression.getSnapshot());
+    this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot(), VEHICLE_CONFIGS[id].label);
+    this.hud.showToast(`Equipped ${VEHICLE_CONFIGS[id].label}`, 1300);
   }
 
   private unlockVehicle(id: VehicleId): void {
     if (!this.loop) return;
     const ok = this.progression.unlockVehicle(id, (c, t) => this.loop!.spend(c, t));
     if (ok) {
+      uiAudio.playSuccessChime();
       this.hud.showToast(`Unlocked ${VEHICLE_CONFIGS[id].label}!`, 1800);
     } else {
       const cost = VEHICLE_UNLOCK_COSTS[id];
       this.hud.showToast(`Need ${cost.coins} Coins & ${cost.timber} Timber`, 1800);
     }
-    this.syncUnlockHud();
-    this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot());
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    this.garage.refresh(activeId, this.loop.getWallet(), this.progression.getSnapshot());
   }
 
   private buyUpgrade(key: UpgradeKey): void {
     if (!this.loop) return;
     const ok = this.progression.buyUpgrade(key, (c, t) => this.loop!.spend(c, t));
     if (ok) {
+      uiAudio.playSuccessChime();
       this.applyUpgrades();
       this.hud.showToast(`${UPGRADE_CONFIGS[key].label} Lv ${this.progression.getUpgradeLevels()[key]}!`, 1600);
     } else {
       const cost = this.progression.getNextUpgradeCost(key);
       this.hud.showToast(cost === null ? "Already maxed!" : `Need ${cost} Coins`, 1600);
     }
-    this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot());
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    this.garage.refresh(activeId, this.loop.getWallet(), this.progression.getSnapshot());
+  }
+
+  private selectPaint(vehicleId: VehicleId, paintId: PaintId): void {
+    if (!this.loop) return;
+    this.progression.setVehiclePaint(vehicleId, paintId);
+    this.hooks.onPaintChanged?.(vehicleId, paintId);
+    uiAudio.playSuccessChime();
+    this.garage.refresh(vehicleId, this.loop.getWallet(), this.progression.getSnapshot());
   }
 
   private setSandboxUnlock(enabled: boolean): void {
     if (!this.loop) return;
     this.progression.setSandboxUnlockAll(enabled);
-    this.syncUnlockHud();
-    this.modal.refreshProgression(this.loop.getWallet(), this.progression.getSnapshot());
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    this.garage.refresh(activeId, this.loop.getWallet(), this.progression.getSnapshot());
   }
 
   private applyUpgrades(): void {
@@ -150,46 +184,47 @@ export class DeliveryCoordinator {
     this.hooks.onUpgradesChanged?.(u);
   }
 
-  private syncUnlockHud(): void {
-    this.hud.setVehicleUnlocks({
-      trail_pickup: this.progression.isVehicleUnlocked("trail_pickup"),
-      mud_buggy: this.progression.isVehicleUnlocked("mud_buggy"),
-      timber_truck: this.progression.isVehicleUnlocked("timber_truck"),
-    });
-  }
-
-  private async startDelivery(vehicleId: VehicleId, contractId: ContractId): Promise<void> {
-    if (!this.loop || !this.progression.isVehicleUnlocked(vehicleId)) return;
+  private async startDelivery(contractId: ContractId): Promise<void> {
+    if (!this.loop) return;
+    const activeId = this.hooks.getActiveVehicle()?.id ?? "trail_pickup";
+    const vid = this.progression.isVehicleUnlocked(activeId) ? activeId : "trail_pickup";
+    this.waitingForUnloadAnim = false;
     this.hooks.onStartDelivery();
-    await this.hooks.spawnForDelivery(vehicleId);
+    await this.hooks.spawnForDelivery(vid);
     this.applyUpgrades();
-    this.hooks.getActiveVehicle()?.setLoad(1.0);
-    this.loop.startDelivery(vehicleId, contractId, this.cargo.sim.total);
+    const veh = this.hooks.getActiveVehicle();
+    veh?.setLoad(1.0);
+    if (veh) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
+    this.loop.startDelivery(vid, contractId, this.cargo.sim.total);
     this.beacon?.setTarget(this.loop.getTargetOutpost());
-    this.hud.showToast("Deliver cargo to the golden beacon!", 2200);
+    this.hud.showToast("Loading cargo — follow the golden beacon!", 2200);
   }
 
   private async chooseReturn(loadSalvage: boolean): Promise<void> {
     const veh = this.hooks.getActiveVehicle();
     if (!this.loop || !veh?.modelRoot) return;
-    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty");
+    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty", loadSalvage);
+    if (loadSalvage) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
     veh.setLoad(loadSalvage ? 1.0 : 0.85);
     this.loop.chooseReturn(loadSalvage, this.cargo.sim.total);
     this.beacon?.setTarget(this.loop.getTargetOutpost());
-    this.hud.showToast(loadSalvage ? "Return salvage loaded (+40% bonus!)" : "Returning light to Basecamp", 2000);
+    this.hud.showToast(loadSalvage ? "Loading return salvage (+40% bonus!)" : "Returning light to Basecamp", 2000);
   }
 
   update(dt: number, x: number, z: number, speedMps: number): void {
     this.beacon?.update(dt);
-    if (!this.loop || this.modal.isOpen()) return;
+    if (!this.loop || this.isModalOpen() || this.waitingForUnloadAnim) return;
     const transition = this.loop.update(dt, x, z, speedMps);
     if (transition === "UNLOAD_CHOICE") {
       const outpostId = this.loop.getContractId();
-      const outpost = this.loaded?.layout.outposts.find((o) => o.id === outpostId) ?? null;
-      this.beacon?.triggerCraneFor(outpost);
+      this.beacon?.slewCraneToward(x, z, 2.2);
       this.beacon?.setTarget(null);
       this.hooks.onOutpostUnload?.(outpostId);
-      this.modal.showUnloadChoice(outpostId, this.cargo.sim.intact, this.cargo.sim.total);
+      this.waitingForUnloadAnim = true;
+      this.cargo.startUnload(() => {
+        this.waitingForUnloadAnim = false;
+        this.modal.showUnloadChoice(outpostId, this.cargo.sim.intact, this.cargo.sim.total);
+      });
     } else if (transition === "SUMMARY") {
       this.beacon?.setTarget(null);
       const sum = this.loop.getLastSummary();

@@ -1,25 +1,16 @@
+const ICON_VOL_ON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>`;
+export const ICON_VOL_OFF = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+export { ICON_VOL_ON };
+const ICON_BOLT = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+const ICON_CAMP = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20 12 5l7 15"/><path d="m10 20 2-5 2 5"/></svg>`;
+const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>`;
+const ICON_LIST = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`;
+const ICON_WRENCH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a2 2 0 1 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-2.8 2.6-2.6z"/></svg>`;
+
 export const DRIVE_HUD_HTML = `
-  <div class="hud-panel hud-top-left drive-top-left">
-    <div class="hud-brand">
-      <h1>Pinefall Valley</h1>
-      <span id="drive-veh-cat">Compact</span>
-    </div>
-    <div class="hud-top-row">
-      <button class="btn" id="btn-open-viewer">Map Viewer</button>
-      <button class="btn" id="btn-perf-lite">Perf: High</button>
-    </div>
-    <div class="hud-top-row">
-      <button class="btn" id="btn-mute">Mute (M)</button>
-      <button class="btn" id="btn-pause">Pause (Esc)</button>
-    </div>
-    <button class="btn hidden" id="btn-open-basecamp">Basecamp</button>
-    <div class="vehicle-pills" id="vehicle-pills"></div>
-    <div class="veh-stats">
-      <span class="k">Power</span><div class="stat-bar"><div class="stat-fill power" id="stat-power"></div></div>
-      <span class="k">Grip</span><div class="stat-bar"><div class="stat-fill" id="stat-grip"></div></div>
-      <span class="k">Cargo</span><div class="stat-bar"><div class="stat-fill cargo" id="stat-cargo"></div></div>
-    </div>
-    <div class="hud-hint drive-hint-desktop">WASD: Drive · Space: Brake · H: Horn · R: Recover · M: Mute · Esc: Pause</div>
+  <div class="floating-base-pills" id="basecamp-pills">
+    <button class="pill-btn" id="btn-open-contracts" type="button">${ICON_LIST}<span>Contracts</span></button>
+    <button class="pill-btn" id="btn-open-garage" type="button">${ICON_WRENCH}<span>Garage</span></button>
   </div>
 
   <div class="hud-panel delivery-top-center hidden" id="delivery-bar">
@@ -45,11 +36,21 @@ export const DRIVE_HUD_HTML = `
     <span class="compass-text" id="compass-text">RIVER STATION · 0 m</span>
   </div>
 
-  <div class="hud-panel hud-top-right">
-    <div class="perf-stat"><span class="label">FPS</span><span class="val" id="d-fps">--</span></div>
-    <div class="perf-stat"><span class="label">Draw</span><span class="val" id="d-calls">--</span></div>
-    <div class="perf-stat"><span class="label">Tris</span><span class="val" id="d-tris">--</span></div>
+  <div class="top-right-wrap">
+    <div class="icon-bar">
+      <button class="icon-btn" id="btn-mute" type="button" title="Mute (M)" aria-label="Toggle Mute">${ICON_VOL_ON}</button>
+      <button class="icon-btn" id="btn-perf-lite" type="button" title="Graphics: High" aria-label="Toggle Graphics Quality">${ICON_BOLT}</button>
+      <button class="icon-btn" id="btn-return-basecamp" type="button" title="Return to Basecamp" aria-label="Return to Basecamp">${ICON_CAMP}</button>
+      <button class="icon-btn" id="btn-pause" type="button" title="Pause (Esc)" aria-label="Pause">${ICON_PAUSE}</button>
+    </div>
+    <div class="hud-panel fps-badge hidden" id="fps-badge">
+      <span>FPS <strong id="d-fps">--</strong></span>
+      <span>DC <strong id="d-calls">--</strong></span>
+      <span>Tri <strong id="d-tris">--</strong></span>
+    </div>
   </div>
+
+  <div class="minimap-frame" id="minimap-slot"></div>
 
   <div class="hud-panel drive-bottom-center">
     <div class="speed-gauge"><span class="speed-num" id="d-speed">0</span><span class="speed-unit">km/h</span></div>
@@ -57,21 +58,25 @@ export const DRIVE_HUD_HTML = `
     <div class="drive-route-box"><span class="drive-route-label">Location</span><span class="drive-route-name" id="d-route">Basecamp</span></div>
     <div class="drive-divider"></div>
     <div class="drive-actions">
-      <button class="btn btn-horn" id="btn-horn">Horn (H)</button>
-      <button class="btn" id="btn-recover">Recover (R)</button>
+      <button class="btn btn-horn" id="btn-horn" type="button">Horn</button>
+      <button class="btn" id="btn-recover" type="button">Recover</button>
     </div>
   </div>
 
   <div class="overlay-backdrop hidden" id="pause-overlay">
-    <div class="parchment-card compact-card">
+    <div class="parchment-card compact-card modal-has-close">
+      <button class="modal-close-x" id="btn-close-pause" type="button" aria-label="Close Pause">✕</button>
       <div class="modal-kicker">Pinefall Valley</div>
       <h2>Paused</h2>
       <p class="modal-sub">Take a breather on the trail.</p>
       <div class="choice-stack">
-        <button class="btn choice-btn primary" id="btn-resume"><strong>Resume</strong><span>Continue your run</span></button>
-        <button class="btn choice-btn" id="btn-pause-basecamp"><strong>Back to Basecamp</strong><span>Pick a new truck or route</span></button>
-        <button class="btn choice-btn" id="btn-reset-save"><strong>Reset Save</strong><span>Clear saved Coins &amp; Timber</span></button>
+        <button class="btn choice-btn primary" id="btn-resume" type="button"><strong>Resume</strong><span>Continue driving</span></button>
+        <button class="btn choice-btn" id="btn-pause-contracts" type="button"><strong>Contracts</strong><span>Pick a delivery route</span></button>
+        <button class="btn choice-btn" id="btn-pause-garage" type="button"><strong>Garage</strong><span>Trucks, upgrades &amp; paint</span></button>
+        <button class="btn choice-btn" id="btn-pause-viewer" type="button"><strong>Map Viewer</strong><span>Inspect the 3D valley</span></button>
+        <button class="btn choice-btn" id="btn-reset-save" type="button"><strong>Reset Save</strong><span>Clear Coins, Timber, unlocks &amp; paint</span></button>
       </div>
+      <label class="pause-fps-toggle"><input type="checkbox" id="chk-show-fps" /> Show FPS &amp; Draw Calls</label>
     </div>
   </div>
 

@@ -199,6 +199,16 @@ export class DriveJuice {
     this.colAttr.needsUpdate = true;
   }
 
+  spawnBurst(x: number, y: number, z: number, count = 6, kind: SurfaceParticleKind = "dirt"): void {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 0.8 + Math.random() * 0.9;
+      this.pool.spawn(x, y, z, Math.cos(ang) * spd, 0.85 + Math.random() * 0.7, Math.sin(ang) * spd, 0.5, kind);
+    }
+    this.posAttr.needsUpdate = true;
+    this.colAttr.needsUpdate = true;
+  }
+
   clear(): void {
     this.pool.reset();
     this.posAttr.needsUpdate = true;

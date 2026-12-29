@@ -12,6 +12,25 @@ import {
 
 export { CargoStabilitySim, WOBBLE_GRACE_SEC } from "./CargoStability.ts";
 
+export const CARGO_DROP_HEIGHT_M = 2.4;
+export const CARGO_DROP_STAGGER_SEC = 0.22;
+export const CARGO_DROP_DURATION_SEC = 0.45;
+export const CARGO_LOAD_TOTAL_SEC = 1.3;
+export const CARGO_UNLOAD_DURATION_SEC = 0.7;
+
+/** Pure deterministic staggered drop-in height offset with crisp toy-craft bounce settle. */
+export function computeCargoDropOffset(elapsed: number, index: number): { yOffset: number; landed: boolean } {
+  const u = (elapsed - index * CARGO_DROP_STAGGER_SEC) / CARGO_DROP_DURATION_SEC;
+  if (u <= 0) return { yOffset: CARGO_DROP_HEIGHT_M, landed: false };
+  if (u >= 1) return { yOffset: 0, landed: true };
+  if (u < 0.78) {
+    const p = u / 0.78;
+    return { yOffset: CARGO_DROP_HEIGHT_M * (1 - p * p), landed: false };
+  }
+  const b = (u - 0.78) / 0.22;
+  return { yOffset: Math.sin(b * Math.PI) * 0.14, landed: false };
+}
+
 interface MountedCargoItem {
   group: THREE.Group;
   units: number;
@@ -19,6 +38,7 @@ interface MountedCargoItem {
   baseY: number;
   baseZ: number;
   baseRotY: number;
+  landed: boolean;
 }
 
 export class CargoManager {
@@ -26,12 +46,17 @@ export class CargoManager {
   private readonly bus: EventBus;
   private readonly loader: ValleySceneLoader;
   private readonly items: MountedCargoItem[] = [];
+  private readonly _worldPos = new THREE.Vector3();
   private cargoRoot: THREE.Group | null = null;
+  private animMode: "idle" | "loading" | "unloading" = "idle";
+  private animElapsed = 0;
+  private onUnloadDone: (() => void) | null = null;
   private rattlePhase = 0;
   private swayZ = 0;
   private swayX = 0;
   private wobbleEmitAccum = 0;
   private onDamageSfx?: () => void;
+  private onCrateLanded?: (worldPos: THREE.Vector3) => void;
 
   constructor(bus: EventBus, loader: ValleySceneLoader, onDamageSfx?: () => void) {
     this.bus = bus;
@@ -39,19 +64,23 @@ export class CargoManager {
     this.onDamageSfx = onDamageSfx;
   }
 
+  setLoadImpactCallback(cb: ((worldPos: THREE.Vector3) => void) | undefined): void {
+    this.onCrateLanded = cb;
+  }
+
+  isAnimating(): boolean {
+    return this.animMode !== "idle";
+  }
+
   async mountLoad(
     modelRoot: THREE.Group,
     vehicleId: VehicleId,
     kind: "outbound" | "salvage" | "empty",
+    animateDrop = false,
   ): Promise<void> {
     this.clear();
     const specs =
-      kind === "empty"
-        ? []
-        : kind === "salvage"
-          ? SALVAGE_CARGO_LAYOUT[vehicleId]
-          : OUTBOUND_CARGO_LAYOUT[vehicleId];
-
+      kind === "empty" ? [] : kind === "salvage" ? SALVAGE_CARGO_LAYOUT[vehicleId] : OUTBOUND_CARGO_LAYOUT[vehicleId];
     const total = specs.reduce((s, x) => s + x.units, 0);
     this.sim.reset(total);
     if (specs.length === 0) return;
@@ -67,21 +96,82 @@ export class CargoManager {
       enhanceModelMaterials(raw);
       const clone = batchStaticWorld(raw, `cargo_${s.model.split("/").pop()}`);
       clone.traverse((m) => { if (m instanceof THREE.Mesh) { m.castShadow = true; m.receiveShadow = false; } });
-      clone.position.set(s.x, s.y, s.z);
+      clone.position.set(s.x, animateDrop ? s.y + CARGO_DROP_HEIGHT_M : s.y, s.z);
       clone.rotation.set(0, s.rotY, 0);
       clone.scale.setScalar(s.scale);
       root.add(clone);
-      this.items.push({ group: clone, units: s.units, baseX: s.x, baseY: s.y, baseZ: s.z, baseRotY: s.rotY });
+      this.items.push({
+        group: clone, units: s.units, baseX: s.x, baseY: s.y, baseZ: s.z, baseRotY: s.rotY, landed: !animateDrop,
+      });
     }
     this.cargoRoot = root;
     modelRoot.add(root);
     this.syncVisibility();
+    if (animateDrop) {
+      this.animMode = "loading";
+      this.animElapsed = 0;
+    }
+  }
+
+  startUnload(onComplete: () => void): void {
+    const anyVisible = this.items.some((it) => it.group.visible);
+    if (!this.cargoRoot || !anyVisible) {
+      onComplete();
+      return;
+    }
+    this.animMode = "unloading";
+    this.animElapsed = 0;
+    this.onUnloadDone = onComplete;
+  }
+
+  updateAnimationOnly(dt: number): void {
+    if (this.animMode === "idle" || !this.cargoRoot) return;
+    this.animElapsed += dt;
+    if (this.animMode === "loading") {
+      for (let i = 0; i < this.items.length; i++) {
+        const it = this.items[i];
+        const { yOffset, landed } = computeCargoDropOffset(this.animElapsed, i);
+        it.group.position.set(it.baseX, it.baseY + yOffset, it.baseZ);
+        it.group.rotation.set(0, it.baseRotY, 0);
+        if (landed && !it.landed) {
+          it.landed = true;
+          this.onDamageSfx?.();
+          it.group.getWorldPosition(this._worldPos);
+          this.onCrateLanded?.(this._worldPos);
+        }
+      }
+      if (this.animElapsed >= CARGO_LOAD_TOTAL_SEC) {
+        for (const it of this.items) {
+          it.group.position.set(it.baseX, it.baseY, it.baseZ);
+          it.landed = true;
+        }
+        this.animMode = "idle";
+      }
+      return;
+    }
+    // Unload hoist-out over 0.7 s.
+    const u = Math.min(1, this.animElapsed / CARGO_UNLOAD_DURATION_SEC);
+    const hoist = u * u * 2.6;
+    for (const it of this.items) {
+      if (!it.group.visible) continue;
+      it.group.position.set(it.baseX, it.baseY + hoist, it.baseZ);
+    }
+    if (u >= 1) {
+      this.animMode = "idle";
+      for (const it of this.items) it.group.visible = false;
+      const done = this.onUnloadDone;
+      this.onUnloadDone = null;
+      done?.();
+    }
   }
 
   update(dt: number, sample: CargoShockSample): void {
     if (!this.cargoRoot || this.items.length === 0) return;
+    if (this.animMode !== "idle") {
+      this.updateAnimationOnly(dt);
+      return;
+    }
     const res = this.sim.step(dt, sample);
-
     const targetSwayZ = THREE.MathUtils.clamp(-sample.lateralAccel * 0.016 - sample.rollDeg * 0.008, -0.18, 0.18);
     const targetSwayX = THREE.MathUtils.clamp(sample.longAccel * 0.01, -0.12, 0.12);
     const alpha = 1 - Math.exp(-dt * 10);
@@ -126,6 +216,9 @@ export class CargoManager {
     this.cargoRoot?.removeFromParent();
     this.cargoRoot = null;
     this.items.length = 0;
+    this.animMode = "idle";
+    this.animElapsed = 0;
+    this.onUnloadDone = null;
     this.sim.reset(0);
     this.swayX = 0;
     this.swayZ = 0;

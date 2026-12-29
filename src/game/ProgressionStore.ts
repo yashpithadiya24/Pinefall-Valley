@@ -1,6 +1,7 @@
 import type { ContractId, VehicleId } from "../core/EventBus.ts";
 import { CONTRACT_ORDER } from "./Contracts.ts";
 import type { StorageLike } from "./DeliveryLoop.ts";
+import { isValidPaintId, type PaintId } from "./PaintSwatches.ts";
 
 export const PROGRESSION_STORAGE_KEY = "pinefall_valley_progression_v1";
 export type UpgradeKey = "mudTires" | "cargoStraps" | "turboLowGear";
@@ -66,6 +67,7 @@ export interface ProgressionSnapshot {
   unlockedVehicles: VehicleId[];
   sandboxUnlockAll: boolean;
   upgrades: UpgradeLevels;
+  paintByVehicle: Record<VehicleId, PaintId>;
   contractRecords: Record<ContractId, ContractRecord>;
 }
 
@@ -86,25 +88,15 @@ export function computeUpgradeModifiers(u: UpgradeLevels): UpgradeModifiers {
   };
 }
 
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : null;
-  } catch {
-    return null;
-  }
+function emptyPaints(): Record<VehicleId, PaintId> {
+  return { trail_pickup: "classic", mud_buggy: "classic", timber_truck: "classic" };
 }
-
+function defaultStorage(): StorageLike | null { try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; } }
 function emptyRecords(): Record<ContractId, ContractRecord> {
-  return {
-    river_station: { stars: 0, bestTimeSec: null },
-    pine_ridge: { stars: 0, bestTimeSec: null },
-    summit_camp: { stars: 0, bestTimeSec: null },
-  };
+  return { river_station: { stars: 0, bestTimeSec: null }, pine_ridge: { stars: 0, bestTimeSec: null }, summit_camp: { stars: 0, bestTimeSec: null } };
 }
-
 function clampLvl(v: unknown): UpgradeLevel {
-  const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0;
-  return Math.max(0, Math.min(3, n)) as UpgradeLevel;
+  return Math.max(0, Math.min(3, typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0)) as UpgradeLevel;
 }
 
 export class ProgressionStore {
@@ -112,6 +104,7 @@ export class ProgressionStore {
   private unlocked = new Set<VehicleId>(["trail_pickup"]);
   private sandboxUnlockAll = false;
   private upgrades: UpgradeLevels = { mudTires: 0, cargoStraps: 0, turboLowGear: 0 };
+  private paints: Record<VehicleId, PaintId> = emptyPaints();
   private records: Record<ContractId, ContractRecord> = emptyRecords();
 
   constructor(storage: StorageLike | null = defaultStorage()) {
@@ -132,11 +125,13 @@ export class ProgressionStore {
       }
       this.sandboxUnlockAll = Boolean(p.sandboxUnlockAll);
       if (p.upgrades) {
-        this.upgrades = {
-          mudTires: clampLvl(p.upgrades.mudTires),
-          cargoStraps: clampLvl(p.upgrades.cargoStraps),
-          turboLowGear: clampLvl(p.upgrades.turboLowGear),
-        };
+        this.upgrades = { mudTires: clampLvl(p.upgrades.mudTires), cargoStraps: clampLvl(p.upgrades.cargoStraps), turboLowGear: clampLvl(p.upgrades.turboLowGear) };
+      }
+      this.paints = emptyPaints();
+      if (p.paintByVehicle) {
+        for (const id of ["trail_pickup", "mud_buggy", "timber_truck"] as const) {
+          if (isValidPaintId(p.paintByVehicle[id])) this.paints[id] = p.paintByVehicle[id];
+        }
       }
       this.records = emptyRecords();
       if (p.contractRecords) {
@@ -214,11 +209,21 @@ export class ProgressionStore {
     return { stars, bestTimeSec };
   }
 
+  getVehiclePaint(id: VehicleId): PaintId {
+    return this.paints[id] ?? "classic";
+  }
+
+  setVehiclePaint(id: VehicleId, paintId: PaintId): void {
+    this.paints[id] = paintId;
+    this.save();
+  }
+
   getSnapshot(): ProgressionSnapshot {
     return {
       unlockedVehicles: Array.from(this.unlocked),
       sandboxUnlockAll: this.sandboxUnlockAll,
       upgrades: { ...this.upgrades },
+      paintByVehicle: { ...this.paints },
       contractRecords: {
         river_station: { ...this.records.river_station },
         pine_ridge: { ...this.records.pine_ridge },
@@ -231,6 +236,7 @@ export class ProgressionStore {
     this.unlocked = new Set<VehicleId>(["trail_pickup"]);
     this.sandboxUnlockAll = false;
     this.upgrades = { mudTires: 0, cargoStraps: 0, turboLowGear: 0 };
+    this.paints = emptyPaints();
     this.records = emptyRecords();
     this.save();
   }
