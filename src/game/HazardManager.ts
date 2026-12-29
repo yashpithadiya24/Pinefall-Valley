@@ -157,7 +157,7 @@ export class HazardManager {
         const toTruck = Math.atan2(pos.x - w.basePos.x, pos.z - w.basePos.z) - w.baseYaw;
         const clamped = THREE.MathUtils.clamp(((toTruck + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -0.95, 0.95);
         if (w.head) w.head.rotation.y += (clamped - w.head.rotation.y) * Math.min(1, dt * 4);
-        if (dist <= 24) wildlifePrompt = `${st.label} ahead — Press H to Honk!`;
+        if (dist <= 24) wildlifePrompt = "WILDLIFE [H]";
         if (dist <= 7 && (isOutbound || isReturn) && this.ledger.spookWildlife(w.id)) {
           bumpJolt = Math.max(bumpJolt, 1.0);
         }

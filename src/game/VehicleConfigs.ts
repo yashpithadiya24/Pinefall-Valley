@@ -57,6 +57,8 @@ export interface VehicleConfig {
   cameraDistance: number;
   cameraHeight: number;
   cameraLookAhead: number;
+  hoodCameraOffset: { x: number; y: number; z: number };
+  interiorCameraOffset: { x: number; y: number; z: number };
   lowerCollider: ColliderBoxSpec;
   upperCollider: ColliderBoxSpec;
   wheels: WheelSpec[];
@@ -108,6 +110,8 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     cameraDistance: 7.2,
     cameraHeight: 3.4,
     cameraLookAhead: 1.3,
+    hoodCameraOffset: { x: 0.0, y: 1.28, z: 0.96 },
+    interiorCameraOffset: { x: 0.28, y: 1.44, z: 0.44 },
     lowerCollider: { halfX: 0.80, halfY: 0.28, halfZ: 1.95, offsetY: 0.56, offsetZ: 0.0, massFraction: 0.84 },
     upperCollider: { halfX: 0.74, halfY: 0.32, halfZ: 0.90, offsetY: 1.22, offsetZ: 0.18, massFraction: 0.16 },
     wheels: [
@@ -154,6 +158,8 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     cameraDistance: 6.9,
     cameraHeight: 3.3,
     cameraLookAhead: 1.2,
+    hoodCameraOffset: { x: 0.0, y: 1.28, z: 0.72 },
+    interiorCameraOffset: { x: 0.24, y: 1.38, z: -0.05 },
     lowerCollider: { halfX: 0.78, halfY: 0.26, halfZ: 1.72, offsetY: 0.62, offsetZ: -0.05, massFraction: 0.86 },
     upperCollider: { halfX: 0.68, halfY: 0.34, halfZ: 0.88, offsetY: 1.24, offsetZ: -0.10, massFraction: 0.14 },
     wheels: [
@@ -200,6 +206,8 @@ export const VEHICLE_CONFIGS: Record<VehicleId, VehicleConfig> = {
     cameraDistance: 9.4,
     cameraHeight: 4.2,
     cameraLookAhead: 1.8,
+    hoodCameraOffset: { x: 0.0, y: 1.82, z: 1.82 },
+    interiorCameraOffset: { x: 0.34, y: 2.02, z: 1.32 },
     lowerCollider: { halfX: 0.98, halfY: 0.36, halfZ: 2.95, offsetY: 0.72, offsetZ: -0.45, massFraction: 0.92 },
     upperCollider: { halfX: 0.92, halfY: 0.56, halfZ: 0.95, offsetY: 1.66, offsetZ: 1.65, massFraction: 0.08 },
     wheels: [

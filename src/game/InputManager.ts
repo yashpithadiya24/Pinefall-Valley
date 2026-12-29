@@ -5,6 +5,7 @@ export interface InputCallbacks {
   onHorn(): void;
   onRecover(): void;
   onSwapVehicle(id: VehicleId): void;
+  onCycleCamera?(): void;
   onToggleMute?(): void;
   onTogglePause?(): void;
   onUserInteract?(): void;
@@ -57,6 +58,7 @@ export class InputManager {
       }
       if (code === "KeyH") this.cb.onHorn();
       else if (code === "KeyR") this.cb.onRecover();
+      else if (code === "KeyC") this.cb.onCycleCamera?.();
       else if (code === "KeyM") this.cb.onToggleMute?.();
       else if (code === "Escape") this.cb.onTogglePause?.();
     }
@@ -127,6 +129,44 @@ export class InputManager {
       hornBtn.addEventListener("pointerdown", onHorn);
       this.cleanups.push(() => hornBtn.removeEventListener("pointerdown", onHorn));
     }
+  }
+
+  mountCameraDrag(target: HTMLElement, cb: { onDrag(dx: number, dy: number): void; onEnd(): void }): void {
+    let activeId: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+    const onDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 && ev.button !== 2 && ev.pointerType === "mouse") return;
+      activeId = ev.pointerId;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+    };
+    const onMove = (ev: PointerEvent) => {
+      if (activeId !== ev.pointerId) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      cb.onDrag(dx, dy);
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (activeId !== ev.pointerId) return;
+      activeId = null;
+      cb.onEnd();
+    };
+    const onCtx = (ev: MouseEvent) => ev.preventDefault();
+    target.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    target.addEventListener("contextmenu", onCtx);
+    this.cleanups.push(
+      () => target.removeEventListener("pointerdown", onDown),
+      () => window.removeEventListener("pointermove", onMove),
+      () => window.removeEventListener("pointerup", onUp),
+      () => window.removeEventListener("pointercancel", onUp),
+      () => target.removeEventListener("contextmenu", onCtx),
+    );
   }
 
   sample(): DriveInput {

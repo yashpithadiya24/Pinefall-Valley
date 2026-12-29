@@ -1,7 +1,18 @@
+import type { ContractId, OutpostId } from "../core/EventBus.ts";
 import type { OutpostPlacement, ValleyLayout } from "../map/ValleyTypes.ts";
+import { DELIVERY_CONTRACTS } from "./Contracts.ts";
 
 export const MINIMAP_SIZE_PX = 148;
+export const MINIMAP_WIDTH_PX = 188;
+export const MINIMAP_HEIGHT_PX = 126;
 export const WORLD_HALF_EXTENT = 160;
+
+export const OUTPOST_SHORT_LABELS: Record<OutpostId, string> = {
+  basecamp: "BASECAMP",
+  river_station: "RIVER STN",
+  pine_ridge: "PINE RIDGE",
+  summit_camp: "SUMMIT",
+};
 
 /** Clamped projection from Pinefall Valley world (x, z) in [-160..160] into [0..size]. */
 export function worldToMiniMap(x: number, z: number, size = MINIMAP_SIZE_PX): { px: number; py: number } {
@@ -10,156 +21,222 @@ export function worldToMiniMap(x: number, z: number, size = MINIMAP_SIZE_PX): { 
   return { px: nx * size, py: nz * size };
 }
 
+/**
+ * Heading-up GPS radar projection: truck forward (fwdX, fwdZ) maps to UP (-Y on canvas),
+ * driver's right (-fwdZ, fwdX) maps to RIGHT (+X on canvas).
+ */
+export function projectHeadingUp(
+  wx: number, wz: number, px: number, pz: number,
+  fwdX: number, fwdZ: number, scale: number, cx: number, cy: number,
+): { x: number; y: number } {
+  const fl = Math.hypot(fwdX, fwdZ) || 1;
+  const fx = fwdX / fl;
+  const fz = fwdZ / fl;
+  const dx = wx - px;
+  const dz = wz - pz;
+  const fwdComp = dx * fx + dz * fz;
+  const rightComp = dx * -fz + dz * fx;
+  return { x: cx + rightComp * scale, y: cy - fwdComp * scale };
+}
+
+export interface MiniMapUpdateArgs {
+  dt: number;
+  playerX: number;
+  playerZ: number;
+  fwdX: number;
+  fwdZ: number;
+  target: OutpostPlacement | null;
+  activeContractId: ContractId | null;
+  cargoIntact: number;
+  cargoTotal: number;
+  wobbling: boolean;
+}
+
 export class MiniMap {
+  private readonly layout: ValleyLayout;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly backdrop: HTMLCanvasElement;
-  private readonly size = MINIMAP_SIZE_PX;
+  private readonly northEl: HTMLSpanElement;
+  private readonly distEl: HTMLSpanElement;
+  private readonly cargoFillEl: HTMLDivElement;
+  private readonly w = MINIMAP_WIDTH_PX;
+  private readonly h = MINIMAP_HEIGHT_PX;
   private readonly dpr: number;
   private pulseTime = 0;
 
   constructor(container: HTMLElement, layout: ValleyLayout) {
+    this.layout = layout;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas = document.createElement("canvas");
-    this.canvas.className = "minimap-canvas";
-    this.canvas.width = Math.round(this.size * this.dpr);
-    this.canvas.height = Math.round(this.size * this.dpr);
-    this.canvas.style.width = `${this.size}px`;
-    this.canvas.style.height = `${this.size}px`;
-    this.canvas.setAttribute("aria-label", "Pinefall Valley Minimap");
+
+    container.innerHTML = `
+      <div class="minimap-tilt-clip">
+        <canvas class="minimap-canvas" aria-label="Pinefall Valley GPS Radar"></canvas>
+      </div>
+      <span class="minimap-north" id="mm-north">N</span>
+      <span class="minimap-dist hidden" id="mm-dist">↑ 0 m</span>
+      <div class="minimap-cargo-track"><div class="minimap-cargo-fill" id="mm-cargo-fill" style="width:100%"></div></div>
+    `;
+    this.canvas = container.querySelector("canvas")!;
+    this.canvas.width = Math.round(this.w * this.dpr);
+    this.canvas.height = Math.round(this.h * this.dpr);
+    this.canvas.style.width = `${this.w}px`;
+    this.canvas.style.height = `${this.h}px`;
     this.ctx = this.canvas.getContext("2d")!;
-
-    this.backdrop = document.createElement("canvas");
-    this.backdrop.width = Math.round(this.size * this.dpr);
-    this.backdrop.height = Math.round(this.size * this.dpr);
-    this.bakeBackdrop(layout);
-
-    container.innerHTML = "";
-    container.appendChild(this.canvas);
+    this.northEl = container.querySelector("#mm-north")!;
+    this.distEl = container.querySelector("#mm-dist")!;
+    this.cargoFillEl = container.querySelector("#mm-cargo-fill")!;
   }
 
-  private bakeBackdrop(layout: ValleyLayout): void {
-    const c = this.backdrop.getContext("2d")!;
-    const sz = this.size;
-    c.save();
-    c.scale(this.dpr, this.dpr);
-
-    // Warm sunlit alpine terrain tone matching RouteMapSvg.
-    const bg = c.createRadialGradient(sz * 0.5, sz * 0.45, 10, sz * 0.5, sz * 0.5, sz * 0.72);
-    bg.addColorStop(0, "#e9efda");
-    bg.addColorStop(0.7, "#dae5c4");
-    bg.addColorStop(1, "#c4d4ad");
-    c.fillStyle = bg;
-    c.fillRect(0, 0, sz, sz);
-
-    // Subtle elevation ridge rings near summit & pine ridge for GTA-style map texture.
-    c.strokeStyle = "rgba(84, 108, 72, 0.16)";
-    c.lineWidth = 1;
-    for (const [rx, rz, rr] of [[84, -94, 24], [84, -94, 38], [-92, -48, 22], [-32, -44, 14]] as const) {
-      const p = worldToMiniMap(rx, rz, sz);
-      c.beginPath();
-      c.arc(p.px, p.py, rr, 0, Math.PI * 2);
-      c.stroke();
-    }
-
-    // Turquoise river & waterfall plunge pool.
-    c.strokeStyle = "rgba(74, 174, 200, 0.78)";
-    c.lineWidth = 6.5;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.beginPath();
-    layout.river.lowerPoints.forEach((pt, i) => {
-      const p = worldToMiniMap(pt.x, pt.z, sz);
-      if (i === 0) c.moveTo(p.px, p.py);
-      else c.lineTo(p.px, p.py);
-    });
-    c.stroke();
-    const wp = worldToMiniMap(layout.river.waterfallPoint.x, layout.river.waterfallPoint.z, sz);
-    c.fillStyle = "rgba(116, 204, 224, 0.85)";
-    c.beginPath();
-    c.arc(wp.px, wp.py, 5.2, 0, Math.PI * 2);
-    c.fill();
-
-    // Roads: Safe (sage-green) & Risky (ochre dashed).
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    for (const rt of layout.routes) {
-      c.strokeStyle = rt.tier === "risky" ? "rgba(201, 106, 36, 0.88)" : "rgba(61, 111, 68, 0.88)";
-      c.lineWidth = rt.tier === "risky" ? 2.1 : 2.3;
-      c.setLineDash(rt.tier === "risky" ? [3.2, 2.6] : []);
-      c.beginPath();
-      rt.samples.forEach((s, i) => {
-        const p = worldToMiniMap(s.x, s.z, sz);
-        if (i === 0) c.moveTo(p.px, p.py);
-        else c.lineTo(p.px, p.py);
-      });
-      c.stroke();
-    }
-    c.setLineDash([]);
-
-    // 4 Outpost markers.
-    for (const op of layout.outposts) {
-      const p = worldToMiniMap(op.x, op.z, sz);
-      const isBase = op.id === "basecamp";
-      c.fillStyle = isBase ? "#3d6f44" : "#fffdf7";
-      c.strokeStyle = isBase ? "#fffdf7" : "#4a3f34";
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.arc(p.px, p.py, isBase ? 4.2 : 3.5, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-
-      c.fillStyle = "rgba(44, 38, 32, 0.82)";
-      c.font = "800 7.5px system-ui, sans-serif";
-      c.textAlign = "center";
-      const label = op.id === "basecamp" ? "BC" : op.id === "river_station" ? "RS" : op.id === "pine_ridge" ? "PR" : "SC";
-      c.fillText(label, p.px, p.py + (op.z > 90 ? -6.5 : 10.5));
-    }
-    c.restore();
-  }
-
-  update(dt: number, playerX: number, playerZ: number, fwdX: number, fwdZ: number, target: OutpostPlacement | null): void {
-    this.pulseTime += dt;
+  update(a: MiniMapUpdateArgs): void {
+    this.pulseTime += a.dt;
     const c = this.ctx;
-    const sz = this.size;
+    const w = this.w;
+    const h = this.h;
+    const cx = w * 0.5;
+    const cy = h * 0.62;
+    const scale = 0.88; // px per meter (shows ~160m ahead clearly)
+    const activeRoutes = a.activeContractId ? new Set(DELIVERY_CONTRACTS[a.activeContractId].routeIds) : null;
+
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    c.drawImage(this.backdrop, 0, 0);
     c.scale(this.dpr, this.dpr);
 
-    // Pulsing golden ring on active destination (or Basecamp on return).
-    if (target) {
-      const tp = worldToMiniMap(target.x, target.z, sz);
-      const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 5.2);
-      c.strokeStyle = `rgba(244, 182, 63, ${0.55 + 0.4 * (1 - pulse)})`;
-      c.lineWidth = 2.2;
+    // Rich sunlit alpine radar base.
+    const bg = c.createRadialGradient(cx, cy, 10, cx, h * 0.48, w * 0.72);
+    bg.addColorStop(0, "#e9efda");
+    bg.addColorStop(0.75, "#d8e3c1");
+    bg.addColorStop(1, "#bed0a5");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+
+    const proj = (wx: number, wz: number) => projectHeadingUp(wx, wz, a.playerX, a.playerZ, a.fwdX, a.fwdZ, scale, cx, cy);
+
+    // Subtle elevation rings near Summit & Pine Ridge.
+    c.strokeStyle = "rgba(74, 98, 66, 0.16)";
+    c.lineWidth = 1;
+    for (const [rx, rz, rr] of [[84, -94, 22], [-92, -48, 20]] as const) {
+      const p = proj(rx, rz);
       c.beginPath();
-      c.arc(tp.px, tp.py, 5.5 + pulse * 5.8, 0, Math.PI * 2);
+      c.arc(p.x, p.y, rr * scale, 0, Math.PI * 2);
       c.stroke();
-      c.fillStyle = "#f4b63f";
-      c.beginPath();
-      c.arc(tp.px, tp.py, 3.0, 0, Math.PI * 2);
-      c.fill();
     }
 
-    // Player directional pointer arrow matching world heading (+X right, +Z down).
-    const pp = worldToMiniMap(playerX, playerZ, sz);
-    const angle = Math.atan2(fwdZ, fwdX);
-    c.translate(pp.px, pp.py);
-    c.rotate(angle);
+    // Turquoise river & waterfall pool.
+    c.strokeStyle = "rgba(64, 172, 198, 0.82)";
+    c.lineWidth = 7;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    this.layout.river.lowerPoints.forEach((pt, i) => {
+      const p = proj(pt.x, pt.z);
+      if (i === 0) c.moveTo(p.x, p.y);
+      else c.lineTo(p.x, p.y);
+    });
+    c.stroke();
+    const wp = proj(this.layout.river.waterfallPoint.x, this.layout.river.waterfallPoint.z);
+    c.fillStyle = "rgba(122, 210, 232, 0.9)";
+    c.beginPath();
+    c.arc(wp.x, wp.y, 4.8, 0, Math.PI * 2);
+    c.fill();
+
+    // Base road network (sage-green safe / ochre dashed risky).
+    for (const rt of this.layout.routes) {
+      const isGps = Boolean(activeRoutes && activeRoutes.has(rt.id));
+      c.beginPath();
+      rt.samples.forEach((s, i) => {
+        const p = proj(s.x, s.z);
+        if (i === 0) c.moveTo(p.x, p.y);
+        else c.lineTo(p.x, p.y);
+      });
+      if (isGps) {
+        c.setLineDash([]);
+        c.strokeStyle = "rgba(124, 58, 237, 0.72)";
+        c.lineWidth = 5.4;
+        c.stroke();
+        c.strokeStyle = "#ffe074";
+        c.lineWidth = 2.6;
+        c.stroke();
+      } else {
+        c.strokeStyle = rt.tier === "risky" ? "rgba(201, 106, 36, 0.65)" : "rgba(61, 111, 68, 0.68)";
+        c.lineWidth = rt.tier === "risky" ? 2.0 : 2.3;
+        c.setLineDash(rt.tier === "risky" ? [3.5, 3] : []);
+        c.stroke();
+      }
+    }
+    c.setLineDash([]);
+
+    // Upright named markers for all 4 Outposts (clamped inside frame edges so every name is findable).
+    const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 5.2);
+    for (const op of this.layout.outposts) {
+      const raw = proj(op.x, op.z);
+      const isTarget = a.target?.id === op.id;
+      const mx = Math.max(24, Math.min(w - 24, raw.x));
+      const my = Math.max(14, Math.min(h - 16, raw.y));
+      if (isTarget) {
+        c.strokeStyle = `rgba(244, 182, 63, ${0.5 + 0.45 * (1 - pulse)})`;
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.arc(mx, my, 5.2 + pulse * 5.2, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.fillStyle = isTarget ? "#f4b63f" : op.id === "basecamp" ? "#3d6f44" : "#fffdf7";
+      c.strokeStyle = isTarget ? "#7c3aed" : "#2c2620";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(mx, my, isTarget ? 3.8 : 3.0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      const label = OUTPOST_SHORT_LABELS[op.id];
+      c.font = "800 8px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(255, 252, 242, 0.9)";
+      c.strokeText(label, mx, my - 6.5);
+      c.fillStyle = isTarget ? "#6b21a8" : "#2c2620";
+      c.fillText(label, mx, my - 6.5);
+    }
+
+    // Center heading-up player arrow (always pointing straight UP).
+    c.translate(cx, cy);
     c.fillStyle = "#1f2b1e";
     c.strokeStyle = "#fffdf7";
-    c.lineWidth = 1.6;
+    c.lineWidth = 1.8;
     c.beginPath();
-    c.moveTo(7.0, 0);
-    c.lineTo(-4.8, 4.4);
-    c.lineTo(-2.6, 0);
-    c.lineTo(-4.8, -4.4);
+    c.moveTo(0, -7.2);
+    c.lineTo(5.0, 5.2);
+    c.lineTo(0, 2.5);
+    c.lineTo(-5.0, 5.2);
     c.closePath();
     c.fill();
     c.stroke();
     c.restore();
+
+    // Floating N compass pip orbiting frame rim toward world North (0, -1).
+    const fl = Math.hypot(a.fwdX, a.fwdZ) || 1;
+    const fx = a.fwdX / fl;
+    const fz = a.fwdZ / fl;
+    const nFwd = -fz;
+    const nRight = -fx;
+    const nAngle = Math.atan2(nRight, nFwd);
+    this.northEl.style.left = `${(cx + Math.sin(nAngle) * (w * 0.45)).toFixed(1)}px`;
+    this.northEl.style.top = `${(h * 0.5 - Math.cos(nAngle) * (h * 0.44)).toFixed(1)}px`;
+
+    // Distance pill.
+    if (a.target) {
+      const distM = Math.round(Math.hypot(a.target.x - a.playerX, a.target.z - a.playerZ));
+      this.distEl.textContent = `↑ ${distM} m`;
+      this.distEl.classList.remove("hidden");
+    } else {
+      this.distEl.classList.add("hidden");
+    }
+
+    // Tucked Cargo Integrity bar.
+    const pct = a.cargoTotal > 0 ? Math.max(0, Math.min(100, Math.round((a.cargoIntact / a.cargoTotal) * 100))) : 100;
+    this.cargoFillEl.style.width = `${pct}%`;
+    this.cargoFillEl.classList.toggle("wobble", a.wobbling);
+    this.cargoFillEl.classList.toggle("low", pct <= 50 && a.cargoTotal > 0);
   }
 
   dispose(): void {

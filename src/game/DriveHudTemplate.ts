@@ -4,6 +4,7 @@ export { ICON_VOL_ON };
 const ICON_BOLT = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
 const ICON_CAMP = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20 12 5l7 15"/><path d="m10 20 2-5 2 5"/></svg>`;
 const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>`;
+const ICON_CAM = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
 const ICON_LIST = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`;
 const ICON_WRENCH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a2 2 0 1 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-2.8 2.6-2.6z"/></svg>`;
 
@@ -38,6 +39,7 @@ export const DRIVE_HUD_HTML = `
 
   <div class="top-right-wrap">
     <div class="icon-bar">
+      <button class="icon-btn" id="btn-camera" type="button" title="Camera: Chase (C)" aria-label="Cycle Camera Mode">${ICON_CAM}</button>
       <button class="icon-btn" id="btn-mute" type="button" title="Mute (M)" aria-label="Toggle Mute">${ICON_VOL_ON}</button>
       <button class="icon-btn" id="btn-perf-lite" type="button" title="Graphics: High" aria-label="Toggle Graphics Quality">${ICON_BOLT}</button>
       <button class="icon-btn" id="btn-return-basecamp" type="button" title="Return to Basecamp" aria-label="Return to Basecamp">${ICON_CAMP}</button>
@@ -81,9 +83,7 @@ export const DRIVE_HUD_HTML = `
   </div>
 
   <div class="mist-overlay hidden" id="mist-overlay"></div>
-  <div class="trail-toast hidden" id="trail-toast"></div>
-  <div class="wildlife-prompt hidden" id="wildlife-prompt"></div>
-  <div class="drive-toast hidden" id="drive-toast"></div>
+  <div class="hazard-sign hidden" id="sign-banner"><span class="sign-icon" id="sign-icon">⚠</span><span id="sign-text">MUD</span></div>
   <div class="touch-layer" id="touch-layer"></div>
   <div class="loading-banner" id="d-loading">Initializing physics...</div>
 `;

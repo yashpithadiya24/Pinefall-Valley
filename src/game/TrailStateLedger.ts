@@ -73,11 +73,7 @@ export class TrailStateLedger {
     rec.crossedOutbound = true;
     rec.wearLevel = vehicleId === "timber_truck" ? 1.5 : 1.0;
     rec.tiltedIndices = [...plankIndices];
-    this.bus.emit("hazard:mutated", {
-      kind: "bridge",
-      id: bridgeId,
-      message: "Bridge planks weakened — drive slow on return!",
-    });
+    this.bus.emit("hazard:mutated", { kind: "bridge", id: bridgeId, message: "BRIDGE" });
     return true;
   }
 
@@ -89,11 +85,7 @@ export class TrailStateLedger {
     if (this.mudDeepened) return false;
     this.mudDeepened = true;
     this.mudDragExtra = 0.30;
-    this.bus.emit("hazard:mutated", {
-      kind: "mud",
-      id: "mud_basin",
-      message: "Mud ruts deepened — +30% drag on return!",
-    });
+    this.bus.emit("hazard:mutated", { kind: "mud", id: "mud_basin", message: "MUD" });
     return true;
   }
 
@@ -101,11 +93,7 @@ export class TrailStateLedger {
     if (this.landslideTriggered) return false;
     this.landslideTriggered = true;
     this.boulders = boulders.map((b) => ({ ...b }));
-    this.bus.emit("hazard:mutated", {
-      kind: "landslide",
-      id: "landslide_shelf",
-      message: "Landslide! Boulders on cliff shelf for return!",
-    });
+    this.bus.emit("hazard:mutated", { kind: "landslide", id: "landslide_shelf", message: "ROCKFALL" });
     return true;
   }
 
@@ -115,11 +103,7 @@ export class TrailStateLedger {
     if (changed) {
       this.waterfallEnteredCount += 1;
       if (this.waterfallEnteredCount === 1) {
-        this.bus.emit("hazard:mutated", {
-          kind: "waterfall",
-          id: "waterfall_spray",
-          message: "Waterfall spray — slick grip (-25%)!",
-        });
+        this.bus.emit("hazard:mutated", { kind: "waterfall", id: "waterfall_spray", message: "SPRAY" });
       }
     }
     return changed;
@@ -130,11 +114,7 @@ export class TrailStateLedger {
     if (!rec || rec.shooed) return false;
     rec.shooed = true;
     this.bus.emit("wildlife:shooed", { id, bonusCoins: ECO_WILDLIFE_BONUS_COINS, label: rec.label });
-    this.bus.emit("hazard:mutated", {
-      kind: "wildlife",
-      id,
-      message: `${rec.label} shooed safely (+${ECO_WILDLIFE_BONUS_COINS} c)!`,
-    });
+    this.bus.emit("hazard:mutated", { kind: "wildlife", id, message: "SAFE" });
     return true;
   }
 
@@ -142,11 +122,7 @@ export class TrailStateLedger {
     const rec = this.wildlife.get(id);
     if (!rec || rec.shooed || rec.spooked) return false;
     rec.spooked = true;
-    this.bus.emit("hazard:mutated", {
-      kind: "wildlife",
-      id,
-      message: `${rec.label} startled! Honk (H) next time!`,
-    });
+    this.bus.emit("hazard:mutated", { kind: "wildlife", id, message: "WILDLIFE [H]" });
     return true;
   }
 
