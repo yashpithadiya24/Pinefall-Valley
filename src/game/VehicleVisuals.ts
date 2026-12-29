@@ -81,12 +81,12 @@ export function createContactShadow(widthM: number, lengthM: number): THREE.Mesh
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "vehicle_contact_shadow";
-  mesh.renderOrder = 2;
+  mesh.renderOrder = 4;
   return mesh;
 }
 
@@ -96,14 +96,20 @@ export function resolveRecoveryTarget(
   quat: THREE.Quaternion,
   reason: RecoveryReason,
 ): { x: number; y: number; z: number; yaw: number } {
-  if (reason === "water") {
-    return physics.findNearestSafeRoadPoint(pos.x, pos.z);
-  }
+  if (reason === "water") return physics.findNearestSafeRoadPoint(pos.x, pos.z);
   const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(quat);
-  return {
-    x: pos.x,
-    y: Math.max(pos.y, physics.sampleGroundHeight(pos.x, pos.z)),
-    z: pos.z,
-    yaw: Math.atan2(fwd.x, fwd.z),
-  };
+  return { x: pos.x, y: Math.max(pos.y, physics.sampleGroundHeight(pos.x, pos.z)), z: pos.z, yaw: Math.atan2(fwd.x, fwd.z) };
+}
+
+export function updateContactShadowPose(
+  shadow: THREE.Mesh | null,
+  physics: PhysicsWorld,
+  pos: THREE.Vector3,
+  quat: THREE.Quaternion,
+): void {
+  if (!shadow) return;
+  const groundY = physics.raycastDown(pos.x, pos.y + 0.5, pos.z, 8)?.y ?? physics.sampleGroundHeight(pos.x, pos.z);
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(quat);
+  shadow.position.set(pos.x, groundY + 0.055, pos.z);
+  shadow.rotation.y = Math.atan2(fwd.x, fwd.z);
 }

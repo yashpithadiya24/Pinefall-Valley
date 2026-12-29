@@ -35,6 +35,17 @@ function makeSlopeLayout(angleDeg: number): ValleyLayout {
     structures: [],
     hazards: [],
     hazardZones: [],
+    wildlife: [],
+    instances: {
+      pine_tree_a: [],
+      pine_tree_b: [],
+      cliff_rock: [],
+      fence_post_rail: [],
+      bush_cluster: [],
+      grass_tuft: [],
+      wildflower_patch: [],
+      roadside_stone: [],
+    },
     river: { ...layout.river, lowerPoints: [], upperPoints: [] },
   };
 }

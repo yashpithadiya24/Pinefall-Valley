@@ -104,6 +104,11 @@ export class DeliveryLoop {
     this.saveWallet();
   }
 
+  resetSave(): void {
+    this.wallet = { coins: 0, timber: 0 };
+    this.saveWallet();
+  }
+
   getTargetId(): OutpostId | null {
     if (this.phase === "OUTBOUND") return this.contractId;
     if (this.phase === "RETURN") return "basecamp";

@@ -34,22 +34,19 @@ function moveTowards(current: number, target: number, maxDelta: number): number 
 }
 
 export class VehicleController {
-  readonly config: VehicleConfig;
-  readonly physics: PhysicsWorld;
-  readonly chassis: RAPIER.RigidBody;
-  readonly controller: RAPIER.DynamicRayCastVehicleController;
-  readonly modelRoot: THREE.Group | null;
+  readonly config: VehicleConfig; readonly physics: PhysicsWorld; readonly chassis: RAPIER.RigidBody;
+  readonly controller: RAPIER.DynamicRayCastVehicleController; readonly modelRoot: THREE.Group | null;
   readonly worldScale = VEHICLE_WORLD_SCALE;
-  private readonly ownColliders = new Set<number>();
-  private readonly wheelRigs: WheelRigItem[] = [];
+  private readonly ownColliders = new Set<number>(); private readonly wheelRigs: WheelRigItem[] = [];
   private readonly _pos = new THREE.Vector3(); private readonly _quat = new THREE.Quaternion();
+  private readonly _prevPos = new THREE.Vector3(); private readonly _prevQuat = new THREE.Quaternion();
+  private readonly _interpPos = new THREE.Vector3(); private readonly _interpQuat = new THREE.Quaternion();
   private readonly _up = new THREE.Vector3(); private readonly _fwd = new THREE.Vector3();
   private readonly _right = new THREE.Vector3(); private readonly _prevVel = new THREE.Vector3();
   private readonly _euler = new THREE.Euler();
   private throttleSmoothed = 0; private steerSmoothed = 0; private lastGrounded = 0; private flippedTimer = 0;
   private cargoLoadMult = 1.0; private hazardMudDragExtra = 0; private hazardGripMult = 1.0;
-  private latAccel = 0; private longAccel = 0; private vertAccel = 0;
-  private disposed = false;
+  private latAccel = 0; private longAccel = 0; private vertAccel = 0; private disposed = false;
 
   constructor(physics: PhysicsWorld, config: VehicleConfig, spawnPos: { x: number; y: number; z: number }, spawnYaw: number, modelRoot: THREE.Group | null = null) {
     this.physics = physics; this.config = config; this.modelRoot = modelRoot;
@@ -87,23 +84,32 @@ export class VehicleController {
       const rig = attachWheelRig(modelRoot, w.nodeName, i, w.x, localConnY, w.z, config, sc);
       if (rig) this.wheelRigs.push(rig);
     }
-    this.syncVisuals();
+    this._prevPos.set(spawnPos.x, spawnPos.y, spawnPos.z);
+    this._prevQuat.set(0, Math.sin(half), 0, Math.cos(half));
+    this.syncVisuals(1);
   }
 
-  setCargoLoadMultiplier(mult: number): void {
-    this.cargoLoadMult = Math.max(0.7, Math.min(1.3, mult));
+  capturePrevPose(): void {
+    const t = this.chassis.translation(); const r = this.chassis.rotation();
+    this._prevPos.set(t.x, t.y, t.z); this._prevQuat.set(r.x, r.y, r.z, r.w);
   }
 
+  getInterpolatedPose(alpha: number, outPos: THREE.Vector3, outQuat: THREE.Quaternion): void {
+    const t = this.chassis.translation(); const r = this.chassis.rotation();
+    this._pos.set(t.x, t.y, t.z); this._quat.set(r.x, r.y, r.z, r.w);
+    outPos.lerpVectors(this._prevPos, this._pos, alpha);
+    outQuat.slerpQuaternions(this._prevQuat, this._quat, alpha);
+  }
+
+  setCargoLoadMultiplier(mult: number): void { this.cargoLoadMult = Math.max(0.7, Math.min(1.3, mult)); }
   setHazardModifiers(mudDragExtra: number, gripMultiplier: number): void {
     this.hazardMudDragExtra = Math.max(0, Math.min(0.45, mudDragExtra));
     this.hazardGripMult = Math.max(0.5, Math.min(1.0, gripMultiplier));
   }
-
   applyBumpJolt(strength: number): void {
     const lv = this.chassis.linvel();
     this.chassis.setLinvel({ x: lv.x, y: lv.y + 0.55 * strength, z: lv.z }, true);
-    this.vertAccel += 13.5 * strength;
-    this.latAccel += (Math.random() < 0.5 ? -1 : 1) * 8.5 * strength;
+    this.vertAccel += 13.5 * strength; this.latAccel += (Math.random() < 0.5 ? -1 : 1) * 8.5 * strength;
   }
 
   fixedUpdate(dt: number, input: DriveInput): void {
@@ -192,12 +198,11 @@ export class VehicleController {
     this.flippedTimer = this._up.y < 0.35 && absSpeed < 2.2 ? this.flippedTimer + dt : 0;
   }
 
-  syncVisuals(): void {
+  syncVisuals(alpha = 1): void {
     if (!this.modelRoot || this.disposed) return;
-    const t = this.chassis.translation();
-    const r = this.chassis.rotation();
-    this.modelRoot.position.set(t.x, t.y, t.z);
-    this.modelRoot.quaternion.set(r.x, r.y, r.z, r.w);
+    this.getInterpolatedPose(alpha, this._interpPos, this._interpQuat);
+    this.modelRoot.position.copy(this._interpPos);
+    this.modelRoot.quaternion.copy(this._interpQuat);
     syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength * this.worldScale, this.config.wheelRadius * this.worldScale);
   }
 
@@ -207,17 +212,16 @@ export class VehicleController {
     this.chassis.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }, true);
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this._prevPos.set(target.x, target.y + 1.2, target.z); this._prevQuat.set(0, Math.sin(half), 0, Math.cos(half));
     this._prevVel.set(0, 0, 0);
     this.latAccel = this.longAccel = this.vertAccel = 0;
     this.throttleSmoothed = this.steerSmoothed = this.flippedTimer = 0;
-    this.syncVisuals();
+    this.syncVisuals(1);
   }
 
   getTelemetry(): VehicleTelemetry {
-    const t = this.chassis.translation();
-    const r = this.chassis.rotation();
-    this._pos.set(t.x, t.y, t.z);
-    this._quat.set(r.x, r.y, r.z, r.w);
+    const t = this.chassis.translation(); const r = this.chassis.rotation();
+    this._pos.set(t.x, t.y, t.z); this._quat.set(r.x, r.y, r.z, r.w);
     this._fwd.set(0, 0, 1).applyQuaternion(this._quat);
     this._euler.setFromQuaternion(this._quat, "YXZ");
     const lv = this.chassis.linvel();
@@ -226,12 +230,10 @@ export class VehicleController {
     for (let i = 0; i < this.controller.numWheels(); i++) if (this.controller.wheelIsInContact(i)) groundedWheels++;
     return {
       position: this._pos, quaternion: this._quat, speedMps, speedKmh: Math.round(Math.abs(speedMps) * 3.6),
-      pitchDeg: (Math.asin(THREE.MathUtils.clamp(this._fwd.y, -1, 1)) * 180) / Math.PI,
-      rollDeg: (this._euler.z * 180) / Math.PI,
+      pitchDeg: (Math.asin(THREE.MathUtils.clamp(this._fwd.y, -1, 1)) * 180) / Math.PI, rollDeg: (this._euler.z * 180) / Math.PI,
       lateralAccel: this.latAccel, longAccel: this.longAccel, verticalAccel: this.vertAccel,
       steerAngle: this.steerSmoothed, throttleSmoothed: this.throttleSmoothed, groundedWheels,
-      isFlipped: this.flippedTimer > 1.8, isSubmerged: this.physics.isSubmergedInWater(t.x, t.y + 0.3, t.z),
-      inMud: this.physics.isInsideMudBasin(t.x, t.z),
+      isFlipped: this.flippedTimer > 1.8, isSubmerged: this.physics.isSubmergedInWater(t.x, t.y + 0.3, t.z), inMud: this.physics.isInsideMudBasin(t.x, t.z),
     };
   }
 

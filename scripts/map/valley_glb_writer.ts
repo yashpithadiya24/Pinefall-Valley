@@ -109,14 +109,14 @@ function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[], _river: Riv
   const roadAlphaAndLift = (rt: RouteSpline, d: number): [number, number] => {
     // Feather 3.5 m at route starts/ends (Outpost pad entries)
     let alpha = Math.min(clamp01(d / 3.5), clamp01((rt.lengthM - d) / 3.5));
-    let lift = 0.04;
+    let lift = 0.07;
     if (rt.id === "leg1_risky") {
       if (d >= MUD_BASIN_D_START - 3.5 && d <= MUD_BASIN_D_START) {
         const k = (MUD_BASIN_D_START - d) / 3.5;
-        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.09;
+        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.12;
       } else if (d >= MUD_BASIN_D_END && d <= MUD_BASIN_D_END + 3.5) {
         const k = (d - MUD_BASIN_D_END) / 3.5;
-        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.09;
+        alpha = Math.min(alpha, k); lift = -0.05 + k * 0.12;
       }
     }
     return [alpha, lift];

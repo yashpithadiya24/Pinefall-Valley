@@ -169,13 +169,16 @@ export function buildLiveMudPuddles(
   staticRaw: THREE.Group,
 ): LiveMudRig {
   const puddleRaw = new THREE.Group();
-  for (const p of mudPlacements) {
+  for (let i = 0; i < mudPlacements.length; i++) {
+    const p = mudPlacements[i];
+    // Stagger alternating mud patches by 8 mm to eliminate overlap z-fighting.
+    const staggerY = (i % 2) * 0.008;
     const inst = cloneEnhanced(proto);
     const baseWrap = new THREE.Group();
-    baseWrap.position.set(p.x, p.y, p.z);
+    baseWrap.position.set(p.x, p.y + staggerY, p.z);
     baseWrap.rotation.set(0, p.rotY, 0);
     const pudWrap = new THREE.Group();
-    pudWrap.position.set(p.x, p.y, p.z);
+    pudWrap.position.set(p.x, p.y + staggerY, p.z);
     pudWrap.rotation.set(0, p.rotY, 0);
     for (const ch of unpackChildren(inst)) {
       if (ch.name === "puddle_surface") pudWrap.add(ch);
@@ -190,7 +193,12 @@ export function buildLiveMudPuddles(
     if (m instanceof THREE.Mesh) {
       m.castShadow = false;
       m.receiveShadow = true;
-      if (m.material instanceof THREE.MeshStandardMaterial) materials.push(m.material);
+      if (m.material instanceof THREE.MeshStandardMaterial) {
+        m.material.polygonOffset = true;
+        m.material.polygonOffsetFactor = -1;
+        m.material.polygonOffsetUnits = -1;
+        materials.push(m.material);
+      }
     }
   });
   return { group, baseY: group.position.y, materials };

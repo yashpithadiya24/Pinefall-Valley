@@ -8,6 +8,9 @@ export interface DriveHudCallbacks {
   onOpenViewer(): void;
   onOpenBasecamp(): void;
   onTogglePerfLite(lite: boolean): void;
+  onToggleMute(): void;
+  onTogglePause(): void;
+  onResetSave(): void;
   onSwapVehicle(id: VehicleId): void;
   onHorn(): void;
   onRecover(): void;
@@ -35,6 +38,9 @@ export class DriveHud {
   private readonly routeEl: HTMLSpanElement;
   private readonly hornBtn: HTMLButtonElement;
   private readonly perfBtn: HTMLButtonElement;
+  private readonly muteBtn: HTMLButtonElement;
+  private readonly pauseOverlay: HTMLDivElement;
+  private readonly bargePromptEl: HTMLDivElement;
   private readonly basecampBtn: HTMLButtonElement;
   private readonly progPanel: HTMLDivElement;
   private readonly progTitleEl: HTMLSpanElement;
@@ -69,6 +75,9 @@ export class DriveHud {
     this.routeEl = root.querySelector("#d-route")!;
     this.hornBtn = root.querySelector("#btn-horn")!;
     this.perfBtn = root.querySelector("#btn-perf-lite")!;
+    this.muteBtn = root.querySelector("#btn-mute")!;
+    this.pauseOverlay = root.querySelector("#pause-overlay")!;
+    this.bargePromptEl = root.querySelector("#barge-prompt")!;
     this.basecampBtn = root.querySelector("#btn-open-basecamp")!;
     this.progPanel = root.querySelector("#delivery-bar")!;
     this.progTitleEl = root.querySelector("#prog-title")!;
@@ -108,8 +117,27 @@ export class DriveHud {
       cb.onTogglePerfLite(this.liteMode);
     });
     this.hornBtn.addEventListener("click", () => cb.onHorn());
+    this.muteBtn.addEventListener("click", () => cb.onToggleMute());
+    root.querySelector("#btn-pause")!.addEventListener("click", () => cb.onTogglePause());
+    root.querySelector("#btn-resume")!.addEventListener("click", () => cb.onTogglePause());
+    root.querySelector("#btn-pause-basecamp")!.addEventListener("click", () => { cb.onTogglePause(); cb.onOpenBasecamp(); });
+    root.querySelector("#btn-reset-save")!.addEventListener("click", () => cb.onResetSave());
     root.querySelector("#btn-recover")!.addEventListener("click", () => cb.onRecover());
     this.setActiveVehicle("trail_pickup");
+  }
+
+  setMuted(muted: boolean): void {
+    this.muteBtn.classList.toggle("active", muted);
+    this.muteBtn.textContent = muted ? "Unmute (M)" : "Mute (M)";
+  }
+
+  setPaused(paused: boolean): void {
+    this.pauseOverlay.classList.toggle("hidden", !paused);
+  }
+
+  setBargePrompt(text: string | null): void {
+    this.bargePromptEl.classList.toggle("hidden", !text);
+    if (text) this.bargePromptEl.textContent = text;
   }
 
   setActiveVehicle(id: VehicleId): void {

@@ -8,6 +8,10 @@ export const DRIVE_HUD_HTML = `
       <button class="btn" id="btn-open-viewer">Map Viewer</button>
       <button class="btn" id="btn-perf-lite">Perf: High</button>
     </div>
+    <div class="hud-top-row">
+      <button class="btn" id="btn-mute">Mute (M)</button>
+      <button class="btn" id="btn-pause">Pause (Esc)</button>
+    </div>
     <button class="btn hidden" id="btn-open-basecamp">Basecamp</button>
     <div class="vehicle-pills" id="vehicle-pills"></div>
     <div class="veh-stats">
@@ -15,7 +19,7 @@ export const DRIVE_HUD_HTML = `
       <span class="k">Grip</span><div class="stat-bar"><div class="stat-fill" id="stat-grip"></div></div>
       <span class="k">Cargo</span><div class="stat-bar"><div class="stat-fill cargo" id="stat-cargo"></div></div>
     </div>
-    <div class="hud-hint drive-hint-desktop">WASD / Arrows: Drive · Space: Brake · H: Horn · R: Recover · 1–3: Swap</div>
+    <div class="hud-hint drive-hint-desktop">WASD: Drive · Space: Brake · H: Horn · F: Barge · R: Recover · M: Mute</div>
   </div>
 
   <div class="hud-panel delivery-top-center hidden" id="delivery-bar">
@@ -53,9 +57,23 @@ export const DRIVE_HUD_HTML = `
     </div>
   </div>
 
+  <div class="overlay-backdrop hidden" id="pause-overlay">
+    <div class="parchment-card compact-card">
+      <div class="modal-kicker">Pinefall Valley</div>
+      <h2>Paused</h2>
+      <p class="modal-sub">Take a breather on the trail.</p>
+      <div class="choice-stack">
+        <button class="btn choice-btn primary" id="btn-resume"><strong>Resume</strong><span>Continue your run</span></button>
+        <button class="btn choice-btn" id="btn-pause-basecamp"><strong>Back to Basecamp</strong><span>Pick a new truck or route</span></button>
+        <button class="btn choice-btn" id="btn-reset-save"><strong>Reset Save</strong><span>Clear saved Coins &amp; Timber</span></button>
+      </div>
+    </div>
+  </div>
+
   <div class="mist-overlay hidden" id="mist-overlay"></div>
   <div class="trail-toast hidden" id="trail-toast"></div>
   <div class="wildlife-prompt hidden" id="wildlife-prompt"></div>
+  <div class="barge-prompt hidden" id="barge-prompt"></div>
   <div class="drive-toast hidden" id="drive-toast"></div>
   <div class="touch-layer" id="touch-layer"></div>
   <div class="loading-banner" id="d-loading">Initializing physics...</div>

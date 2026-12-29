@@ -18,6 +18,46 @@ export function composeInstanceMatrix(t: InstancedPropTransform, out = new THREE
   return out.compose(_pos, _quat, _scale);
 }
 
+export interface SpatialChunk {
+  cx: number;
+  cz: number;
+  items: Array<{ transform: InstancedPropTransform; originalIndex: number }>;
+}
+
+/** Partitions instanced transforms into a gridDim x gridDim spatial grid (e.g. 4x4 = up to 16 chunks). */
+export function partitionSpatialGrid(
+  transforms: InstancedPropTransform[],
+  gridDim = 4,
+): SpatialChunk[] {
+  if (transforms.length === 0) return [];
+  if (gridDim <= 1) {
+    return [{ cx: 0, cz: 0, items: transforms.map((transform, originalIndex) => ({ transform, originalIndex })) }];
+  }
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const t of transforms) {
+    if (t.x < minX) minX = t.x;
+    if (t.x > maxX) maxX = t.x;
+    if (t.z < minZ) minZ = t.z;
+    if (t.z > maxZ) maxZ = t.z;
+  }
+  const spanX = Math.max(1e-3, maxX - minX);
+  const spanZ = Math.max(1e-3, maxZ - minZ);
+  const buckets = new Map<string, SpatialChunk>();
+  for (let i = 0; i < transforms.length; i++) {
+    const t = transforms[i];
+    const cx = Math.min(gridDim - 1, Math.max(0, Math.floor(((t.x - minX) / spanX) * gridDim)));
+    const cz = Math.min(gridDim - 1, Math.max(0, Math.floor(((t.z - minZ) / spanZ) * gridDim)));
+    const key = `${cx}_${cz}`;
+    let ch = buckets.get(key);
+    if (!ch) {
+      ch = { cx, cz, items: [] };
+      buckets.set(key, ch);
+    }
+    ch.items.push({ transform: t, originalIndex: i });
+  }
+  return [...buckets.values()];
+}
+
 function classifyMaterial(mat: THREE.Material): MaterialBucket {
   if (!(mat instanceof THREE.MeshStandardMaterial)) return "matte";
   const em = mat.emissive;
@@ -39,13 +79,7 @@ function makeBucketMaterial(bucket: MaterialBucket): THREE.Material {
     case "glossy":
       return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.10, metalness: 0.18, envMapIntensity: 0.85 });
     case "emissive":
-      return new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        color: 0xffffff,
-        emissive: 0xffffff,
-        emissiveIntensity: 0.95,
-        roughness: 0.2,
-      });
+      return new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.95, roughness: 0.2 });
   }
 }
 
@@ -54,15 +88,12 @@ function toVertexColoredNonIndexed(mesh: THREE.Mesh, transform: THREE.Matrix4): 
   const geo = src.index ? src.toNonIndexed() : src.clone();
   geo.applyMatrix4(transform);
   if (!geo.getAttribute("normal")) geo.computeVertexNormals();
-
   const count = geo.getAttribute("position").count;
   const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const col = new THREE.Color(1, 1, 1);
   if (mat instanceof THREE.MeshStandardMaterial) {
     col.copy(mat.color);
-    if (classifyMaterial(mat) === "emissive") {
-      col.lerp(mat.emissive, 0.55).multiplyScalar(Math.min(1.5, 0.85 + mat.emissiveIntensity * 0.35));
-    }
+    if (classifyMaterial(mat) === "emissive") col.lerp(mat.emissive, 0.55).multiplyScalar(Math.min(1.5, 0.85 + mat.emissiveIntensity * 0.35));
   }
   const existing = geo.getAttribute("color");
   const colors = new Float32Array(count * 3);
@@ -100,7 +131,7 @@ function seededUnit(i: number, seed: number): number {
   return x - Math.floor(x);
 }
 
-/** Builds minimal THREE.InstancedMesh batches with optional seeded per-instance color variation. */
+/** Builds THREE.InstancedMesh batches, optionally split into a spatialGrid x spatialGrid frustum-culled grid. */
 export function buildInstancedBatches(
   protoScene: THREE.Object3D,
   transforms: InstancedPropTransform[],
@@ -108,12 +139,14 @@ export function buildInstancedBatches(
   castShadow = true,
   tintPalette?: number[],
   tintSeed = 1,
+  spatialGrid = 1,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `instanced_${label}`;
   if (transforms.length === 0) return group;
 
   const buckets = collectBucketGeos(protoScene);
+  const chunks = partitionSpatialGrid(transforms, spatialGrid);
   const mat4 = new THREE.Matrix4();
   const tint = new THREE.Color();
 
@@ -121,23 +154,29 @@ export function buildInstancedBatches(
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     if (!merged) continue;
-    const inst = new THREE.InstancedMesh(merged, makeBucketMaterial(bucket), transforms.length);
-    inst.name = `${label}_${bucket}`;
-    inst.castShadow = castShadow;
-    inst.receiveShadow = true;
-    for (let i = 0; i < transforms.length; i++) {
-      composeInstanceMatrix(transforms[i], mat4);
-      inst.setMatrixAt(i, mat4);
-      if (tintPalette && tintPalette.length > 0) {
-        const idx = Math.floor(seededUnit(i, tintSeed) * tintPalette.length) % tintPalette.length;
-        tint.setHex(tintPalette[idx]);
-        inst.setColorAt(i, tint);
+    const material = makeBucketMaterial(bucket);
+
+    for (const chunk of chunks) {
+      const inst = new THREE.InstancedMesh(merged, material, chunk.items.length);
+      inst.name = spatialGrid > 1 ? `${label}_${bucket}_${chunk.cx}_${chunk.cz}` : `${label}_${bucket}`;
+      inst.castShadow = castShadow;
+      inst.receiveShadow = true;
+      inst.frustumCulled = true;
+      for (let i = 0; i < chunk.items.length; i++) {
+        const entry = chunk.items[i];
+        composeInstanceMatrix(entry.transform, mat4);
+        inst.setMatrixAt(i, mat4);
+        if (tintPalette && tintPalette.length > 0) {
+          const idx = Math.floor(seededUnit(entry.originalIndex, tintSeed) * tintPalette.length) % tintPalette.length;
+          tint.setHex(tintPalette[idx]);
+          inst.setColorAt(i, tint);
+        }
       }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      group.add(inst);
     }
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    inst.computeBoundingSphere();
-    group.add(inst);
   }
   return group;
 }

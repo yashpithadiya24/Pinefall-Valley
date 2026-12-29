@@ -5,6 +5,10 @@ export interface InputCallbacks {
   onHorn(): void;
   onRecover(): void;
   onSwapVehicle(id: VehicleId): void;
+  onBoardBarge?(): void;
+  onToggleMute?(): void;
+  onTogglePause?(): void;
+  onUserInteract?(): void;
 }
 
 const VEHICLE_HOTKEYS: Record<string, VehicleId> = {
@@ -24,17 +28,21 @@ export class InputManager {
     const onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
     const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e);
     const onBlur = () => this.resetAll();
+    const onInteract = () => this.cb.onUserInteract?.();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pointerdown", onInteract, { passive: true });
     this.cleanups.push(
       () => window.removeEventListener("keydown", onKeyDown),
       () => window.removeEventListener("keyup", onKeyUp),
       () => window.removeEventListener("blur", onBlur),
+      () => window.removeEventListener("pointerdown", onInteract),
     );
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
+    this.cb.onUserInteract?.();
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
 
@@ -48,11 +56,11 @@ export class InputManager {
         this.cb.onSwapVehicle(swapId);
         return;
       }
-      if (code === "KeyH") {
-        this.cb.onHorn();
-      } else if (code === "KeyR") {
-        this.cb.onRecover();
-      }
+      if (code === "KeyH") this.cb.onHorn();
+      else if (code === "KeyR") this.cb.onRecover();
+      else if (code === "KeyF") this.cb.onBoardBarge?.();
+      else if (code === "KeyM") this.cb.onToggleMute?.();
+      else if (code === "Escape") this.cb.onTogglePause?.();
     }
     this.keys.add(code);
   }

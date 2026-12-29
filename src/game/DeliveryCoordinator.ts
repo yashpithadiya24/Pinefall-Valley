@@ -61,6 +61,11 @@ export class DeliveryCoordinator {
     this.loop?.addBonusCoins(amount);
   }
 
+  resetSave(): void {
+    this.loop?.resetSave();
+    this.hud.showToast("Save reset (0 Coins, 0 Timber)", 1800);
+  }
+
   syncCargo(intact: number, total: number): void {
     this.loop?.syncCargo(intact, total);
   }

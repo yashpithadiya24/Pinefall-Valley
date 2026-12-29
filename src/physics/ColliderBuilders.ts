@@ -1,5 +1,8 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import type { HeightfieldSpec, ModelPlacement, ValleyLayout } from "../map/ValleyTypes.ts";
+import { buildSolidPropColliders, type PropColliderCounts } from "./PropColliders.ts";
+
+export type { PropColliderCounts } from "./PropColliders.ts";
 
 export const BRIDGE_DECK_TOP_OFFSET = 0.96;
 export const DOCK_DECK_TOP_OFFSET = 1.0;
@@ -62,10 +65,16 @@ function addStaticBox(
   return world.createCollider(desc, body);
 }
 
+export interface StaticWorldBuildResult {
+  waterSensorHandles: Set<number>;
+  propCounts: PropColliderCounts;
+  bargeBody: RAPIER.RigidBody | null;
+}
+
 export function buildStaticWorldColliders(
   world: RAPIER.World,
   layout: ValleyLayout,
-): Set<number> {
+): StaticWorldBuildResult {
   const hf = layout.heightfield;
   const width = (hf.cols - 1) * hf.cellSize;
   const depth = (hf.rows - 1) * hf.cellSize;
@@ -149,5 +158,6 @@ export function buildStaticWorldColliders(
   }
   const pool = addStaticBox(world, -32, upperWaterY - WATER_RESET_DEPTH - 0.6, -44.2, 0, 6.8, 0.6, 9.5, 0, true);
   waterSensorHandles.add(pool.handle);
-  return waterSensorHandles;
+  const { counts: propCounts, bargeBody } = buildSolidPropColliders(world, layout);
+  return { waterSensorHandles, propCounts, bargeBody };
 }

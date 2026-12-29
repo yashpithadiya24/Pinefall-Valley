@@ -4,9 +4,11 @@ import {
   WATER_RESET_DEPTH,
   buildStaticWorldColliders,
   sampleHeightfieldBilinear,
+  type PropColliderCounts,
 } from "./ColliderBuilders.ts";
 
 export { sampleHeightfieldBilinear, toRapierHeightfieldArray } from "./ColliderBuilders.ts";
+export type { PropColliderCounts } from "./ColliderBuilders.ts";
 
 export const FIXED_DT = 1 / 60;
 export const MAX_SUBSTEPS = 3;
@@ -33,14 +35,30 @@ export class PhysicsWorld {
   readonly world: RAPIER.World;
   readonly layout: ValleyLayout;
   readonly waterSensorHandles: Set<number>;
+  readonly propColliderCounts: PropColliderCounts;
+  readonly bargeBody: RAPIER.RigidBody | null;
   private readonly dynamicBoulderBodies: RAPIER.RigidBody[] = [];
   private accumulator = 0;
 
   constructor(layout: ValleyLayout) {
     this.layout = layout;
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-    this.waterSensorHandles = buildStaticWorldColliders(this.world, layout);
+    const built = buildStaticWorldColliders(this.world, layout);
+    this.waterSensorHandles = built.waterSensorHandles;
+    this.propColliderCounts = built.propCounts;
+    this.bargeBody = built.bargeBody;
     this.world.step(); // Prime query pipeline for immediate raycasts.
+  }
+
+  getInterpolationAlpha(): number {
+    return Math.max(0, Math.min(1, this.accumulator / FIXED_DT));
+  }
+
+  setBargePose(x: number, y: number, z: number, rotY: number): void {
+    if (!this.bargeBody) return;
+    const half = rotY * 0.5;
+    this.bargeBody.setNextKinematicTranslation({ x, y: y + 0.425, z });
+    this.bargeBody.setNextKinematicRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
   }
 
   step(frameDt: number, onSubstep?: (dt: number) => void): number {
@@ -127,6 +145,19 @@ export class PhysicsWorld {
       this.world.removeRigidBody(body);
     }
     this.dynamicBoulderBodies.length = 0;
+  }
+
+  distanceToRiver(x: number, z: number): number {
+    const pts = this.layout.river.lowerPoints;
+    let best = Math.hypot(x + 32, z + 44.2);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i]; const b = pts[i + 1];
+      const abx = b.x - a.x; const abz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / (abx * abx + abz * abz || 1)));
+      const d = Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t));
+      if (d < best) best = d;
+    }
+    return best;
   }
 
   dispose(): void {
