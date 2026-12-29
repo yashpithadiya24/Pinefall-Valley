@@ -4,6 +4,7 @@ import type { CargoManager } from "./CargoManager.ts";
 import type { DriveHud } from "./DriveHud.ts";
 import type { DriveInput, VehicleController } from "../physics/VehicleController.ts";
 import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
+import { updateFoliageCulling } from "../viewer/InstancedPropBuilder.ts";
 import type { LightingRig } from "../viewer/LightingRig.ts";
 import type { LoadedValley } from "../viewer/ValleySceneLoader.ts";
 
@@ -13,10 +14,12 @@ export function applyPerfLiteSettings(
   loaded: LoadedValley | null,
   hud: DriveHud,
   lite: boolean,
+  focusPos?: THREE.Vector3,
 ): void {
   if (loaded) {
     loaded.foliageDetailGroup.visible = !lite;
-    for (const m of loaded.pineShadowMeshes) m.castShadow = !lite;
+    if (focusPos) updateFoliageCulling(loaded.foliageChunks, focusPos, lite);
+    else for (const m of loaded.pineShadowMeshes) m.castShadow = !lite;
   }
   renderer.setPixelRatio(lite ? 1.0 : Math.min(window.devicePixelRatio || 1, 2));
   lighting.setShadowSize(lite ? 1024 : 2048);
@@ -50,7 +53,7 @@ export function stepVehicleAndBarge(
   }
   if (bargeRes?.arrivedLand) {
     const al = bargeRes.arrivedLand;
-    vehicle.recover({ x: al.landX, y: al.landY, z: al.landZ }, al.landYaw);
+    vehicle.recover({ x: al.landX, y: al.landY, z: al.landZ }, al.landYaw, 0.65);
     hud.showTrailToast("Disembarked from River Barge!", 2400);
     return;
   }

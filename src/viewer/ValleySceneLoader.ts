@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import type { ModelPlacement, ValleyLayout } from "../map/ValleyTypes.ts";
 import { buildLiveBarge, type LiveBargeRig } from "./BargeMeshBuilder.ts";
 import { toPublicUrl } from "./CameraPresets.ts";
-import { batchStaticWorld, buildInstancedBatches } from "./InstancedPropBuilder.ts";
+import { batchStaticWorld, buildInstancedBatches, collectFoliageChunks, type FoliageChunkEntry } from "./InstancedPropBuilder.ts";
 import {
   buildLiveBridgeSegment, buildLiveCrane, buildLiveMudPuddles, buildLiveWildlife,
   type CraneRig, type LiveBridgePlank, type LiveMudRig, type LiveWildlifeRig,
@@ -18,6 +18,7 @@ export interface LoadedValley {
   group: THREE.Group;
   stagedVehiclesGroup: THREE.Group;
   foliageDetailGroup: THREE.Group;
+  foliageChunks: FoliageChunkEntry[];
   pineShadowMeshes: THREE.Mesh[];
   bargeRig: LiveBargeRig | null;
   cranes: CraneRig[];
@@ -124,11 +125,13 @@ export class ValleySceneLoader {
     foliageDetailGroup.name = "foliage_detail_group";
     group.add(foliageDetailGroup);
     const pineShadowMeshes: THREE.Mesh[] = [];
+    const foliageChunks: FoliageChunkEntry[] = [];
 
     for (const spec of instSpecs) {
       const proto = this.cache.get(toPublicUrl(spec.path));
       if (!proto) continue;
       const batch = buildInstancedBatches(proto.scene, spec.data, spec.key, spec.shadow, spec.tints ? [...spec.tints] : undefined, spec.seed, spec.grid);
+      if (spec.grid > 1) foliageChunks.push(...collectFoliageChunks(batch, spec.key));
       if (spec.key === "pine_tree_a" || spec.key === "pine_tree_b") {
         batch.traverse((m) => { if (m instanceof THREE.Mesh) pineShadowMeshes.push(m); });
       }
@@ -210,6 +213,6 @@ export class ValleySceneLoader {
     const stagedVehiclesGroup = batchStaticWorld(stagedRaw, "valley_staged_vehicles");
     group.add(stagedVehiclesGroup);
 
-    return { group, stagedVehiclesGroup, foliageDetailGroup, pineShadowMeshes, bargeRig, cranes, bridgePlanks, mudRig, wildlifeRigs, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
+    return { group, stagedVehiclesGroup, foliageDetailGroup, foliageChunks, pineShadowMeshes, bargeRig, cranes, bridgePlanks, mudRig, wildlifeRigs, layout, cache: this.cache, loadedModelCount: this.cache.size, water };
   }
 }

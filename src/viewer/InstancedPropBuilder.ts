@@ -181,6 +181,50 @@ export function buildInstancedBatches(
   return group;
 }
 
+export interface FoliageChunkEntry {
+  mesh: THREE.InstancedMesh;
+  layer: string;
+  center: THREE.Vector3;
+  radius: number;
+}
+
+/** Main-pass and shadow-pass distance culling over 4x4 spatial InstancedMesh chunks. */
+export function updateFoliageCulling(
+  chunks: FoliageChunkEntry[],
+  focusPos: THREE.Vector3,
+  isLite: boolean,
+): void {
+  for (const ch of chunks) {
+    const dist = Math.max(0, ch.center.distanceTo(focusPos) - ch.radius);
+    if (ch.layer === "grass_tuft" || ch.layer === "wildflower_patch") {
+      ch.mesh.visible = !isLite && dist < 75;
+      ch.mesh.castShadow = false;
+    } else if (ch.layer === "bush_cluster" || ch.layer === "roadside_stone") {
+      ch.mesh.visible = dist < 115;
+      ch.mesh.castShadow = false;
+    } else if (ch.layer === "pine_tree_a" || ch.layer === "pine_tree_b") {
+      ch.mesh.visible = dist < (isLite ? 135 : 195);
+      ch.mesh.castShadow = !isLite && dist < 70;
+    }
+  }
+}
+
+export function collectFoliageChunks(group: THREE.Object3D, layer: string): FoliageChunkEntry[] {
+  const out: FoliageChunkEntry[] = [];
+  group.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh)) return;
+    if (!o.boundingSphere) o.computeBoundingSphere();
+    if (!o.boundingSphere) return;
+    out.push({
+      mesh: o,
+      layer,
+      center: o.boundingSphere.center.clone(),
+      radius: o.boundingSphere.radius,
+    });
+  });
+  return out;
+}
+
 /** Collapses static placed landmarks/vehicles/hazards into <= 5 PBR-bucketed draw calls. */
 export function batchStaticWorld(root: THREE.Object3D, label: string): THREE.Group {
   const out = new THREE.Group();

@@ -91,6 +91,7 @@ export function buildStaticWorldColliders(
 
   // Continuous static box collider for each 24 m wooden bridge (flush at deck_top_y = y + 0.96 m).
   const bridges = new Map<string, ModelPlacement[]>();
+  let curbRails = 0;
   for (const h of layout.hazards) {
     if (h.role === "bridge") {
       const prefix = h.id.replace(/_\d+$/, "");
@@ -119,7 +120,14 @@ export function buildStaticWorldColliders(
       if (proj > maxP) maxP = proj;
     }
     const halfT = 0.22;
-    addStaticBox(world, avgX, deckTopY - halfT, avgZ, rotY, 2.2, halfT, (maxP - minP) * 0.5 + 3.05, 1.05);
+    const halfLen = (maxP - minP) * 0.5 + 3.05;
+    addStaticBox(world, avgX, deckTopY - halfT, avgZ, rotY, 2.2, halfT, halfLen, 1.05);
+    // Low wooden bridge curb rails (0.42 m high, 0.22 m thick along +-2.05 m deck edges).
+    for (const side of [-2.05, 2.05]) {
+      const [rx, rz] = rotateLocalXZ(side, 0, rotY);
+      addStaticBox(world, avgX + rx, deckTopY + 0.21, avgZ + rz, rotY, 0.11, 0.21, halfLen, 0.4);
+      curbRails++;
+    }
   }
 
   for (const s of layout.structures) {
@@ -159,5 +167,6 @@ export function buildStaticWorldColliders(
   const pool = addStaticBox(world, -32, upperWaterY - WATER_RESET_DEPTH - 0.6, -44.2, 0, 6.8, 0.6, 9.5, 0, true);
   waterSensorHandles.add(pool.handle);
   const { counts: propCounts, bargeBody } = buildSolidPropColliders(world, layout);
+  propCounts.curbRails = curbRails;
   return { waterSensorHandles, propCounts, bargeBody };
 }

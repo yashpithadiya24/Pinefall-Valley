@@ -63,6 +63,10 @@ export class HazardManager {
     }
   }
 
+  getFallenBoulders(): Array<{ x: number; z: number }> {
+    return this.ledger.boulders.map((b) => ({ x: b.x, z: b.z }));
+  }
+
   onHorn(pos: { x: number; y: number; z: number }): boolean {
     let shooedAny = false;
     for (const w of this.loaded.wildlifeRigs) {

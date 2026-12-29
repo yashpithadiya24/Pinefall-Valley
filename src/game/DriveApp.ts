@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import type { EventBus, RecoveryReason, VehicleId } from "../core/EventBus.ts";
 import { ensureRapierInit, PhysicsWorld } from "../physics/PhysicsWorld.ts";
+import { RecoveryHelper } from "../physics/RecoveryHelper.ts";
 import { VehicleController } from "../physics/VehicleController.ts";
 import { createAtmosphereEffects, type AtmosphereSystem } from "../viewer/AtmosphereEffects.ts";
+import { updateFoliageCulling } from "../viewer/InstancedPropBuilder.ts";
 import { createLightingRig, type LightingRig } from "../viewer/LightingRig.ts";
 import type { EnhancedWater } from "../viewer/MaterialEnhancer.ts";
 import type { LoadedValley, ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
@@ -17,7 +19,7 @@ import { HazardManager } from "./HazardManager.ts";
 import { playCargoThud, playToyHorn } from "./HornAudio.ts";
 import { InputManager } from "./InputManager.ts";
 import { VEHICLE_CONFIGS, VEHICLE_WORLD_SCALE } from "./VehicleConfigs.ts";
-import { createContactShadow, loadVehicleMesh, resolveRecoveryTarget, updateContactShadowPose } from "./VehicleVisuals.ts";
+import { createContactShadow, loadVehicleMesh, updateContactShadowPose } from "./VehicleVisuals.ts";
 
 export interface DriveAppOptions { renderer: THREE.WebGLRenderer; loader: ValleySceneLoader; bus: EventBus; }
 const BASECAMP_SPAWN = { x: 0, y: 3.10, z: 116, yaw: Math.PI };
@@ -31,19 +33,20 @@ export class DriveApp {
   private readonly handleResize = () => this.onResize();
   private readonly _iPos = new THREE.Vector3(); private readonly _iQuat = new THREE.Quaternion();
   private loaded: LoadedValley | null = null; private physics: PhysicsWorld | null = null;
-  private hazards: HazardManager | null = null; private barge: BargeFerry | null = null;
-  private vehicle: VehicleController | null = null; private contactShadow: THREE.Mesh | null = null;
-  private chaseCam: ChaseCamera | null = null; private atmosphere: AtmosphereSystem | null = null;
-  private water: EnhancedWater | null = null; private activeVehicleId: VehicleId = "trail_pickup";
-  private lastTime = performance.now(); private fpsAccum = 0; private fpsFrames = 0;
-  private hudAccum = 0; private recoverCooldown = 0; private paused = false; private disposed = false;
+  private recovery: RecoveryHelper | null = null; private hazards: HazardManager | null = null;
+  private barge: BargeFerry | null = null; private vehicle: VehicleController | null = null;
+  private contactShadow: THREE.Mesh | null = null; private chaseCam: ChaseCamera | null = null;
+  private atmosphere: AtmosphereSystem | null = null; private water: EnhancedWater | null = null;
+  private activeVehicleId: VehicleId = "trail_pickup"; private lastTime = performance.now();
+  private fpsAccum = 0; private fpsFrames = 0; private hudAccum = 0; private recoverCooldown = 0;
+  private lastRecoverMs = 0; private cullTick = 0; private isLite = false; private paused = false; private disposed = false;
 
   constructor(hudRoot: HTMLElement, opts: DriveAppOptions) {
     this.renderer = opts.renderer; this.loader = opts.loader; this.bus = opts.bus;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 480);
     this.lighting = createLightingRig(this.scene, this.renderer);
-    this.lighting.setMode("valley");
+    this.lighting.setMode("drive");
     this.cargo = new CargoManager(this.bus, this.loader, playCargoThud);
     this.hud = new DriveHud(hudRoot, {
       onOpenViewer: () => this.bus.emit("mode:changed", { mode: "viewer" }),
@@ -94,6 +97,7 @@ export class DriveApp {
       this.atmosphere = createAtmosphereEffects(loaded.layout.river.waterfallPoint);
       this.scene.add(this.atmosphere.group, loaded.group);
       this.physics = new PhysicsWorld(loaded.layout);
+      this.recovery = new RecoveryHelper(loaded.layout);
       this.hazards = new HazardManager(this.bus, this.scene, loaded, this.physics);
       this.barge = new BargeFerry(loaded.bargeRig);
       this.chaseCam = new ChaseCamera(this.camera, (x, z) => this.physics?.sampleGroundHeight(x, z) ?? 0);
@@ -108,28 +112,19 @@ export class DriveApp {
   }
 
   private applyPerfLite(lite: boolean): void {
-    applyPerfLiteSettings(this.renderer, this.lighting, this.loaded, this.hud, lite);
+    this.isLite = lite;
+    applyPerfLiteSettings(this.renderer, this.lighting, this.loaded, this.hud, lite, this.vehicle?.getTelemetry().position);
   }
 
-  private toggleMute(): void {
-    const next = !this.audio.isMuted();
-    this.audio.setMuted(next);
-    this.hud.setMuted(next);
-  }
-
+  private toggleMute(): void { const next = !this.audio.isMuted(); this.audio.setMuted(next); this.hud.setMuted(next); }
   private togglePause(): void {
     if (this.coordinator.isModalOpen()) return;
-    this.paused = !this.paused;
-    this.audio.setPaused(this.paused);
-    this.hud.setPaused(this.paused);
+    this.paused = !this.paused; this.audio.setPaused(this.paused); this.hud.setPaused(this.paused);
   }
-
   private tryBoardBarge(): void {
     if (!this.vehicle || !this.barge || this.paused || this.coordinator.isModalOpen()) return;
-    const t = this.vehicle.getTelemetry();
-    if (this.barge.board(t.position.x, t.position.z)) {
-      this.audio.playBargeHorn();
-      this.hud.showTrailToast("All aboard! River Barge departing...", 3000);
+    if (this.barge.board(this.vehicle.getTelemetry().position.x, this.vehicle.getTelemetry().position.z)) {
+      this.audio.playBargeHorn(); this.hud.showTrailToast("All aboard! River Barge departing...", 3000);
     }
   }
 
@@ -168,13 +163,19 @@ export class DriveApp {
   }
 
   private triggerRecover(reason: RecoveryReason): void {
-    if (!this.vehicle || !this.physics) return;
+    if (!this.vehicle || !this.recovery) return;
+    const now = performance.now();
+    const stepAhead = reason === "manual" && now - this.lastRecoverMs <= 2500;
+    this.lastRecoverMs = now;
     const t = this.vehicle.getTelemetry();
-    const safe = resolveRecoveryTarget(this.physics, t.position, t.quaternion, reason);
-    this.vehicle.recover(safe, safe.yaw); this.chaseCam?.snap(this.vehicle.getTelemetry(), this.vehicle.config);
+    const safe = this.recovery.findSafeRecoveryPose(
+      t.position.x, t.position.z, this.coordinator.getTargetOutpost(),
+      this.hazards?.getFallenBoulders() ?? [], stepAhead,
+    );
+    this.vehicle.recover(safe, safe.yaw, 0.65); this.chaseCam?.snap(this.vehicle.getTelemetry(), this.vehicle.config);
     this.recoverCooldown = 1.0;
     this.bus.emit("vehicle:recovered", { vehicleId: this.activeVehicleId, reason });
-    this.hud.showToast(reason === "water" ? "Recovered to riverbank road" : reason === "flipped" ? "Vehicle uprighted" : "Vehicle recovered", 1700);
+    this.hud.showToast(stepAhead ? `Advanced to ${safe.label}` : reason === "water" ? "Recovered to safe road" : reason === "flipped" ? "Vehicle uprighted" : `Recovered on ${safe.label}`, 1800);
   }
 
   private onResize(): void {
@@ -197,6 +198,8 @@ export class DriveApp {
         const tel = this.vehicle.getTelemetry();
         this.vehicle.getInterpolatedPose(this.barge?.isRiding() ? 1 : this.physics.getInterpolationAlpha(), this._iPos, this._iQuat);
         this.chaseCam?.update(dt, { position: this._iPos, quaternion: this._iQuat, speedMps: tel.speedMps }, this.vehicle.config);
+        this.lighting.followTarget(this._iPos);
+        if (this.loaded && (this.cullTick++ % 3 === 0)) updateFoliageCulling(this.loaded.foliageChunks, this._iPos, this.isLite);
         updateContactShadowPose(this.contactShadow, this.physics, this._iPos, this._iQuat);
         this.audio.update(this.activeVehicleId, tel.speedKmh, tel.throttleSmoothed, tel.pitchDeg, this.physics.distanceToRiver(tel.position.x, tel.position.z));
 

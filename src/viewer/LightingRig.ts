@@ -4,8 +4,9 @@ export interface LightingRig {
   group: THREE.Group;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
-  setMode(mode: "valley" | "gallery"): void;
+  setMode(mode: "valley" | "gallery" | "drive"): void;
   setShadowSize(size: 1024 | 2048): void;
+  followTarget(worldPos: THREE.Vector3): void;
 }
 
 /** Builds a lightweight procedural sky-to-meadow PMREM environment map (zero HDR downloads). */
@@ -87,24 +88,38 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
 
   scene.add(group);
 
+  const sunOffset = new THREE.Vector3(92, 108, 72);
+  let activeHalfExtent = d;
+  const _right = new THREE.Vector3();
+  const _up = new THREE.Vector3();
+  const _dir = sunOffset.clone().normalize();
+  _right.set(1, 0, 0).cross(_dir).normalize();
+  _up.copy(_dir).cross(_right).normalize();
+
   return {
     group,
     sun,
     hemi,
     setMode(mode) {
-      if (mode === "valley") {
+      if (mode === "valley" || mode === "drive") {
         scene.background = skyFallback;
         scene.fog = valleyFog;
-        sun.position.set(92, 108, 72);
-        sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
-        sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+        activeHalfExtent = mode === "drive" ? 65 : d;
+        sun.position.copy(sunOffset);
+        sun.target.position.set(0, 0, 0);
+        sun.target.updateMatrixWorld();
+        sun.shadow.camera.left = -activeHalfExtent; sun.shadow.camera.right = activeHalfExtent;
+        sun.shadow.camera.top = activeHalfExtent; sun.shadow.camera.bottom = -activeHalfExtent;
         sun.shadow.camera.updateProjectionMatrix();
         hemi.intensity = 0.62;
       } else {
         scene.background = galleryBg;
         scene.fog = null;
         sun.position.set(14, 20, 16);
+        sun.target.position.set(0, 0, 0);
+        sun.target.updateMatrixWorld();
         const gd = 10;
+        activeHalfExtent = gd;
         sun.shadow.camera.left = -gd; sun.shadow.camera.right = gd;
         sun.shadow.camera.top = gd; sun.shadow.camera.bottom = -gd;
         sun.shadow.camera.updateProjectionMatrix();
@@ -117,6 +132,19 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
       sun.shadow.map = null;
       sun.shadow.mapSize.set(size, size);
       sun.shadow.needsUpdate = true;
+    },
+    followTarget(worldPos) {
+      // Snap focus to shadow-map texel increments in light space to prevent shadow shimmer.
+      const texel = (activeHalfExtent * 2) / Math.max(1, sun.shadow.mapSize.x);
+      const u = Math.round(worldPos.dot(_right) / texel) * texel;
+      const v = Math.round(worldPos.dot(_up) / texel) * texel;
+      const w = worldPos.dot(_dir);
+      sun.target.position.set(0, 0, 0)
+        .addScaledVector(_right, u)
+        .addScaledVector(_up, v)
+        .addScaledVector(_dir, w);
+      sun.position.copy(sun.target.position).add(sunOffset);
+      sun.target.updateMatrixWorld();
     },
   };
 }

@@ -206,13 +206,13 @@ export class VehicleController {
     syncWheelRigs(this.wheelRigs, this.controller, this.config.suspensionRestLength * this.worldScale, this.config.wheelRadius * this.worldScale);
   }
 
-  recover(target: { x: number; y: number; z: number }, yaw: number): void {
+  recover(target: { x: number; y: number; z: number }, yaw: number, liftOffset = 1.2): void {
     const half = yaw * 0.5;
-    this.chassis.setTranslation({ x: target.x, y: target.y + 1.2, z: target.z }, true);
+    this.chassis.setTranslation({ x: target.x, y: target.y + liftOffset, z: target.z }, true);
     this.chassis.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }, true);
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this._prevPos.set(target.x, target.y + 1.2, target.z); this._prevQuat.set(0, Math.sin(half), 0, Math.cos(half));
+    this._prevPos.set(target.x, target.y + liftOffset, target.z); this._prevQuat.set(0, Math.sin(half), 0, Math.cos(half));
     this._prevVel.set(0, 0, 0);
     this.latAccel = this.longAccel = this.vertAccel = 0;
     this.throttleSmoothed = this.steerSmoothed = this.flippedTimer = 0;

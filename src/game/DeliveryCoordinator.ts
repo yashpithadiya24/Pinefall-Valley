@@ -57,6 +57,10 @@ export class DeliveryCoordinator {
     return this.loop?.getPhase() ?? "BASECAMP";
   }
 
+  getTargetOutpost() {
+    return this.loop?.getTargetOutpost() ?? null;
+  }
+
   addBonusCoins(amount: number): void {
     this.loop?.addBonusCoins(amount);
   }
