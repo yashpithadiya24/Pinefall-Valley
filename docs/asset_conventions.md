@@ -149,3 +149,14 @@ Seamless 256×256 photogrammetry maps (`570.95 KB` total, `<= 600 KB` budget) so
 | `roof_lightbar` | `public/models/roof_lightbar.glb` | `1.200 × 0.220 × 0.218 m` | `0.0000` | `57.67` | Chrome crossbar with 4 warm-white emissive off-road spotlights (`+Z` forward). |
 | `snorkel_exhaust` | `public/models/snorkel_exhaust.glb` | `0.180 × 1.150 × 0.335 m` | `0.0000` | `27.61` | Matte-black raised overland intake scoop with mounting clamps & slatted grille (`+Z` forward). |
 | `heavy_bullbar` | `public/models/heavy_bullbar.glb` | `1.534 × 0.651 × 0.472 m` | `0.0000` | `48.97` | Matte-charcoal tubular safari brush guard, skid pan, winch fairlead slot & twin red tow shackles (`+Z` forward). |
+
+## 11. Unique Checkpost Buildings (Pre-Merge Polish Pass, `public/assets/models/`)
+
+4 strict watertight (`WT=ok / NM=0 / B=0`, grounded flush at `Y_min = 0.0`) Sculta buildings replacing cloned `ranger_outpost.glb` cabins across the valley while keeping `public/models/` untouched (36 GLBs byte-locked):
+
+| Asset | File | Bounding Box (W × H × L) | `Y_min` | Size (KB) | Preview PNG |
+| --- | --- | :---: | :---: | :---: | --- |
+| `river_station_booth` | `public/assets/models/river_station_booth.glb` | `4.33 × 3.81 × 3.76 m` | `0.000` | `77.45` | `docs/previews/checkposts/river_station_booth.png` |
+| `pine_ridge_gatehouse` | `public/assets/models/pine_ridge_gatehouse.glb` | `7.45 × 5.50 × 4.21 m` | `0.000` | `32.91` | `docs/previews/checkposts/pine_ridge_gatehouse.png` |
+| `sawmill_shed` | `public/assets/models/sawmill_shed.glb` | `7.06 × 4.61 × 4.70 m` | `0.000` | `82.81` | `docs/previews/checkposts/sawmill_shed.png` |
+| `summit_shelter` | `public/assets/models/summit_shelter.glb` | `5.06 × 5.60 × 4.70 m` | `0.000` | `29.93` | `docs/previews/checkposts/summit_shelter.png` |

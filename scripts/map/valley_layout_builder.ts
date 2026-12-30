@@ -6,6 +6,7 @@ import type {
   ValleyLayout,
 } from "../../src/map/ValleyTypes.ts";
 import { HERO_ASSET_MANIFEST } from "../../src/map/ValleyAssets.ts";
+import { CHECKPOST_CRANE_SCALE, CHECKPOST_LIST } from "../../src/game/CheckpostSpecs.ts";
 import {
   BARRICADE_SPECS, BEAR_SHELF_POS, BRIDGE_SPECS, CANYON_JUMP_SPEC, FIREWATCH_TOWER_POS,
   LOG_BEAM_SPEC, LOWER_WATER_Y, MUD_BASIN_CENTER, OUTPOSTS, STAG_CROSSING_POS,
@@ -38,20 +39,26 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
   const gY = (x: number, z: number) => r(sampleHeightfield(hf, x, z));
   const yaw = (dx: number, dz: number) => +Math.atan2(dx, dz).toFixed(4);
 
+  const checkpostStructures: ModelPlacement[] = [];
+  for (const cp of CHECKPOST_LIST) {
+    if (cp.building) {
+      checkpostStructures.push({
+        id: cp.building.id, model: cp.building.model,
+        x: cp.building.x, y: gY(cp.building.x, cp.building.z), z: cp.building.z,
+        rotY: cp.building.rotY, role: cp.building.role,
+      });
+    }
+    checkpostStructures.push({
+      id: cp.craneId, model: "public/models/cargo_crane.glb",
+      x: cp.craneX, y: gY(cp.craneX, cp.craneZ), z: cp.craneZ,
+      rotY: cp.craneRotY, scale: CHECKPOST_CRANE_SCALE, role: "crane",
+    });
+  }
+
   const structures: ModelPlacement[] = [
     { id: "basecamp_dock", model: "public/models/basecamp_dock.glb", x: 18, y: 2.0, z: 168, rotY: yaw(1, 0), role: "dock" },
-    { id: "basecamp_crane", model: "public/models/cargo_crane.glb", x: 9, y: gY(9, 164), z: 164, rotY: yaw(1, 0.2), role: "crane" },
     { id: "river_barge", model: "public/models/river_barge.glb", x: -20, y: r(LOWER_WATER_Y - 0.35), z: 32, rotY: yaw(0.3, -1), role: "ferry" },
-    { id: "outpost_river_station", model: "public/models/ranger_outpost.glb", x: 34, y: gY(34, 40), z: 40, rotY: yaw(-1, 0.4), role: "outpost" },
-    { id: "crane_river_station", model: "public/models/cargo_crane.glb", x: 19, y: gY(19, 50), z: 50, rotY: yaw(-1, -0.3), role: "crane" },
-    { id: "outpost_pine_ridge", model: "public/models/ranger_outpost.glb", x: -133, y: gY(-133, -36), z: -36, rotY: yaw(0.8, -0.5), role: "outpost" },
-    { id: "crane_pine_ridge", model: "public/models/cargo_crane.glb", x: -120, y: gY(-120, -49), z: -49, rotY: yaw(0.7, 0.7), role: "crane" },
-    { id: "outpost_summit_camp", model: "public/models/ranger_outpost.glb", x: 125, y: gY(125, -103), z: -103, rotY: yaw(-0.8, 0.6), role: "outpost" },
-    { id: "crane_summit_camp", model: "public/models/cargo_crane.glb", x: 111, y: gY(111, -90), z: -90, rotY: yaw(-0.5, 0.8), role: "crane" },
-    { id: "outpost_firewatch_peak", model: "public/models/ranger_outpost.glb", x: -8, y: gY(-8, -184), z: -184, rotY: yaw(-0.2, 1), role: "outpost" },
-    { id: "crane_firewatch_peak", model: "public/models/cargo_crane.glb", x: -24, y: gY(-24, -170), z: -170, rotY: yaw(0.8, 0.6), role: "crane" },
-    { id: "outpost_timber_mill", model: "public/models/ranger_outpost.glb", x: 154, y: gY(154, 34), z: 34, rotY: yaw(-0.9, 0.35), role: "outpost" },
-    { id: "crane_timber_mill", model: "public/models/cargo_crane.glb", x: 138, y: gY(138, 46), z: 46, rotY: yaw(0.5, -0.8), role: "crane" },
+    ...checkpostStructures,
     { id: "mill_timber_1", model: "public/models/timber_bundle.glb", x: 141, y: gY(141, 29), z: 29, rotY: 0.4, role: "prop" },
     { id: "mill_timber_2", model: "public/models/timber_bundle.glb", x: 150, y: gY(150, 48), z: 48, rotY: -0.25, role: "prop" },
     { id: "mill_timber_3", model: "public/models/timber_bundle.glb", x: 154, y: gY(154, 44), z: 44, rotY: 1.2, role: "prop" },

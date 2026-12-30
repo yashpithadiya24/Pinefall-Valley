@@ -1,0 +1,60 @@
+# Pinefall Valley — Unique Checkpost 4: Summit Camp Alpine A-Frame Shelter
+# Sculta axes (Z-up, meters): Front airlock gable = -Y (glTF +Z), grounded flush at Z=0
+# Target envelope: ~5.40 m wide x ~4.80 m deep x ~5.60 m tall
+
+def mat_slate(m)  = m | mat("shelter_slate",  color=(0.48, 0.49, 0.52), metallic=0.0,  roughness=0.90)
+def mat_roof(m)   = m | mat("shelter_metal",  color=(0.24, 0.35, 0.46), metallic=0.58, roughness=0.38)
+def mat_snow(m)   = m | mat("shelter_snow",   color=(0.94, 0.96, 0.99), metallic=0.02, roughness=0.72)
+def mat_wood(m)   = m | mat("shelter_timber", color=(0.66, 0.46, 0.28), metallic=0.0,  roughness=0.82)
+def mat_glow(m)   = m | mat("shelter_glow",   color=(1.00, 0.84, 0.46), metallic=0.02, roughness=0.18, emissive=(0.90, 0.58, 0.16))
+def mat_solar(m)  = m | mat("shelter_solar",  color=(0.14, 0.28, 0.48), metallic=0.40, roughness=0.18)
+def mat_orange(m) = m | mat("supply_orange",  color=(0.95, 0.38, 0.12), metallic=0.10, roughness=0.42)
+def mat_steel(m)  = m | mat("weather_steel",  color=(0.76, 0.79, 0.82), metallic=0.84, roughness=0.28)
+
+# --- 1. Solid Stone Alpine Plinth Base (flush at Z = 0.0) ---
+plinth = box(4.80, 4.40, 0.46, z0=0.0) | bevel(top_rim, 0.04, segs=1)
+  | mat_slate() | flat() | intent("seated") | group("summit_shelter")
+
+# --- 2. Timber A-Frame Gable Core & Heavy Airlock Door ---
+_a_prof = [(-1.92, 0.42), (1.92, 0.42), (0.0, 3.85)]
+_core = extrude2d(_a_prof, -1.96, 1.96, plane="xz")
+_door = box(0.92, 0.16, 1.88, z0=0.46) | move(0, -1.98, 0)
+gable_body = union([_core, _door]) | mat_wood() | flat() | intent("seated") | group("summit_shelter")
+
+_win_top = box(0.96, 0.10, 0.78) | move(0, -1.99, 2.74)
+_win_l   = box(0.56, 0.10, 0.86) | move(-0.98, -1.99, 1.48)
+_win_r   = box(0.56, 0.10, 0.86) | move( 0.98, -1.99, 1.48)
+windows = union([_win_top, _win_l, _win_r]) | mat_glow() | flat() | intent("seated") | group("summit_shelter")
+
+# --- 3. Steep Snow-Shed Metal Roof Slopes + Light Snow Drift Cap ---
+_rf_l = box(4.12, 4.62, 0.18) | rot(0, -61, 0) | move(-1.04, 0, 2.26)
+_rf_r = box(4.12, 4.62, 0.18) | rot(0,  61, 0) | move( 1.04, 0, 2.26)
+_ridge = box(0.36, 4.70, 0.24) | move(0, 0, 4.10)
+metal_roof = union([_rf_l, _rf_r, _ridge]) | mat_roof() | flat() | intent("seated") | group("summit_shelter")
+
+_snow_cap = box(0.96, 4.44, 0.12) | rot(0, -61, 0) | move(-0.42, 0, 3.68)
+snow_patch = _snow_cap | mat_snow() | flat() | intent("seated") | group("summit_shelter")
+
+# --- 4. Roof Solar Panel Array (mounted flush on +X sun-facing slope) ---
+solar_array = union([
+  box(1.18, 0.92, 0.05) | rot(0, 61, 0) | move(1.14, -0.78, 2.28),
+  box(1.18, 0.92, 0.05) | rot(0, 61, 0) | move(1.14,  0.52, 2.28),
+]) | mat_solar() | flat() | intent("seated") | group("summit_shelter")
+
+# --- 5. Rooftop Weather Dish, Bracket Arm, Tripod Mast & Anemometer (Top Z = 5.60 m!) ---
+_mast = cyl(0.05, 1.48, segs=8, z0=4.12) | move(0, -0.95, 0)
+_dish_arm = cyl(0.032, 0.38, segs=6, axis="x") | move(0.18, -0.95, 4.86)
+_dish = cone(0.42, 0.06, 0.16, segs=14) | rot(-58, 0, 0) | move(0.36, -0.95, 4.86)
+_arm_x = cyl(0.022, 0.84, segs=6, axis="x") | move(0, -0.95, 5.42)
+_arm_y = cyl(0.022, 0.84, segs=6, axis="y") | move(0, -0.95, 5.42)
+weather_rig = union([_mast, _dish_arm, _dish, _arm_x, _arm_y]) | mat_steel() | smooth(35) | intent("seated") | group("summit_shelter")
+
+# --- 6. Three Orange Alpine Supply Barrels Beside Plinth (flush at Z = 0.0) ---
+_barrels = [
+  cyl(0.28, 0.86, segs=12, z0=0.0) | move(2.38, -1.32, 0),
+  cyl(0.28, 0.86, segs=12, z0=0.0) | move(2.38, -0.62, 0),
+  cyl(0.28, 0.86, segs=12, z0=0.86) | move(2.38, -0.97, 0),
+]
+supply_barrels = union(_barrels) | mat_orange() | smooth(32) | intent("seated") | group("summit_shelter")
+
+assert grounded(plinth, z=0.0, tol=0.001), "Summit shelter plinth must sit flush at Z=0"

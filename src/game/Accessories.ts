@@ -12,14 +12,45 @@ export interface AccessoryConfig {
   costCoins: number;
   perkLabel: string;
 }
-export interface AccessoryAnchor { x: number; y: number; z: number; scale: number; }
 
-export const ACCESSORY_ORDER: readonly AccessoryId[] = ["roof_lightbar", "snorkel_exhaust", "heavy_bullbar"];
+export interface AccessoryAnchor {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+}
+
+export const ACCESSORY_ORDER: readonly AccessoryId[] = [
+  "roof_lightbar",
+  "snorkel_exhaust",
+  "heavy_bullbar",
+];
 
 export const ACCESSORY_CONFIGS: Record<AccessoryId, AccessoryConfig> = {
-  roof_lightbar: { id: "roof_lightbar", label: "Roof Lightbar", shortLabel: "Lightbar", modelPath: "public/models/roof_lightbar.glb", costCoins: 200, perkLabel: "Wider storm beam" },
-  snorkel_exhaust: { id: "snorkel_exhaust", label: "Overland Snorkel", shortLabel: "Snorkel", modelPath: "public/models/snorkel_exhaust.glb", costCoins: 250, perkLabel: "-40% mud drag" },
-  heavy_bullbar: { id: "heavy_bullbar", label: "Heavy Bullbar", shortLabel: "Bullbar", modelPath: "public/models/heavy_bullbar.glb", costCoins: 300, perkLabel: "Smash · -50% shock" },
+  roof_lightbar: {
+    id: "roof_lightbar",
+    label: "Roof Lightbar",
+    shortLabel: "Lightbar",
+    modelPath: "public/models/roof_lightbar.glb",
+    costCoins: 200,
+    perkLabel: "Wider, brighter storm beam",
+  },
+  snorkel_exhaust: {
+    id: "snorkel_exhaust",
+    label: "Overland Snorkel",
+    shortLabel: "Snorkel",
+    modelPath: "public/models/snorkel_exhaust.glb",
+    costCoins: 250,
+    perkLabel: "-40% mud-rut drag penalty",
+  },
+  heavy_bullbar: {
+    id: "heavy_bullbar",
+    label: "Heavy Bullbar",
+    shortLabel: "Bullbar",
+    modelPath: "public/models/heavy_bullbar.glb",
+    costCoins: 300,
+    perkLabel: "Smash anytime · -50% shock",
+  },
 };
 
 // Calibrated from vehicle GLB node bounds (unscaled vehicle-local Y-up space, +Z forward).
@@ -49,10 +80,11 @@ export interface AccessoryPerks {
 }
 
 export function computeAccessoryPerks(equipped: readonly AccessoryId[]): AccessoryPerks {
-  const bullbar = equipped.includes("heavy_bullbar");
+  const has = (id: AccessoryId) => equipped.includes(id);
+  const bullbar = has("heavy_bullbar");
   return {
-    floodlightBoost: equipped.includes("roof_lightbar"),
-    mudDragPenaltyMult: equipped.includes("snorkel_exhaust") ? 0.60 : 1.0,
+    floodlightBoost: has("roof_lightbar"),
+    mudDragPenaltyMult: has("snorkel_exhaust") ? 0.60 : 1.0,
     bullbarEquipped: bullbar,
     collisionShockMult: bullbar ? 0.50 : 1.0,
   };
@@ -70,7 +102,8 @@ export async function syncVehicleAccessories(
   equipped: readonly AccessoryId[],
 ): Promise<void> {
   if (!modelRoot) return;
-  modelRoot.getObjectByName("vehicle_accessories_group")?.removeFromParent();
+  const prev = modelRoot.getObjectByName("vehicle_accessories_group");
+  if (prev) prev.removeFromParent();
   if (equipped.length === 0) return;
 
   const group = new THREE.Group();
@@ -80,7 +113,11 @@ export async function syncVehicleAccessories(
     const anchor = ACCESSORY_ANCHORS[vehicleId][id];
     const gltf = await loader.loadGltf(cfg.modelPath);
     const raw = gltf.scene.clone(true);
-    raw.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone(); });
+    raw.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+        o.material = o.material.clone();
+      }
+    });
     enhanceModelMaterials(raw);
     const batched = batchStaticWorld(raw, `acc_${id}`);
     batched.position.set(anchor.x, anchor.y, anchor.z);
@@ -90,3 +127,4 @@ export async function syncVehicleAccessories(
   }
   modelRoot.add(group);
 }
+

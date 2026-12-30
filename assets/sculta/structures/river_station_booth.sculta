@@ -1,0 +1,79 @@
+# Pinefall Valley — Unique Checkpost 1: River Station Waterfront Booth
+# Sculta axes (Z-up, meters): Front = -Y (glTF +Z), grounded flush at Z=0
+# Target envelope: ~4.80 m wide x ~4.20 m deep x ~3.95 m tall
+
+def mat_timber(m) = m | mat("booth_timber", color=(0.56, 0.39, 0.24), metallic=0.0,  roughness=0.84)
+def mat_deck(m)   = m | mat("booth_deck",   color=(0.68, 0.50, 0.31), metallic=0.0,  roughness=0.82)
+def mat_teal(m)   = m | mat("booth_teal",   color=(0.20, 0.48, 0.52), metallic=0.06, roughness=0.58)
+def mat_tin(m)    = m | mat("tin_roof",     color=(0.64, 0.68, 0.72), metallic=0.68, roughness=0.38)
+def mat_glow(m)   = m | mat("booth_glow",   color=(1.00, 0.86, 0.50), metallic=0.02, roughness=0.18, emissive=(0.88, 0.58, 0.16))
+def mat_orange(m) = m | mat("ring_orange",  color=(0.94, 0.30, 0.14), metallic=0.05, roughness=0.44)
+def mat_white(m)  = m | mat("ring_white",   color=(0.95, 0.94, 0.90), metallic=0.04, roughness=0.48)
+def mat_blue(m)   = m | mat("drum_blue",    color=(0.18, 0.42, 0.72), metallic=0.35, roughness=0.42)
+def mat_stone(m)  = m | mat("pier_stone",   color=(0.52, 0.51, 0.49), metallic=0.0,  roughness=0.90)
+
+# --- 1. Concrete Footings, Stilts & Timber Deck (Z = 0.0 .. 0.92 m) ---
+_piers = [box(0.42, 0.42, 0.26, z0=0.0) | move(sx * 1.65, sy * 1.25, 0) for sx in [-1, 1] for sy in [-1, 1]]
+_gauge_foot = box(0.32, 0.32, 0.18, z0=0.0) | move(-2.12, -1.45, 0)
+footings = union(_piers + [_gauge_foot]) | mat_stone() | flat() | intent("seated") | group("river_station_booth")
+
+_stilts = [box(0.20, 0.20, 0.76, z0=0.22) | move(sx * 1.65, sy * 1.25, 0) for sx in [-1, 1] for sy in [-1, 1]]
+_braces = [
+  tube([(-1.65, -1.25, 0.28), (1.65, -1.25, 0.86)], r=0.05, segs=6),
+  tube([( 1.65, -1.25, 0.28), (-1.65, -1.25, 0.86)], r=0.05, segs=6),
+  box(3.55, 0.14, 0.14) | move(0, -1.25, 0.86),
+  box(3.55, 0.14, 0.14) | move(0,  1.25, 0.86),
+]
+_gauge_post = box(0.14, 0.14, 2.55, z0=0.14) | move(-2.12, -1.45, 0)
+_steps = [
+  box(1.10, 0.34, 0.24, z0=0.0)  | move(-0.65, -1.92, 0),
+  box(1.10, 0.34, 0.24, z0=0.24) | move(-0.65, -1.72, 0),
+  box(1.10, 0.34, 0.24, z0=0.48) | move(-0.65, -1.52, 0),
+  box(1.10, 0.34, 0.24, z0=0.72) | move(-0.65, -1.32, 0),
+]
+stilt_frame = union(_stilts + _braces + [_gauge_post] + _steps) | mat_timber() | flat() | intent("seated") | group("river_station_booth")
+
+_planks = [box(4.10, 0.28, 0.10, z0=0.88) | bevel(top_rim, 0.01, segs=1) | move(0, -1.32 + i * 0.32, 0) for i in range(9)]
+_rail_p = [box(0.11, 0.11, 0.92, z0=0.96) | move(x, y, 0) for (x, y) in [(-1.94, -1.38), (1.94, -1.38), (1.94, 1.32), (-1.94, 1.32)]]
+_rail_t = [
+  box(1.88, 0.08, 0.08) | move( 1.00, -1.38, 1.84),
+  box(0.08, 2.74, 0.08) | move( 1.94, -0.03, 1.84),
+  box(0.08, 2.74, 0.08) | move(-1.94, -0.03, 1.84),
+]
+deck = union(_planks + _rail_p + _rail_t) | mat_deck() | flat() | intent("seated") | group("river_station_booth")
+
+# --- 2. Painted Teal Waterfront Booth Cabin + Warm Glowing Lookout Windows ---
+_cabin_base = box(2.58, 2.24, 2.22, z0=0.98) | bevel(vertical, 0.025, segs=1) | move(-0.22, 0.26, 0)
+_door_panel = box(0.78, 0.08, 1.76, z0=0.98) | move(-0.65, -0.84, 0)
+cabin = union([_cabin_base, _door_panel]) | mat_teal() | flat() | intent("seated") | group("river_station_booth")
+
+_win_f = box(1.22, 0.08, 0.86) | move( 0.38, -0.86, 2.22)
+_win_r = box(0.08, 1.24, 0.86) | move( 1.06,  0.26, 2.22)
+_win_l = box(0.08, 1.24, 0.86) | move(-1.50,  0.26, 2.22)
+windows = union([_win_f, _win_r, _win_l]) | mat_glow() | flat() | intent("seated") | group("river_station_booth")
+
+# --- 3. Sloped Corrugated Tin Roof (with 11 crisp raised ribs + fascia & support posts!) ---
+_roof_posts = [
+  box(0.12, 0.12, 0.22, z0=3.06) | move(sx, -0.72, 0) for sx in [-1.36, 0.92]
+] + [
+  box(0.12, 0.12, 0.56, z0=3.08) | move(sx,  1.24, 0) for sx in [-1.36, 0.92]
+]
+_roof_slab = box(3.92, 3.22, 0.12) | rot(11, 0, 0) | move(-0.18, 0.06, 3.40)
+_ribs = [box(0.09, 3.26, 0.065) | rot(11, 0, 0) | move(-1.90 + i * 0.34, 0.06, 3.47) for i in range(11)]
+tin_roof = union([_roof_slab] + _ribs + _roof_posts) | mat_tin() | flat() | intent("seated") | group("river_station_booth")
+
+# --- 4. Life Preserver Ring, Water-Gauge Ticks & Stacked Fuel Drums ---
+_ring_base = pipe(0.32, 0.18, 0.10, segs=16) | rot(90, 0, 0) | move(0.38, -0.92, 1.48)
+_ticks_o = [box(0.18, 0.04, 0.10) | move(-2.12, -1.53, 0.45 + i * 0.55) for i in range(4)]
+_drum1 = cyl(0.26, 0.72, segs=12, z0=0.98) | move(1.42, -0.45, 0)
+life_orange = union([_ring_base, _drum1] + _ticks_o) | mat_orange() | smooth(32) | intent("seated") | group("river_station_booth")
+
+_ticks_w = [box(0.18, 0.04, 0.10) | move(-2.12, -1.53, 0.72 + i * 0.55) for i in range(4)]
+_ring_stripe = [box(0.12, 0.12, 0.10) | move(0.38 + sx * 0.24, -0.92, 1.48) for sx in [-1, 1]]
+gauge_white = union(_ticks_w + _ring_stripe) | mat_white() | flat() | intent("seated") | group("river_station_booth")
+
+_drum2 = cyl(0.26, 0.72, segs=12, z0=0.98) | move(1.42, 0.22, 0)
+_drum3 = cyl(0.26, 0.72, segs=12, z0=1.70) | move(1.42, -0.10, 0)
+fuel_drums = union([_drum2, _drum3]) | mat_blue() | smooth(32) | intent("seated") | group("river_station_booth")
+
+assert grounded(footings, z=0.0, tol=0.001), "River station piers must sit flush at Z=0"

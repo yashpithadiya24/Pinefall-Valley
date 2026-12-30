@@ -6,7 +6,6 @@ import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import type { DriveJuice } from "./DriveJuice.ts";
-import { playBarricadeCrash } from "./HornAudio.ts";
 
 export const BARRICADE_SMASH_BONUS_COINS = 40;
 export const BARRICADE_SMASH_SPEED_MPS = 7.0;
@@ -133,7 +132,6 @@ export class BarricadeManager {
   private smash(e: BarricadeEntry, hitPos: { x: number; y: number; z: number }, juice: DriveJuice | null, onSmashed: (id: string, coins: number) => void): void {
     e.smashed = true;
     if (e.body) { this.physics.world.removeRigidBody(e.body); e.body = null; }
-    playBarricadeCrash();
     const dirX = e.placement.x - hitPos.x;
     const dirZ = e.placement.z - hitPos.z;
     const dl = Math.hypot(dirX, dirZ) || 1;

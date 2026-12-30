@@ -22,6 +22,9 @@ export class RollingBoulderSystem {
   private readonly shelfCenter: { x: number; z: number; radius: number } | null;
   private readonly boulders: RollingBoulder[] = [];
   private triggerCooldown = 0;
+  private onRumble?: () => void;
+
+  setRumbleCallback(cb: (() => void) | undefined): void { this.onRumble = cb; }
 
   constructor(scene: THREE.Scene, loader: ValleySceneLoader, layout: ValleyLayout, physics: PhysicsWorld) {
     this.scene = scene;
@@ -57,7 +60,8 @@ export class RollingBoulderSystem {
       if (d <= this.shelfCenter.radius * 0.78) {
         this.spawnPair(pos);
         this.triggerCooldown = 14.0;
-        playRockfallRumble();
+        if (this.onRumble) this.onRumble();
+        else playRockfallRumble();
         onTriggered();
       }
     }

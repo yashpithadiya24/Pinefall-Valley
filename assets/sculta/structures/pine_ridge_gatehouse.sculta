@@ -1,0 +1,60 @@
+# Pinefall Valley — Unique Checkpost 2: Pine Ridge Forestry Gatehouse
+# Sculta axes (Z-up, meters): Front porch & barrier = -Y (glTF +Z), grounded flush at Z=0
+# Target envelope: ~6.60 m wide x ~4.30 m deep x ~5.50 m tall
+
+def mat_pine(m)   = m | mat("gate_pine",     color=(0.70, 0.49, 0.29), metallic=0.0,  roughness=0.82)
+def mat_dark(m)   = m | mat("gate_trim",     color=(0.36, 0.24, 0.15), metallic=0.0,  roughness=0.82)
+def mat_roof(m)   = m | mat("gate_roof",     color=(0.18, 0.34, 0.25), metallic=0.14, roughness=0.68)
+def mat_stone(m)  = m | mat("gate_stone",    color=(0.54, 0.53, 0.50), metallic=0.0,  roughness=0.90)
+def mat_glow(m)   = m | mat("gate_glow",     color=(1.00, 0.85, 0.48), metallic=0.02, roughness=0.18, emissive=(0.86, 0.56, 0.16))
+def mat_red(m)    = m | mat("barrier_red",   color=(0.84, 0.17, 0.15), metallic=0.06, roughness=0.44)
+def mat_white(m)  = m | mat("barrier_white", color=(0.95, 0.94, 0.89), metallic=0.04, roughness=0.48)
+def mat_yellow(m) = m | mat("pedestal_yel",  color=(0.94, 0.70, 0.12), metallic=0.12, roughness=0.42)
+def mat_steel(m)  = m | mat("gate_steel",    color=(0.68, 0.71, 0.74), metallic=0.82, roughness=0.32)
+
+# --- 1. Stone Foundation, Barrier Pedestal Base & Signboard Base (flush at Z = 0.0) ---
+_found = box(3.92, 3.60, 0.34, z0=0.0) | bevel(top_rim, 0.02, segs=1) | move(-1.20, 0.10, 0)
+_ped_pad = box(0.72, 0.72, 0.16, z0=0.0) | move(1.52, -0.78, 0)
+foundation = union([_found, _ped_pad]) | mat_stone() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+# --- 2. Timber Gatehouse Cabin & Overhanging Porch Deck ---
+_walls = box(3.52, 2.52, 2.38, z0=0.34) | bevel(vertical, 0.02, segs=1) | move(-1.20, 0.48, 0)
+_porch = box(3.84, 1.18, 0.12, z0=0.28) | move(-1.20, -1.24, 0)
+cabin_walls = union([_walls, _porch]) | mat_pine() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+_pcols = [box(0.16, 0.16, 2.18, z0=0.38) | move(x, -1.68, 0) for x in [-2.96, -1.20, 0.56]]
+_door = box(0.84, 0.08, 1.84, z0=0.34) | move(-1.85, -0.78, 0)
+_sign_p1 = box(0.12, 0.12, 1.95, z0=0.0) | move(-3.20, -1.55, 0)
+_sign_p2 = box(0.12, 0.12, 1.95, z0=0.0) | move(-2.00, -1.55, 0)
+_sign_fr = box(1.42, 0.14, 0.90) | move(-2.60, -1.55, 1.56)
+trim = union(_pcols + [_door, _sign_p1, _sign_p2, _sign_fr]) | mat_dark() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+_win_f = box(1.38, 0.08, 0.92) | move(-0.34, -0.78, 1.62)
+_win_r = box(0.08, 1.24, 0.88) | move( 0.56,  0.48, 1.62)
+_win_l = box(0.08, 1.24, 0.88) | move(-2.96,  0.48, 1.62)
+windows = union([_win_f, _win_r, _win_l]) | mat_glow() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+# --- 3. Pitched Forest-Green Porch Roof & Trailhead Map Board ---
+_rf_f = box(4.56, 2.86, 0.16) | rot(26, 0, 0)  | move(-1.20, -0.58, 3.06)
+_rf_b = box(4.56, 2.26, 0.16) | rot(-26, 0, 0) | move(-1.20,  1.26, 3.12)
+_ridge = box(4.62, 0.24, 0.18) | move(-1.20, 0.44, 3.64)
+_sign_map = box(1.24, 0.06, 0.72) | move(-2.60, -1.62, 1.56)
+roof = union([_rf_f, _rf_b, _ridge, _sign_map]) | mat_roof() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+# --- 4. Checkpoint Pedestal & Raised Red-White Striped Boom Barrier Arm (open ~38 deg) ---
+pedestal = box(0.46, 0.44, 1.18, z0=0.14) | bevel(vertical, 0.025, segs=1) | move(1.52, -0.78, 0)
+  | mat_yellow() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+_arm_r = [box(0.42, 0.08, 0.14) | move(0.28 + i * 0.84, 0, 0) for i in range(4)]
+_arm_w = [box(0.42, 0.08, 0.14) | move(0.70 + i * 0.84, 0, 0) for i in range(3)]
+barrier_red = union(_arm_r) | rot(0, -38, 0) | move(1.52, -0.82, 1.14)
+  | mat_red() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+barrier_white = union(_arm_w) | rot(0, -38, 0) | move(1.52, -0.82, 1.14)
+  | mat_white() | flat() | intent("seated") | group("pine_ridge_gatehouse")
+
+# --- 5. Rooftop Radio Mast (Top Z = 5.50 m) ---
+_mast = cyl(0.04, 1.90, segs=8, z0=3.60) | move(-0.35, 0.44, 0)
+_cross = cyl(0.02, 0.76, segs=6, axis="x") | move(-0.35, 0.44, 5.10)
+radio_mast = union([_mast, _cross]) | mat_steel() | smooth(30) | intent("seated") | group("pine_ridge_gatehouse")
+
+assert grounded(foundation, z=0.0, tol=0.001), "Gatehouse foundation must sit flush at Z=0"

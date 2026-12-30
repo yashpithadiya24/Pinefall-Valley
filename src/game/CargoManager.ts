@@ -70,6 +70,7 @@ export class CargoManager {
     this.onCrateLanded = cb;
   }
 
+  setCargoVisible(visible: boolean): void { if (this.cargoRoot) this.cargoRoot.visible = visible; }
   isAnimating(): boolean {
     return this.animMode !== "idle";
   }

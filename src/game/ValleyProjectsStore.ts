@@ -2,6 +2,7 @@ import type { EventBus, ProjectId } from "../core/EventBus.ts";
 import type { StorageLike } from "./DeliveryLoop.ts";
 
 export const PROJECTS_STORAGE_KEY = "pinefall_valley_projects_v1";
+
 export type ProjectStatus = "BUILT" | "BUILD" | "LOCKED";
 
 export interface ValleyProjectConfig {
@@ -12,7 +13,11 @@ export interface ValleyProjectConfig {
   summary: string;
 }
 
-export const PROJECT_ORDER: readonly ProjectId[] = ["east_gorge_bridge", "summit_rockslide", "basecamp_overhaul"];
+export const PROJECT_ORDER: readonly ProjectId[] = [
+  "east_gorge_bridge",
+  "summit_rockslide",
+  "basecamp_overhaul",
+];
 
 export const VALLEY_PROJECTS: Record<ProjectId, ValleyProjectConfig> = {
   east_gorge_bridge: {
@@ -38,7 +43,9 @@ export const VALLEY_PROJECTS: Record<ProjectId, ValleyProjectConfig> = {
   },
 };
 
-export interface ProjectsSnapshot { builtIds: ProjectId[]; }
+export interface ProjectsSnapshot {
+  builtIds: ProjectId[];
+}
 
 function defaultStorage(): StorageLike | null {
   try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; }
@@ -63,17 +70,28 @@ export class ValleyProjectsStore {
       this.built = new Set<ProjectId>();
       if (Array.isArray(p.builtIds)) {
         for (const id of p.builtIds) {
-          if (id === "east_gorge_bridge" || id === "summit_rockslide" || id === "basecamp_overhaul") this.built.add(id);
+          if (id === "east_gorge_bridge" || id === "summit_rockslide" || id === "basecamp_overhaul") {
+            this.built.add(id);
+          }
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      // Ignore corrupt storage.
+    }
   }
 
   private save(): void {
-    try { this.storage?.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(this.getSnapshot())); } catch { /* ignore */ }
+    try {
+      this.storage?.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(this.getSnapshot()));
+    } catch {
+      // Storage may be blocked.
+    }
   }
 
-  isBuilt(id: ProjectId): boolean { return this.built.has(id); }
+  isBuilt(id: ProjectId): boolean {
+    return this.built.has(id);
+  }
+
   getStatus(id: ProjectId, coins: number): ProjectStatus {
     if (this.built.has(id)) return "BUILT";
     return coins >= VALLEY_PROJECTS[id].costCoins ? "BUILD" : "LOCKED";
@@ -89,8 +107,21 @@ export class ValleyProjectsStore {
     return true;
   }
 
-  getPayoutMultiplier(): number { return this.built.has("basecamp_overhaul") ? 1.15 : 1.0; }
-  getBoostRechargeMultiplier(): number { return this.built.has("basecamp_overhaul") ? 1.25 : 1.0; }
-  getSnapshot(): ProjectsSnapshot { return { builtIds: Array.from(this.built) }; }
-  reset(): void { this.built.clear(); this.save(); }
+  getPayoutMultiplier(): number {
+    return this.built.has("basecamp_overhaul") ? 1.15 : 1.0;
+  }
+
+  getBoostRechargeMultiplier(): number {
+    return this.built.has("basecamp_overhaul") ? 1.25 : 1.0;
+  }
+
+  getSnapshot(): ProjectsSnapshot {
+    return { builtIds: Array.from(this.built) };
+  }
+
+  reset(): void {
+    this.built.clear();
+    this.save();
+  }
 }
+

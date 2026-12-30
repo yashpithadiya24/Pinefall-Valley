@@ -110,6 +110,7 @@ export class WinchSystem {
   private startDist = 0;
   private helpedHardSpot = false;
   private muted = false;
+  private onLatch?: () => void;
   private time = 0;
 
   constructor(scene: THREE.Scene, layout: ValleyLayout) {
@@ -131,6 +132,7 @@ export class WinchSystem {
   }
 
   setMuted(muted: boolean): void { this.muted = muted; }
+  setLatchCallback(cb: (() => void) | undefined): void { this.onLatch = cb; }
   isAttached(): boolean { return this.activeAnchor !== null; }
   getActiveAnchor(): WinchAnchor | null { return this.activeAnchor; }
 
@@ -170,7 +172,8 @@ export class WinchSystem {
       this.activeAnchor = found;
       this.startDist = Math.hypot(found.x - vehPos.x, found.z - vehPos.z);
       this.helpedHardSpot = false;
-      if (!this.muted) playWinchLatchSfx();
+      if (this.onLatch) { if (!this.muted) this.onLatch(); }
+      else if (!this.muted) playWinchLatchSfx();
     }
 
     const a = this.activeAnchor;

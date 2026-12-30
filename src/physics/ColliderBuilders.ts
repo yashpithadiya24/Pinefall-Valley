@@ -161,8 +161,23 @@ export function buildStaticWorldColliders(
     } else if (s.role === "outpost") {
       const [ox, oz] = rotateLocalXZ(-0.09, 0.04, s.rotY);
       addStaticBox(world, s.x + ox, s.y + 2.0, s.z + oz, s.rotY, 3.05, 2.0, 2.3, 0.6);
+    } else if (s.role === "checkpost_river") {
+      const [ox, oz] = rotateLocalXZ(-0.12, 0.21, s.rotY);
+      addStaticBox(world, s.x + ox, s.y + 1.9, s.z + oz, s.rotY, 2.15, 1.9, 1.85, 0.6);
+    } else if (s.role === "checkpost_pine") {
+      const [ox, oz] = rotateLocalXZ(-1.22, 0.1, s.rotY);
+      addStaticBox(world, s.x + ox, s.y + 1.9, s.z + oz, s.rotY, 1.94, 1.9, 1.8, 0.6);
+      const [px, pz] = rotateLocalXZ(1.52, -0.78, s.rotY);
+      addStaticBox(world, s.x + px, s.y + 0.66, s.z + pz, s.rotY, 0.28, 0.66, 0.26, 0.6);
+    } else if (s.role === "checkpost_mill") {
+      const [ox, oz] = rotateLocalXZ(0, 0.1, s.rotY);
+      addStaticBox(world, s.x + ox, s.y + 2.1, s.z + oz, s.rotY, 3.3, 2.1, 2.2, 0.6);
+    } else if (s.role === "checkpost_summit") {
+      const [ox, oz] = rotateLocalXZ(0.13, 0, s.rotY);
+      addStaticBox(world, s.x + ox, s.y + 2.2, s.z + oz, s.rotY, 2.5, 2.2, 2.2, 0.6);
     } else if (s.role === "crane") {
-      addStaticBox(world, s.x, s.y + 1.25, s.z, s.rotY, 1.1, 1.25, 1.1, 0.6);
+      const sc = s.scale ?? 1.0;
+      addStaticBox(world, s.x, s.y + 1.25 * sc, s.z, s.rotY, 1.1 * sc, 1.25 * sc, 1.1 * sc, 0.6);
     } else if (s.role === "watchtower") {
       addStaticBox(world, s.x, s.y + 2.9, s.z, s.rotY, 2.05, 2.9, 2.05, 0.7);
     }

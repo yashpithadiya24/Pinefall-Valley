@@ -18,6 +18,8 @@ import { ValleyProjectsStore } from "./ValleyProjectsStore.ts";
 import type { WeatherMode } from "./WeatherSystem.ts";
 
 export interface CoordinatorHooks {
+  onRequestCraneLoad?(outpostId: "basecamp" | ContractId, greed: GreedTier, done: () => void): void;
+  onRequestCraneUnload?(outpostId: ContractId, done: () => void): void;
   onStartDelivery(contractId: ContractId, modifier: ContractModifier, weather: WeatherMode): void;
   onOutpostUnload?(outpostId: ContractId): void; onWeatherChange?(weather: WeatherMode): void; onReturnBasecamp?(): void;
   getComboBonusCoins?(): number; onUpgradesChanged?(upgrades: UpgradeLevels): void;
@@ -182,7 +184,10 @@ export class DeliveryCoordinator {
     this.hooks.onStartDelivery(contractId, modifier, modifier === "storm" ? "dusk_storm" : weather);
     await this.hooks.spawnForDelivery(vid, greed); this.applyUpgrades();
     const veh = this.hooks.getActiveVehicle(); veh?.setLoad(1.0 + (greed - 1) * 0.08);
-    if (veh) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
+    if (this.hooks.onRequestCraneLoad) {
+      this.waitingForUnloadAnim = true;
+      this.hooks.onRequestCraneLoad("basecamp", greed, () => { this.waitingForUnloadAnim = false; });
+    } else if (veh) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
     this.loop.startDelivery(vid, contractId, this.cargo.sim.total, greed, modifier);
     this.beacon?.setTarget(this.loop.getTargetOutpost()); this.hud.showSign("ok", this.activeDailyDate ? "DAILY" : "LOADED", 1800);
   }
@@ -190,21 +195,30 @@ export class DeliveryCoordinator {
   private async chooseReturn(loadSalvage: boolean): Promise<void> {
     const veh = this.hooks.getActiveVehicle(); if (!this.loop || !veh?.modelRoot) return;
     const greed = this.loop.getGreedTier();
-    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty", loadSalvage, greed);
-    if (loadSalvage) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
+    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty", false, greed);
+    if (loadSalvage && this.hooks.onRequestCraneLoad) {
+      this.waitingForUnloadAnim = true;
+      this.hooks.onRequestCraneLoad(this.loop.getContractId(), greed, () => { this.waitingForUnloadAnim = false; });
+    } else if (loadSalvage) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
     veh.setLoad(loadSalvage ? 1.0 : 0.85); this.loop.chooseReturn(loadSalvage, this.cargo.sim.total);
     this.beacon?.setTarget(this.loop.getTargetOutpost()); this.hud.showToast(loadSalvage ? "SALVAGE" : "CAMP", 1800);
   }
 
-  update(dt: number, x: number, z: number, speedMps: number): void {
+  update(dt: number, x: number, z: number, speedMps: number, allowArrival = true): void {
     this.beacon?.update(dt);
     if (!this.loop || this.isModalOpen() || this.waitingForUnloadAnim) return;
     if (this.hooks.getComboBonusCoins) this.loop.setRunComboBonus(this.hooks.getComboBonusCoins());
-    const transition = this.loop.update(dt, x, z, speedMps);
+    const transition = this.loop.update(dt, x, z, speedMps, allowArrival);
     if (transition === "UNLOAD_CHOICE") {
-      const outpostId = this.loop.getContractId(); this.beacon?.slewCraneToward(x, z, 2.2); this.beacon?.setTarget(null);
+      const outpostId = this.loop.getContractId(); this.beacon?.setTarget(null);
       this.hooks.onOutpostUnload?.(outpostId); this.waitingForUnloadAnim = true;
-      this.cargo.startUnload(() => { this.waitingForUnloadAnim = false; this.modal.showUnloadChoice(outpostId, this.cargo.sim.intact, this.cargo.sim.total); });
+      const showModal = () => { this.waitingForUnloadAnim = false; this.modal.showUnloadChoice(outpostId, this.cargo.sim.intact, this.cargo.sim.total); };
+      if (this.hooks.onRequestCraneUnload) {
+        this.hooks.onRequestCraneUnload(outpostId, () => { this.cargo.startUnload(showModal); });
+      } else {
+        this.beacon?.slewCraneToward(x, z, 2.2);
+        this.cargo.startUnload(showModal);
+      }
     } else if (transition === "SUMMARY") {
       this.beacon?.setTarget(null); const sum = this.loop.getLastSummary();
       if (sum) {

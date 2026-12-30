@@ -46,7 +46,7 @@ export class DriveHud {
   private readonly signIconEl: HTMLSpanElement; private readonly signTextEl: HTMLSpanElement; private readonly mistEl: HTMLDivElement;
   private liteMode = false; private hornTimeout = 0; private signTimeout = 0; private wobbleTimeout = 0;
   private transientSign: { kind: SignKind; word: string } | null = null;
-  private liveWildlife: string | null = null; private liveWobble = false; private liveSpray = false; private liveMud = false;
+  private liveWildlife: string | null = null; private liveBay: string | null = null; private liveWobble = false; private liveSpray = false; private liveMud = false;
   private currentSignKey = "";
 
   constructor(root: HTMLElement, cb: DriveHudCallbacks) {
@@ -176,7 +176,8 @@ export class DriveHud {
   private refreshSign(): void {
     const pick =
       this.transientSign ??
-      (this.liveWobble ? { kind: "warn" as SignKind, word: "WOBBLE" } :
+      (this.liveBay ? { kind: this.liveBay === "STOP" ? "warn" as SignKind : this.liveBay === "PARK" ? "info" as SignKind : "ok" as SignKind, word: this.liveBay } :
+      this.liveWobble ? { kind: "warn" as SignKind, word: "WOBBLE" } :
       this.liveWildlife ? { kind: "warn" as SignKind, word: this.liveWildlife } :
       this.liveSpray ? { kind: "info" as SignKind, word: "SPRAY" } :
       this.liveMud ? { kind: "warn" as SignKind, word: "MUD" } : null);
@@ -223,6 +224,7 @@ export class DriveHud {
     this.comboLayerEl.appendChild(el);
     window.setTimeout(() => el.remove(), 1150);
   }
+  setBayBadge(word: string | null): void { if (this.liveBay !== word) { this.liveBay = word; this.refreshSign(); } }
   setWildlifePrompt(text: string | null): void { this.liveWildlife = text; this.refreshSign(); }
   setWaterfallMist(active: boolean): void { this.mistEl.classList.toggle("hidden", !active); this.liveSpray = active; this.refreshSign(); }
   setLoading(msg: string | null): void { this.loadingEl.classList.toggle("hidden", !msg); if (msg) this.loadingEl.textContent = msg; }

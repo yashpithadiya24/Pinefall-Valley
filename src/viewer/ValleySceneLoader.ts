@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { ModelPlacement, ValleyLayout } from "../map/ValleyTypes.ts";
+import { CHECKPOST_MODEL_PATHS } from "../game/CheckpostSpecs.ts";
 import { buildLiveBarge, type LiveBargeRig } from "./BargeMeshBuilder.ts";
 import { toPublicUrl } from "./CameraPresets.ts";
 import { batchStaticWorld, buildInstancedBatches, collectFoliageChunks, type FoliageChunkEntry } from "./InstancedPropBuilder.ts";
@@ -68,11 +69,12 @@ export class ValleySceneLoader {
     if (!res.ok) throw new Error(`Failed to fetch layout JSON: ${res.status}`);
     const layout = (await res.json()) as ValleyLayout;
 
-    onProgress?.("Loading terrain & 35 hero assets...");
+    onProgress?.("Loading terrain & 39 hero assets...");
     const [terrainGltf, pbr] = await Promise.all([
       this.loadGltf(layout.terrainModel),
       loadTerrainPbrMaps(),
       ...layout.assetManifest.map((p) => this.loadGltf(p)),
+      ...CHECKPOST_MODEL_PATHS.map((p) => this.loadGltf(p)),
     ]);
 
     const group = new THREE.Group();
@@ -149,7 +151,7 @@ export class ValleySceneLoader {
       inst.traverse((o) => {
         if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
       });
-      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" || p.role === "watchtower" });
+      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" || p.role === "watchtower" || (p.role?.startsWith("checkpost_") ?? false) });
       inst.position.set(p.x, p.y, p.z); inst.rotation.set(0, p.rotY, 0);
       if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
       staticRaw.add(inst);

@@ -4,7 +4,7 @@ import type { PhysicsWorld } from "../physics/PhysicsWorld.ts";
 import { batchStaticWorld } from "../viewer/InstancedPropBuilder.ts";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { LoadedValley } from "../viewer/ValleySceneLoader.ts";
-import { playBridgeCreak, playEcoChime, playMudSquelch, playRockfallRumble } from "./HornAudio.ts";
+import { playBridgeCreak, playEcoChime, playMudSquelch } from "./HornAudio.ts";
 import { TrailStateLedger, type FallenBoulderRecord } from "./TrailStateLedger.ts";
 
 export interface HazardFrameOutput {
@@ -122,7 +122,6 @@ export class HazardManager {
         return { x: bx, y: this.physics.sampleGroundHeight(bx, bz) - 0.1, z: bz, rotY: b.rotY, scale: b.scale, variant: b.variant };
       });
       if (this.ledger.recordLandslide(records)) {
-        playRockfallRumble();
         this.spawnFallenBoulders(records);
       }
     }

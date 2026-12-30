@@ -124,14 +124,14 @@ export class DeliveryLoop {
     return Math.max(0, DELIVERY_CONTRACTS[this.contractId].rushLimitSec - this.elapsedSec);
   }
 
-  update(dt: number, x: number, z: number, speedMps: number): DeliveryPhase | null {
+  update(dt: number, x: number, z: number, speedMps: number, allowArrival = true): DeliveryPhase | null {
     if (this.phase !== "OUTBOUND" && this.phase !== "RETURN") return null;
     this.elapsedSec += dt;
     const target = this.getTargetOutpost();
     if (!target) return null;
     const dist = Math.hypot(x - target.x, z - target.z);
     this.progressPct = Math.max(0, Math.min(100, Math.round((1 - dist / this.legStartDist) * 100)));
-    if (dist <= ARRIVAL_RADIUS_M && Math.abs(speedMps) <= ARRIVAL_MAX_SPEED_MPS) {
+    if (allowArrival && dist <= ARRIVAL_RADIUS_M && Math.abs(speedMps) <= ARRIVAL_MAX_SPEED_MPS) {
       if (this.phase === "OUTBOUND") {
         this.outboundRatio = this.cargoTotal > 0 ? this.cargoIntact / this.cargoTotal : 1;
         this.phase = "UNLOAD_CHOICE"; this.progressPct = 100; this.emitState(); return "UNLOAD_CHOICE";
