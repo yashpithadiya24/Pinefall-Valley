@@ -820,6 +820,83 @@
 }
 .basecamp-header { padding-right: 34px; }
 
+/* Fun Pass 1: Winch, Boost Bar, Combo Popups, Greed/Modifier/Weather Pickers */
+.speed-col { display: flex; flex-direction: column; gap: 3px; min-width: 78px; }
+.boost-track { height: 5px; border-radius: 99px; background: rgba(44, 38, 32, 0.14); overflow: hidden; }
+.boost-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #e0911f, #ffd042); transition: width 0.08s linear; }
+.boost-fill.active { background: linear-gradient(90deg, #ff5f1f, #ffe066); box-shadow: 0 0 8px rgba(255, 130, 30, 0.7); }
+.btn-winch.active { background: #f4b63f; color: #221d17; border-color: #2c2620; }
+.rush-low { color: #d63031 !important; font-weight: 950 !important; animation: signPulse 0.6s ease-in-out infinite alternate; }
+@keyframes signPulse { from { opacity: 0.72; } to { opacity: 1; } }
+
+.combo-mult {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #2c2620;
+  color: #ffe074;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.combo-popup-layer {
+  position: fixed;
+  top: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 16;
+}
+.combo-popup {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f4b63f, #ff8f2c);
+  color: #1f1912;
+  border: 1.5px solid #fffdf7;
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: 0.05em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  animation: comboRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes comboRise {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(0) scale(1.06); }
+  75% { opacity: 1; transform: translateY(-16px) scale(1); }
+  100% { opacity: 0; transform: translateY(-30px) scale(0.92); }
+}
+
+.fun-picker-rows {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.picker-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.picker-label { font-size: 10px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-right: 2px; }
+.chip-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 245, 0.88);
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.chip-btn.active { background: var(--accent); color: #fffdf7; border-color: var(--accent); }
+.chip-btn.active.greed-2 { background: #c96a24; border-color: #c96a24; }
+.chip-btn.active.greed-3 { background: #c0392b; border-color: #c0392b; }
+.chip-btn.active.storm { background: #2c3e66; border-color: #2c3e66; }
+
 .wildlife-prompt {
   position: fixed;
   bottom: 76px;

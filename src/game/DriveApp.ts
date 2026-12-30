@@ -16,6 +16,7 @@ import { applyPerfLiteSettings, stepVehicleAndBarge, updateJuiceAndCompass } fro
 import { DriveHud } from "./DriveHud.ts";
 import { DriveJuice } from "./DriveJuice.ts";
 import { EngineAudio } from "./EngineAudio.ts";
+import { FunRuntime } from "./FunRuntime.ts";
 import { HazardManager } from "./HazardManager.ts";
 import { playCargoThud, playToyHorn } from "./HornAudio.ts";
 import { InputManager } from "./InputManager.ts";
@@ -46,7 +47,7 @@ export class DriveApp {
   private barge: BargeFerry | null = null; private vehicle: VehicleController | null = null;
   private contactShadow: THREE.Mesh | null = null; private chaseCam: ChaseCamera | null = null;
   private atmosphere: AtmosphereSystem | null = null; private water: EnhancedWater | null = null;
-  private juice: DriveJuice | null = null; private miniMap: MiniMap | null = null; private inSpray = false;
+  private juice: DriveJuice | null = null; private miniMap: MiniMap | null = null; private fun: FunRuntime | null = null; private inSpray = false;
   private activeVehicleId: VehicleId = "trail_pickup"; private lastTime = performance.now();
   private fpsAccum = 0; private fpsFrames = 0; private hudAccum = 0; private recoverCooldown = 0;
   private lastRecoverMs = 0; private cullTick = 0; private isLite = false; private paused = false; private disposed = false;
@@ -65,14 +66,17 @@ export class DriveApp {
       onTogglePerfLite: (lite) => this.applyPerfLite(lite), onToggleMute: () => this.toggleMute(),
       onTogglePause: () => this.togglePause(), onResetSave: () => this.coordinator.resetSave(),
       onHorn: () => this.triggerHorn(), onRecover: () => this.triggerRecover("manual"),
+      onWinchHold: (held) => this.input.setHudWinchHeld(held),
     });
     this.coordinator = new DeliveryCoordinator(this.bus, hudRoot, this.cargo, this.hud, {
-      onStartDelivery: () => this.hazards?.resetForNewDelivery(), onOutpostUnload: (id) => this.barge?.notifyUnloadAt(id),
+      onStartDelivery: (cid, mod, w) => { this.hazards?.resetForNewDelivery(); this.fun?.setWeather(w); this.fun?.onStartDelivery(cid, mod, (x, z) => this.physics?.sampleGroundHeight(x, z) ?? 0); },
+      onWeatherChange: (w) => this.fun?.setWeather(w), onReturnBasecamp: () => this.fun?.onReturnBasecamp(),
+      getComboBonusCoins: () => this.fun?.combo.getTotalBonusCoins() ?? 0, onOutpostUnload: (id) => this.barge?.notifyUnloadAt(id),
       onUpgradesChanged: (u) => this.vehicle?.setUpgradeLevels(u.mudTires, u.turboLowGear),
       onPaintChanged: (vid, pid) => { if (vid === this.activeVehicleId) applyVehiclePaint(this.vehicle?.modelRoot ?? null, pid); },
       onGarageModeChanged: (open) => { this.chaseCam?.setShowroomMode(open); this.hud.setBasecampPillsVisible(!open); },
       onPreviewVehicle: (vid) => this.spawnAtCurrent(vid), onEquipVehicle: (vid) => this.spawnAtCurrent(vid),
-      spawnForDelivery: (vid) => this.spawnVehicle(vid, BASECAMP_SPAWN, BASECAMP_SPAWN.yaw, "outbound", true),
+      spawnForDelivery: (vid, greed) => this.spawnVehicle(vid, BASECAMP_SPAWN, BASECAMP_SPAWN.yaw, "outbound", true, greed),
       getActiveVehicle: () => (this.vehicle ? { id: this.activeVehicleId, modelRoot: this.vehicle.modelRoot, pos: this._iPos, setLoad: (m) => this.vehicle?.setCargoLoadMultiplier(m) } : null),
     });
     this.input = new InputManager({
@@ -108,6 +112,7 @@ export class DriveApp {
       this.hazards = new HazardManager(this.bus, this.scene, loaded, this.physics);
       this.barge = new BargeFerry(loaded.bargeRig, () => this.audio.playBargeHorn()); this.juice = new DriveJuice(this.scene);
       this.miniMap = new MiniMap(this.hud.miniMapSlot, loaded.layout);
+      this.fun = new FunRuntime(this.scene, loaded.layout, this.lighting, this.bus, this.hud, (c) => this.coordinator.recordFlareBonus(c));
       this.chaseCam = new ChaseCamera(this.camera, (x, z) => this.physics?.sampleGroundHeight(x, z) ?? 0);
       this.coordinator.init(this.scene, loaded); this.opts.onLoadProgress?.(88, "Staging Trucks…");
       await this.spawnVehicle("trail_pickup", BASECAMP_SPAWN, BASECAMP_SPAWN.yaw, "empty", false);
@@ -119,7 +124,7 @@ export class DriveApp {
 
   private applyPerfLite(lite: boolean): void { this.isLite = lite; applyPerfLiteSettings(this.renderer, this.lighting, this.loaded, this.hud, lite, this.vehicle?.getTelemetry().position); }
   private cycleCamera(): void { if (!this.chaseCam || this.coordinator.isModalOpen()) return; const m = this.chaseCam.cycleCameraMode(); this.hud.setCameraModeLabel(m); this.hud.showSign("info", m === "INTERIOR" ? "CAB" : m, 900); }
-  private toggleMute(): void { const n = !this.audio.isMuted(); this.audio.setMuted(n); uiAudio.setMuted(n); this.hud.setMuted(n); }
+  private toggleMute(): void { const n = !this.audio.isMuted(); this.audio.setMuted(n); uiAudio.setMuted(n); this.fun?.setMuted(n); this.hud.setMuted(n); }
   private handleEsc(): void { if (!this.coordinator.closeTopModalOnEsc()) this.togglePause(); }
   private togglePause(): void { if (this.coordinator.isModalOpen()) return; this.paused = !this.paused; this.audio.setPaused(this.paused); this.hud.setPaused(this.paused); }
   private returnToBasecamp(): void {
@@ -139,20 +144,16 @@ export class DriveApp {
     return this.spawnVehicle(id, pos, cur ? Math.atan2(fwd.x, fwd.z) : BASECAMP_SPAWN.yaw, loadKind, false);
   }
 
-  private async spawnVehicle(id: VehicleId, pos: { x: number; y: number; z: number }, yaw: number, loadKind: "outbound" | "salvage" | "empty", animateDrop: boolean): Promise<THREE.Group | null> {
+  private async spawnVehicle(id: VehicleId, pos: { x: number; y: number; z: number }, yaw: number, loadKind: "outbound" | "salvage" | "empty", animateDrop: boolean, greed: 1 | 2 | 3 = 1): Promise<THREE.Group | null> {
     if (!this.physics || this.disposed) return null;
     const cfg = VEHICLE_CONFIGS[id];
     const modelRoot = await loadVehicleMesh(this.loader, cfg.modelPath, this.coordinator.getVehiclePaint(id));
     if (this.disposed || !this.physics) return null;
-    this.cargo.clear(); this.vehicle?.dispose(); this.contactShadow?.removeFromParent();
-    this.scene.add(modelRoot);
+    this.cargo.clear(); this.vehicle?.dispose(); this.contactShadow?.removeFromParent(); this.scene.add(modelRoot); this.fun?.attachVehicle(modelRoot);
     this.contactShadow = createContactShadow(cfg.lowerCollider.halfX * 2.55 * VEHICLE_WORLD_SCALE, cfg.lowerCollider.halfZ * 2.45 * VEHICLE_WORLD_SCALE);
-    this.scene.add(this.contactShadow);
-    this.vehicle = new VehicleController(this.physics, cfg, pos, yaw, modelRoot);
+    this.scene.add(this.contactShadow); this.vehicle = new VehicleController(this.physics, cfg, pos, yaw, modelRoot);
     const u = this.coordinator.getUpgradeLevels(); this.vehicle.setUpgradeLevels(u.mudTires, u.turboLowGear);
-    await this.cargo.mountLoad(modelRoot, id, loadKind, animateDrop);
-    this.activeVehicleId = id; this.chaseCam?.snap(this.vehicle.getTelemetry(), cfg);
-    return modelRoot;
+    await this.cargo.mountLoad(modelRoot, id, loadKind, animateDrop, greed); this.activeVehicleId = id; this.chaseCam?.snap(this.vehicle.getTelemetry(), cfg); return modelRoot;
   }
 
   private async swapVehicle(id: VehicleId): Promise<void> {
@@ -160,16 +161,12 @@ export class DriveApp {
     if (!this.coordinator.isVehicleUnlocked(id)) {
       const c = VEHICLE_UNLOCK_COSTS[id]; this.hud.showToast(`Unlock ${VEHICLE_CONFIGS[id].label} in Garage (${c.coins} c · ${c.timber} t)`, 2000); return;
     }
-    await this.spawnAtCurrent(id);
-    this.coordinator.syncCargo(this.cargo.sim.intact, this.cargo.sim.total);
-    this.bus.emit("vehicle:swapped", { vehicleId: id, label: VEHICLE_CONFIGS[id].label });
-    this.hud.showToast(`Swapped to ${VEHICLE_CONFIGS[id].label}`, 1400);
+    await this.spawnAtCurrent(id); this.coordinator.syncCargo(this.cargo.sim.intact, this.cargo.sim.total);
+    this.bus.emit("vehicle:swapped", { vehicleId: id, label: VEHICLE_CONFIGS[id].label }); this.hud.showToast(`Swapped to ${VEHICLE_CONFIGS[id].label}`, 1400);
   }
-
   private triggerHorn(): void {
     if (!this.vehicle || this.paused) return;
-    const t = this.vehicle.getTelemetry();
-    this.hud.pulseHorn(); playToyHorn(); this.hazards?.onHorn(t.position);
+    const t = this.vehicle.getTelemetry(); this.hud.pulseHorn(); playToyHorn(); this.hazards?.onHorn(t.position);
     this.bus.emit("vehicle:horn", { vehicleId: this.activeVehicleId, position: { x: t.position.x, y: t.position.y, z: t.position.z } });
   }
 
@@ -198,27 +195,30 @@ export class DriveApp {
         const tel = this.vehicle.getTelemetry();
         this.vehicle.getInterpolatedPose(this.physics.getInterpolationAlpha(), this._iPos, this._iQuat);
         this._fwd.set(0, 0, 1).applyQuaternion(this._iQuat);
-        this.chaseCam?.update(dt, { position: this._iPos, quaternion: this._iQuat, speedMps: tel.speedMps }, this.vehicle.config);
+        this.chaseCam?.update(dt, { position: this._iPos, quaternion: this._iQuat, speedMps: tel.speedMps, boosting: tel.boosting }, this.vehicle.config);
         this.lighting.followTarget(this._iPos);
         if (this.loaded && (this.cullTick++ % 3 === 0)) updateFoliageCulling(this.loaded.foliageChunks, this._iPos, this.isLite);
         updateContactShadowPose(this.contactShadow, this.physics, this._iPos, this._iQuat);
-        this.audio.update(this.activeVehicleId, tel.speedKmh, tel.throttleSmoothed, tel.pitchDeg, this.physics.distanceToRiver(tel.position.x, tel.position.z));
+        this.audio.update(this.activeVehicleId, tel.speedKmh, tel.throttleSmoothed, tel.pitchDeg, this.physics.distanceToRiver(tel.position.x, tel.position.z), tel.boosting);
+        const weatherGrip = this.fun?.weather.getGripMultiplier() ?? 1.0;
         if (!hold) {
           if (this.recoverCooldown <= 0 && tel.isSubmerged) this.triggerRecover("water");
           else if (this.recoverCooldown <= 0 && tel.isFlipped) this.triggerRecover("flipped");
           const hz = this.hazards?.update(dt, this.coordinator.getPhase(), this.activeVehicleId, tel.position, tel.speedMps);
           if (hz) {
-            this.inSpray = hz.inWaterfallSpray; this.vehicle.setHazardModifiers(hz.mudDragExtra, hz.gripMultiplier);
+            this.inSpray = hz.inWaterfallSpray; this.vehicle.setHazardModifiers(hz.mudDragExtra, hz.gripMultiplier * weatherGrip);
             if (hz.bumpJolt > 0) { this.vehicle.applyBumpJolt(hz.bumpJolt); this.chaseCam?.addShake(0.14); }
             this.hud.setWaterfallMist(hz.inWaterfallSpray); this.hud.setWildlifePrompt(hz.wildlifePrompt);
           }
         } else this.inSpray = false;
         const phase = this.coordinator.getPhase(); const target = this.coordinator.getTargetOutpost();
         const activeLeg = phase === "OUTBOUND" || phase === "RETURN";
+        this.fun?.update(dt, Boolean(inp.winch) && !hold, activeLeg, this._iPos, this._iQuat, this.vehicle.chassis, this.vehicle.config.massKg, tel, this.cargo.sim.intact, this.cargo.sim.wobbleTimer > 0, this.hud, this.juice);
         updateJuiceAndCompass(dt, this.juice, this.hud, this._iPos, this._iQuat, tel, this.vehicle.config, target, this.inSpray, activeLeg);
         this.miniMap?.update({
           dt, playerX: this._iPos.x, playerZ: this._iPos.z, fwdX: this._fwd.x, fwdZ: this._fwd.z,
           target: activeLeg ? target : null, activeContractId: activeLeg ? this.coordinator.getContractId() : null,
+          flareSpot: this.fun?.flare.getActiveSpot() ?? null,
           cargoIntact: this.cargo.sim.intact, cargoTotal: this.cargo.sim.total, wobbling: this.cargo.sim.wobbleTimer > 0,
         });
         this.coordinator.update(dt, tel.position.x, tel.position.z, tel.speedMps);
@@ -237,7 +237,7 @@ export class DriveApp {
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.renderer.setAnimationLoop(null);
     window.removeEventListener("resize", this.handleResize); for (const u of this.unsubs) u();
-    this.audio.dispose(); this.input.dispose(); this.hud.dispose(); this.juice?.dispose(); this.miniMap?.dispose();
+    this.audio.dispose(); this.input.dispose(); this.hud.dispose(); this.juice?.dispose(); this.miniMap?.dispose(); this.fun?.dispose();
     this.cargo.clear(); this.vehicle?.dispose(); this.physics?.dispose();
   }
 }

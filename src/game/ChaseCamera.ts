@@ -8,6 +8,7 @@ export interface ChaseCameraTarget {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
   speedMps: number;
+  boosting?: boolean;
 }
 
 const BASE_FOV = 48;
@@ -167,7 +168,7 @@ export class ChaseCamera {
 
     const speedFrac = Math.min(1, Math.abs(target.speedMps) / cfg.maxSpeedMps);
     const baseFov = this.showroomMode ? 42 : this.mode === "INTERIOR" ? 58 : this.mode === "HOOD" ? 54 : BASE_FOV;
-    const targetFov = baseFov + (this.showroomMode ? 0 : speedFrac * speedFrac * MAX_FOV_BOOST);
+    const targetFov = baseFov + (this.showroomMode ? 0 : speedFrac * speedFrac * MAX_FOV_BOOST + (target.boosting ? 6 : 0));
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-dt * 4.5));
       this.camera.updateProjectionMatrix();

@@ -26,6 +26,7 @@ export const DRIVE_HUD_HTML = `
       </div>
     </div>
     <div class="cargo-hud-box" id="cargo-box" title="Cargo Integrity"></div>
+    <div class="combo-mult hidden" id="combo-mult">×1.0</div>
     <div class="wallet-mini">
       <span class="gold" id="w-coins">0 c</span>
       <span class="pine" id="w-timber">0 t</span>
@@ -55,11 +56,15 @@ export const DRIVE_HUD_HTML = `
   <div class="minimap-frame" id="minimap-slot"></div>
 
   <div class="hud-panel drive-bottom-center">
-    <div class="speed-gauge"><span class="speed-num" id="d-speed">0</span><span class="speed-unit">km/h</span></div>
+    <div class="speed-col">
+      <div class="speed-gauge"><span class="speed-num" id="d-speed">0</span><span class="speed-unit">km/h</span></div>
+      <div class="boost-track" title="Overdrive Boost (Shift)"><div class="boost-fill" id="boost-fill" style="width:100%"></div></div>
+    </div>
     <div class="drive-divider"></div>
     <div class="drive-route-box"><span class="drive-route-label">Location</span><span class="drive-route-name" id="d-route">Basecamp</span></div>
     <div class="drive-divider"></div>
     <div class="drive-actions">
+      <button class="btn btn-winch" id="btn-winch" type="button" title="Hold E to winch nearest tree or rock">Winch (E)</button>
       <button class="btn btn-horn" id="btn-horn" type="button">Horn</button>
       <button class="btn" id="btn-recover" type="button">Recover</button>
     </div>
@@ -83,6 +88,7 @@ export const DRIVE_HUD_HTML = `
   </div>
 
   <div class="mist-overlay hidden" id="mist-overlay"></div>
+  <div class="combo-popup-layer" id="combo-popup-layer"></div>
   <div class="hazard-sign hidden" id="sign-banner"><span class="sign-icon" id="sign-icon">⚠</span><span id="sign-text">MUD</span></div>
   <div class="touch-layer" id="touch-layer"></div>
   <div class="loading-banner" id="d-loading">Initializing physics...</div>

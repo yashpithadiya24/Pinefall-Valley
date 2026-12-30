@@ -8,24 +8,16 @@ export interface DriveInput {
   throttle: number; // -1 (reverse) to +1 (forward)
   steer: number; // -1 (right) to +1 (left)
   handbrake: boolean;
+  boost?: boolean;
+  winch?: boolean;
 }
 
 export interface VehicleTelemetry {
-  position: THREE.Vector3;
-  quaternion: THREE.Quaternion;
-  speedMps: number;
-  speedKmh: number;
-  pitchDeg: number;
-  rollDeg: number;
-  lateralAccel: number;
-  longAccel: number;
-  verticalAccel: number;
-  steerAngle: number;
-  throttleSmoothed: number;
-  groundedWheels: number;
-  isFlipped: boolean;
-  isSubmerged: boolean;
-  inMud: boolean;
+  position: THREE.Vector3; quaternion: THREE.Quaternion; speedMps: number; speedKmh: number;
+  pitchDeg: number; rollDeg: number; lateralAccel: number; longAccel: number; verticalAccel: number;
+  steerAngle: number; throttleSmoothed: number; groundedWheels: number;
+  isFlipped: boolean; isSubmerged: boolean; inMud: boolean;
+  boostLevel: number; boosting: boolean;
 }
 
 function moveTowards(current: number, target: number, maxDelta: number): number {
@@ -47,6 +39,7 @@ export class VehicleController {
   private throttleSmoothed = 0; private steerSmoothed = 0; private lastGrounded = 0; private flippedTimer = 0;
   private cargoLoadMult = 1.0; private hazardMudDragExtra = 0; private hazardGripMult = 1.0;
   private mudDragReduction = 0; private wetGripBonus = 1.0; private uphillTorqueMult = 1.0; private topSpeedMult = 1.0;
+  private boostEnergy = 1.0; private boosting = false;
   private latAccel = 0; private longAccel = 0; private vertAccel = 0; private disposed = false;
 
   constructor(physics: PhysicsWorld, config: VehicleConfig, spawnPos: { x: number; y: number; z: number }, spawnYaw: number, modelRoot: THREE.Group | null = null) {
@@ -142,11 +135,18 @@ export class VehicleController {
     const speedFrac = Math.min(1, absSpeed / (cfg.maxSpeedMps * this.topSpeedMult));
     this.steerSmoothed = moveTowards(this.steerSmoothed, input.steer * cfg.maxSteerRad * (1 - speedFrac * (1 - cfg.highSpeedSteerFactor)), 2.8 * dt);
 
-    // 2. Full low-gear uphill torque + smooth speed-proportional governor near top speed
+    // 2. Overdrive boost (Shift): 3.5 s burn, 5.0 s recharge, +45% torque & +35% speed cap
+    const wantBoost = Boolean(input.boost) && this.throttleSmoothed > 0.1 && !input.handbrake && this.boostEnergy > 0.04;
+    this.boosting = wantBoost;
+    this.boostEnergy = wantBoost ? Math.max(0, this.boostEnergy - dt / 3.5) : Math.min(1, this.boostEnergy + dt / 5.0);
+    const boostTorque = wantBoost ? 1.45 : 1.0;
+    const boostSpeed = wantBoost ? 1.35 : 1.0;
+
+    // 3. Full low-gear uphill torque + smooth speed-proportional governor near top speed
     const uphillT = THREE.MathUtils.clamp((pitchDeg - 3.0) / 10.0, 0, 1);
     const rawMud = inMud ? Math.max(0.35, cfg.mudDragMultiplier * (1 - this.hazardMudDragExtra)) : 1.0;
     const mudDrag = inMud ? Math.min(1.0, 1 - (1 - rawMud) * (1 - this.mudDragReduction)) : 1.0;
-    const targetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult) * this.topSpeedMult * mudDrag;
+    const targetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult) * this.topSpeedMult * boostSpeed * mudDrag;
     const wantFwd = this.throttleSmoothed > 0.04; const wantRev = this.throttleSmoothed < -0.04;
     let engine = 0; let brake = 0;
     if (input.handbrake) brake = cfg.handbrakeForce;
@@ -154,7 +154,7 @@ export class VehicleController {
     else if (wantFwd) {
       const gov = speed - (targetSpeed - 1.8) <= 0 ? 1.0 : Math.max(0, 1 - (speed - (targetSpeed - 1.8)) / 1.8);
       const lowGearBoost = (1.0 + uphillT * 0.25) * THREE.MathUtils.lerp(1.0, this.uphillTorqueMult, uphillT);
-      engine = cfg.maxEngineForce * this.throttleSmoothed * gov * lowGearBoost * (inMud ? Math.max(0.72, mudDrag) : 1.0);
+      engine = cfg.maxEngineForce * this.throttleSmoothed * gov * lowGearBoost * boostTorque * (inMud ? Math.max(0.72, mudDrag) : 1.0);
     } else if (wantRev) {
       engine = cfg.reverseEngineForce * this.throttleSmoothed * Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.4));
     } else brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
@@ -232,6 +232,7 @@ export class VehicleController {
       lateralAccel: this.latAccel, longAccel: this.longAccel, verticalAccel: this.vertAccel,
       steerAngle: this.steerSmoothed, throttleSmoothed: this.throttleSmoothed, groundedWheels,
       isFlipped: this.flippedTimer > 1.8, isSubmerged: this.physics.isSubmergedInWater(t.x, t.y + 0.3, t.z), inMud: this.physics.isInsideMudBasin(t.x, t.z),
+      boostLevel: this.boostEnergy, boosting: this.boosting,
     };
   }
 

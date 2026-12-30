@@ -47,6 +47,7 @@ export interface MiniMapUpdateArgs {
   fwdZ: number;
   target: OutpostPlacement | null;
   activeContractId: ContractId | null;
+  flareSpot?: { x: number; z: number } | null;
   cargoIntact: number;
   cargoTotal: number;
   wobbling: boolean;
@@ -89,26 +90,13 @@ export class MiniMap {
 
   update(a: MiniMapUpdateArgs): void {
     this.pulseTime += a.dt;
-    const c = this.ctx;
-    const w = this.w;
-    const h = this.h;
-    const cx = w * 0.5;
-    const cy = h * 0.62;
-    const scale = 0.88; // px per meter (shows ~160m ahead clearly)
+    const c = this.ctx; const w = this.w; const h = this.h;
+    const cx = w * 0.5; const cy = h * 0.62; const scale = 0.88;
     const activeRoutes = a.activeContractId ? new Set(DELIVERY_CONTRACTS[a.activeContractId].routeIds) : null;
-
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    c.scale(this.dpr, this.dpr);
-
-    // Rich sunlit alpine radar base.
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height); c.scale(this.dpr, this.dpr);
     const bg = c.createRadialGradient(cx, cy, 10, cx, h * 0.48, w * 0.72);
-    bg.addColorStop(0, "#e9efda");
-    bg.addColorStop(0.75, "#d8e3c1");
-    bg.addColorStop(1, "#bed0a5");
-    c.fillStyle = bg;
-    c.fillRect(0, 0, w, h);
+    bg.addColorStop(0, "#e9efda"); bg.addColorStop(0.75, "#d8e3c1"); bg.addColorStop(1, "#bed0a5");
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
 
     const proj = (wx: number, wz: number) => projectHeadingUp(wx, wz, a.playerX, a.playerZ, a.fwdX, a.fwdZ, scale, cx, cy);
 
@@ -199,6 +187,13 @@ export class MiniMap {
     }
 
     // Center heading-up player arrow (always pointing straight UP).
+    if (a.flareSpot) {
+      const fp = proj(a.flareSpot.x, a.flareSpot.z);
+      const fx = Math.max(12, Math.min(w - 12, fp.x)); const fy = Math.max(12, Math.min(h - 14, fp.y));
+      c.fillStyle = "#ff7b1c"; c.strokeStyle = "#fffdf7"; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(fx, fy, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#fffdf7"; c.font = "900 9px system-ui, sans-serif"; c.textAlign = "center"; c.fillText("?", fx, fy + 3);
+    }
     c.translate(cx, cy);
     c.fillStyle = "#1f2b1e";
     c.strokeStyle = "#fffdf7";

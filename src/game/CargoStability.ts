@@ -1,7 +1,25 @@
 import type { VehicleId } from "../core/EventBus.ts";
+import { GREED_TIERS, type GreedTier } from "./Contracts.ts";
 
 export const WOBBLE_GRACE_SEC = 0.22;
 export const DAMAGE_COOLDOWN_SEC = 0.85;
+
+/** Stacks cargo visually into 1, 2, or 3 vertical tiers matching GreedTier (SAFE / STACKED / DAREDEVIL). */
+export function expandSpecsForGreed(base: CargoSlotSpec[], greed: GreedTier): CargoSlotSpec[] {
+  const out: CargoSlotSpec[] = [];
+  for (let tier = 0; tier < greed; tier++) {
+    for (const s of base) {
+      const stepY = s.model.includes("timber_bundle") ? 0.54 : 0.52;
+      out.push({
+        ...s,
+        y: s.y + tier * stepY,
+        rotY: s.rotY + (tier % 2 === 1 ? 0.08 : -0.05) * (tier > 0 ? 1 : 0),
+        x: s.x + (tier % 2 === 1 ? 0.03 : -0.025) * (tier > 0 ? 1 : 0),
+      });
+    }
+  }
+  return out;
+}
 
 export interface CargoSlotSpec {
   model: string;
@@ -68,6 +86,8 @@ export class CargoStabilitySim {
   damageCooldown = 0;
   private graceSec = WOBBLE_GRACE_SEC;
   private shockTolerance = 1.0;
+  private greedTier: GreedTier = 1;
+  private fragileGlass = false;
 
   setStrapsUpgrade(level: number): void {
     const lvl = Math.max(0, Math.min(3, Math.round(level)));
@@ -75,13 +95,12 @@ export class CargoStabilitySim {
     this.shockTolerance = 1 + lvl * 0.14;
   }
 
-  getGraceSec(): number {
-    return this.graceSec;
-  }
-
-  getShockTolerance(): number {
-    return this.shockTolerance;
-  }
+  setGreedTier(tier: GreedTier): void { this.greedTier = tier; }
+  setFragileGlass(enabled: boolean): void { this.fragileGlass = enabled; }
+  getSwayMultiplier(): number { return GREED_TIERS[this.greedTier].swayMult; }
+  getSensitivityMultiplier(): number { return GREED_TIERS[this.greedTier].sensMult * (this.fragileGlass ? 1 / 0.7 : 1.0); }
+  getGraceSec(): number { return this.graceSec; }
+  getShockTolerance(): number { return this.shockTolerance; }
 
   reset(totalUnits: number): void {
     this.total = Math.max(0, totalUnits);
@@ -100,7 +119,8 @@ export class CargoStabilitySim {
     const longScore = Math.abs(sample.longAccel) / 14.0;
     const vertScore = Math.abs(sample.verticalAccel) / 15.0;
     const rollScore = Math.abs(sample.rollDeg) / 26.0;
-    const shockIntensity = Math.max(latScore, longScore, vertScore, rollScore) / this.shockTolerance;
+    const shockIntensity =
+      (Math.max(latScore, longScore, vertScore, rollScore) / this.shockTolerance) * this.getSensitivityMultiplier();
 
     if (sample.isFlipped && this.damageCooldown <= 0) {
       this.intact = Math.max(0, this.intact - 1);

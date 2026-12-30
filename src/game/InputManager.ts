@@ -20,6 +20,8 @@ const VEHICLE_HOTKEYS: Record<string, VehicleId> = {
 export class InputManager {
   private readonly keys = new Set<string>();
   private readonly touchState = { left: false, right: false, gas: false, brake: false };
+  private hudWinchHeld = false;
+  private hudBoostHeld = false;
   private readonly cb: InputCallbacks;
   private readonly cleanups: Array<() => void> = [];
 
@@ -169,17 +171,24 @@ export class InputManager {
     );
   }
 
+  setHudWinchHeld(held: boolean): void { this.hudWinchHeld = held; }
+  setHudBoostHeld(held: boolean): void { this.hudBoostHeld = held; }
+
   sample(): DriveInput {
     const fwd = this.keys.has("KeyW") || this.keys.has("ArrowUp") || this.touchState.gas;
     const rev = this.keys.has("KeyS") || this.keys.has("ArrowDown");
     const left = this.keys.has("KeyA") || this.keys.has("ArrowLeft") || this.touchState.left;
     const right = this.keys.has("KeyD") || this.keys.has("ArrowRight") || this.touchState.right;
     const handbrake = this.keys.has("Space") || this.touchState.brake;
+    const boost = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.hudBoostHeld;
+    const winch = this.keys.has("KeyE") || this.hudWinchHeld;
 
     return {
       throttle: (fwd ? 1 : 0) - (rev ? 1 : 0),
       steer: (left ? 1 : 0) - (right ? 1 : 0),
       handbrake,
+      boost,
+      winch,
     };
   }
 

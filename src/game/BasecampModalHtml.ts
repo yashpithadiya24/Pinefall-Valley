@@ -1,9 +1,18 @@
 import type { ContractId } from "../core/EventBus.ts";
 import type { ValleyLayout } from "../map/ValleyTypes.ts";
-import { CONTRACT_ORDER, DELIVERY_CONTRACTS } from "./Contracts.ts";
+import {
+  CONTRACT_MODIFIERS,
+  CONTRACT_ORDER,
+  DELIVERY_CONTRACTS,
+  GREED_TIERS,
+  MODIFIER_ORDER,
+  type ContractModifier,
+  type GreedTier,
+} from "./Contracts.ts";
 import type { DeliverySummary, WalletBalance } from "./DeliveryLoop.ts";
 import type { ProgressionSnapshot } from "./ProgressionStore.ts";
 import { renderRouteMapSvg } from "./RouteMapSvg.ts";
+import type { WeatherMode } from "./WeatherSystem.ts";
 
 export function formatModalTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -45,8 +54,19 @@ export function renderContractsModalHtml(
   prog: ProgressionSnapshot,
   wallet: WalletBalance,
   activeVehicleLabel: string,
+  greed: GreedTier,
+  modifier: ContractModifier,
+  weather: WeatherMode,
 ): string {
   const mapHtml = layout ? renderRouteMapSvg(layout, selectedContract) : "";
+  const greedHtml = ([1, 2, 3] as const).map((g) => {
+    const t = GREED_TIERS[g];
+    return `<button class="chip-btn${g === greed ? " active greed-" + g : ""}" data-greed="${g}" type="button">${t.label} <strong>${t.mult}×</strong></button>`;
+  }).join("");
+  const modHtml = MODIFIER_ORDER.map((m) => {
+    const meta = CONTRACT_MODIFIERS[m];
+    return `<button class="chip-btn${m === modifier ? " active" : ""}" data-mod="${m}" type="button" title="${meta.badgeText}">${meta.shortLabel}</button>`;
+  }).join("");
   return `
     <div class="parchment-card contracts-card modal-has-close">
       <button class="modal-close-x" id="btn-close-contracts" type="button" aria-label="Close Contracts">✕</button>
@@ -65,12 +85,20 @@ export function renderContractsModalHtml(
         ${mapHtml}
         <div class="contract-list">${renderContractsHtml(selectedContract, prog)}</div>
       </div>
+      <div class="fun-picker-rows">
+        <div class="picker-group"><span class="picker-label">Stack</span>${greedHtml}</div>
+        <div class="picker-group"><span class="picker-label">Mode</span>${modHtml}</div>
+        <div class="picker-group"><span class="picker-label">Sky</span>
+          <button class="chip-btn${weather === "sunny" ? " active" : ""}" data-weather="sunny" type="button">☀ Sunny</button>
+          <button class="chip-btn${weather === "dusk_storm" ? " active storm" : ""}" data-weather="dusk_storm" type="button">⛈ Storm</button>
+        </div>
+      </div>
       <div class="basecamp-footer">
         <div class="footer-left">
-          <span class="legend-note"><i class="leg-safe"></i> Safe Road &nbsp; <i class="leg-risk"></i> Shortcut Hazard</span>
-          <button class="btn" id="btn-contracts-to-garage" type="button">Open Garage</button>
+          <span class="legend-note"><i class="leg-safe"></i> Safe &nbsp; <i class="leg-risk"></i> Shortcut</span>
+          <button class="btn" id="btn-contracts-to-garage" type="button">Garage</button>
         </div>
-        <button class="btn play-cta" id="btn-play-delivery" type="button">PLAY</button>
+        <button class="btn play-cta" id="btn-play-delivery" type="button">PLAY (${greed}×)</button>
       </div>
     </div>
   `;
@@ -91,10 +119,10 @@ export function renderSummaryHtml(
         : "Keep >= 75% cargo intact for ★★";
   return `
     <div class="parchment-card compact-card">
-      <div class="modal-kicker">${summary.salvage ? "Return Salvage Complete" : "Delivery Complete"}</div>
+      <div class="modal-kicker">${summary.greedTier}× ${CONTRACT_MODIFIERS[summary.modifier].label}${summary.rushWon ? " · RUSH WON" : ""}</div>
       <h2>${summary.outpostLabel} Round Trip</h2>
       <div class="summary-stars">${renderStars(stars)}</div>
-      <div class="modal-sub">${starHint}</div>
+      <div class="modal-sub">${starHint}${summary.comboBonusCoins > 0 ? ` · Combos +${summary.comboBonusCoins}c` : ""}${summary.flareBonusCoins > 0 ? ` · Flare +${summary.flareBonusCoins}c` : ""}</div>
       <div class="summary-grid">
         <div class="sum-stat"><span class="k">Coins Earned</span><span class="v gold">+${summary.coinsEarned}</span></div>
         <div class="sum-stat"><span class="k">Timber Earned</span><span class="v pine">+${summary.timberEarned}</span></div>

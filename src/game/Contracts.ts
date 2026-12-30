@@ -1,5 +1,38 @@
 import type { ContractId } from "../core/EventBus.ts";
 
+export type ContractModifier = "standard" | "rush" | "fragile" | "flare" | "storm";
+export type GreedTier = 1 | 2 | 3;
+
+export interface ModifierMeta {
+  id: ContractModifier;
+  label: string;
+  shortLabel: string;
+  badgeText: string;
+  bonusMult: number;
+}
+
+export const MODIFIER_ORDER: readonly ContractModifier[] = [
+  "standard",
+  "rush",
+  "fragile",
+  "flare",
+  "storm",
+];
+
+export const CONTRACT_MODIFIERS: Record<ContractModifier, ModifierMeta> = {
+  standard: { id: "standard", label: "Standard Haul", shortLabel: "Standard", badgeText: "Base", bonusMult: 1.0 },
+  rush: { id: "rush", label: "Rush Timer", shortLabel: "Rush", badgeText: "+50% Rush", bonusMult: 1.5 },
+  fragile: { id: "fragile", label: "Fragile Glass", shortLabel: "Glass", badgeText: "+60% Intact", bonusMult: 1.6 },
+  flare: { id: "flare", label: "Golden Flare", shortLabel: "Flare", badgeText: "+150c Jackpot", bonusMult: 1.0 },
+  storm: { id: "storm", label: "Dusk Storm", shortLabel: "Storm", badgeText: "+35% Storm", bonusMult: 1.35 },
+};
+
+export const GREED_TIERS: Record<GreedTier, { label: string; mult: number; swayMult: number; sensMult: number }> = {
+  1: { label: "SAFE", mult: 1, swayMult: 1.0, sensMult: 1.0 },
+  2: { label: "STACKED", mult: 2, swayMult: 1.55, sensMult: 1.35 },
+  3: { label: "DAREDEVIL", mult: 3, swayMult: 2.3, sensMult: 1.75 },
+};
+
 export interface DeliveryContract {
   id: ContractId;
   label: string;
@@ -11,6 +44,7 @@ export interface DeliveryContract {
   rewardCoins: number;
   rewardTimber: number;
   estimatedDistM: number;
+  rushLimitSec: number;
   routeIds: readonly [string, string];
 }
 
@@ -32,6 +66,7 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     rewardCoins: 120,
     rewardTimber: 15,
     estimatedDistM: 112,
+    rushLimitSec: 105,
     routeIds: ["leg1_safe", "leg1_risky"],
   },
   pine_ridge: {
@@ -45,6 +80,7 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     rewardCoins: 240,
     rewardTimber: 30,
     estimatedDistM: 225,
+    rushLimitSec: 150,
     routeIds: ["leg2_safe", "leg2_risky"],
   },
   summit_camp: {
@@ -58,6 +94,7 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     rewardCoins: 400,
     rewardTimber: 55,
     estimatedDistM: 375,
+    rushLimitSec: 210,
     routeIds: ["leg3_safe", "leg3_risky"],
   },
 };

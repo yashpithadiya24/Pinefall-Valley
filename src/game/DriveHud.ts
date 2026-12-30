@@ -1,4 +1,5 @@
 import type { CameraMode } from "./ChaseCamera.ts";
+import type { ComboPopupEvent } from "./ComboSystem.ts";
 import { DELIVERY_CONTRACTS } from "./Contracts.ts";
 import type { DeliverySnapshot } from "./DeliveryLoop.ts";
 import { DRIVE_HUD_HTML, ICON_VOL_OFF, ICON_VOL_ON } from "./DriveHudTemplate.ts";
@@ -19,6 +20,7 @@ export interface DriveHudCallbacks {
   onResetSave(): void;
   onHorn(): void;
   onRecover(): void;
+  onWinchHold(held: boolean): void;
 }
 
 export interface DrivePerfStats { fps: number; drawCalls: number; triangles: number; }
@@ -30,7 +32,9 @@ function formatTimer(sec: number): string {
 export class DriveHud {
   readonly touchContainer: HTMLDivElement; readonly miniMapSlot: HTMLDivElement;
   private readonly basecampPills: HTMLDivElement; private readonly speedEl: HTMLSpanElement; private readonly routeEl: HTMLSpanElement;
-  private readonly hornBtn: HTMLButtonElement; private readonly camBtn: HTMLButtonElement; private readonly perfBtn: HTMLButtonElement;
+  private readonly hornBtn: HTMLButtonElement; private readonly winchBtn: HTMLButtonElement; private readonly boostFillEl: HTMLDivElement;
+  private readonly comboMultEl: HTMLDivElement; private readonly comboLayerEl: HTMLDivElement;
+  private readonly camBtn: HTMLButtonElement; private readonly perfBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement; private readonly pauseOverlay: HTMLDivElement; private readonly fpsBadge: HTMLDivElement;
   private readonly progPanel: HTMLDivElement; private readonly progTitleEl: HTMLSpanElement; private readonly progTimerEl: HTMLSpanElement;
   private readonly progFillEl: HTMLDivElement; private readonly truckMarkerEl: HTMLDivElement; private readonly cargoBoxEl: HTMLDivElement;
@@ -48,7 +52,9 @@ export class DriveHud {
     root.innerHTML = DRIVE_HUD_HTML;
     this.touchContainer = root.querySelector("#touch-layer")!; this.miniMapSlot = root.querySelector("#minimap-slot")!;
     this.basecampPills = root.querySelector("#basecamp-pills")!; this.speedEl = root.querySelector("#d-speed")!; this.routeEl = root.querySelector("#d-route")!;
-    this.hornBtn = root.querySelector("#btn-horn")!; this.camBtn = root.querySelector("#btn-camera")!;
+    this.hornBtn = root.querySelector("#btn-horn")!; this.winchBtn = root.querySelector("#btn-winch")!;
+    this.boostFillEl = root.querySelector("#boost-fill")!; this.comboMultEl = root.querySelector("#combo-mult")!;
+    this.comboLayerEl = root.querySelector("#combo-popup-layer")!; this.camBtn = root.querySelector("#btn-camera")!;
     this.perfBtn = root.querySelector("#btn-perf-lite")!; this.muteBtn = root.querySelector("#btn-mute")!;
     this.pauseOverlay = root.querySelector("#pause-overlay")!; this.fpsBadge = root.querySelector("#fps-badge")!;
     this.progPanel = root.querySelector("#delivery-bar")!; this.progTitleEl = root.querySelector("#prog-title")!;
@@ -73,6 +79,9 @@ export class DriveHud {
       cb.onTogglePerfLite(this.liteMode);
     });
     this.hornBtn.addEventListener("click", () => cb.onHorn());
+    const winchDown = () => cb.onWinchHold(true); const winchUp = () => cb.onWinchHold(false);
+    this.winchBtn.addEventListener("pointerdown", winchDown); this.winchBtn.addEventListener("pointerup", winchUp);
+    this.winchBtn.addEventListener("pointercancel", winchUp); this.winchBtn.addEventListener("pointerleave", winchUp);
     root.querySelector("#btn-recover")!.addEventListener("click", () => { uiAudio.playClick(); cb.onRecover(); });
     root.querySelector("#btn-pause")!.addEventListener("click", () => cb.onTogglePause());
     root.querySelector("#btn-close-pause")!.addEventListener("click", () => cb.onTogglePause());
@@ -122,8 +131,10 @@ export class DriveHud {
     if (!active) return;
 
     const isReturn = snap.phase === "RETURN";
+    const rush = snap.rushTimeLeftSec;
     this.progTitleEl.textContent = isReturn ? "RETURN TRIP" : `OUTBOUND · ${DELIVERY_CONTRACTS[snap.contractId].label.toUpperCase()}`;
-    this.progTimerEl.textContent = formatTimer(snap.elapsedSec);
+    this.progTimerEl.textContent = rush !== null ? `⏱ ${formatTimer(rush)}` : formatTimer(snap.elapsedSec);
+    this.progTimerEl.classList.toggle("rush-low", rush !== null && rush < 25);
     this.progFillEl.style.width = `${snap.progressPct}%`;
     this.progFillEl.classList.toggle("return", isReturn);
     this.truckMarkerEl.style.left = `${snap.progressPct}%`;
@@ -194,6 +205,22 @@ export class DriveHud {
     this.hornTimeout = window.setTimeout(() => this.hornBtn.classList.remove("pulse"), 260);
   }
 
+  setBoostLevel(level: number, boosting: boolean): void {
+    this.boostFillEl.style.width = `${Math.max(0, Math.min(100, Math.round(level * 100)))}%`;
+    this.boostFillEl.classList.toggle("active", boosting);
+  }
+  setWinchActive(active: boolean): void { this.winchBtn.classList.toggle("active", active); }
+  setComboMultiplier(mult: number): void {
+    this.comboMultEl.classList.toggle("hidden", mult <= 1.01);
+    this.comboMultEl.textContent = `×${mult.toFixed(2).replace(/\.00$/, ".0")}`;
+  }
+  showComboPopup(ev: ComboPopupEvent): void {
+    const el = document.createElement("div");
+    el.className = "combo-popup";
+    el.textContent = `${ev.label} +${ev.awardedCoins}c`;
+    this.comboLayerEl.appendChild(el);
+    window.setTimeout(() => el.remove(), 1150);
+  }
   setWildlifePrompt(text: string | null): void { this.liveWildlife = text; this.refreshSign(); }
   setWaterfallMist(active: boolean): void { this.mistEl.classList.toggle("hidden", !active); this.liveSpray = active; this.refreshSign(); }
   setLoading(msg: string | null): void { this.loadingEl.classList.toggle("hidden", !msg); if (msg) this.loadingEl.textContent = msg; }

@@ -1,14 +1,16 @@
 import type { ContractId } from "../core/EventBus.ts";
 import type { ValleyLayout } from "../map/ValleyTypes.ts";
 import { renderContractsModalHtml, renderSummaryHtml } from "./BasecampModalHtml.ts";
-import { DELIVERY_CONTRACTS } from "./Contracts.ts";
+import { DELIVERY_CONTRACTS, type ContractModifier, type GreedTier } from "./Contracts.ts";
 import type { DeliverySummary, WalletBalance } from "./DeliveryLoop.ts";
 import { closeModalEl, openModalEl } from "./ModalAnim.ts";
 import type { ProgressionSnapshot } from "./ProgressionStore.ts";
 import { uiAudio } from "./UiAudio.ts";
+import type { WeatherMode } from "./WeatherSystem.ts";
 
 export interface ModalCallbacks {
-  onStartDelivery(contractId: ContractId): void;
+  onStartDelivery(contractId: ContractId, greed: GreedTier, modifier: ContractModifier, weather: WeatherMode): void;
+  onWeatherChange(weather: WeatherMode): void;
   onOpenGarageFromContracts(): void;
   onCloseContracts(): void;
   onChooseReturn(loadSalvage: boolean): void;
@@ -20,6 +22,9 @@ export class BasecampModal {
   private readonly cb: ModalCallbacks;
   private layout: ValleyLayout | null = null;
   private selectedContract: ContractId = "river_station";
+  private selectedGreed: GreedTier = 1;
+  private selectedModifier: ContractModifier = "standard";
+  private selectedWeather: WeatherMode = "sunny";
   private wallet: WalletBalance = { coins: 0, timber: 0 };
   private activeVehicleLabel = "Trail Pickup";
   private prog: ProgressionSnapshot = {
@@ -133,27 +138,34 @@ export class BasecampModal {
   }
 
   private renderContracts(): void {
-    this.host.innerHTML = renderContractsModalHtml(this.layout, this.selectedContract, this.prog, this.wallet, this.activeVehicleLabel);
-    this.host.querySelector("#btn-close-contracts")?.addEventListener("click", () => {
-      this.hide();
-      this.cb.onCloseContracts();
-    });
-    this.host.querySelector("#btn-contracts-to-garage")?.addEventListener("click", () => {
-      uiAudio.playClick();
-      this.hide(true);
-      this.cb.onOpenGarageFromContracts();
-    });
+    this.host.innerHTML = renderContractsModalHtml(
+      this.layout, this.selectedContract, this.prog, this.wallet, this.activeVehicleLabel,
+      this.selectedGreed, this.selectedModifier, this.selectedWeather,
+    );
+    this.host.querySelector("#btn-close-contracts")?.addEventListener("click", () => { this.hide(); this.cb.onCloseContracts(); });
+    this.host.querySelector("#btn-contracts-to-garage")?.addEventListener("click", () => { uiAudio.playClick(); this.hide(true); this.cb.onOpenGarageFromContracts(); });
     this.host.querySelectorAll<HTMLElement>("[data-contract]").forEach((el) => {
+      el.addEventListener("click", () => { uiAudio.playClick(); this.selectedContract = el.dataset.contract as ContractId; this.renderContracts(); });
+    });
+    this.host.querySelectorAll<HTMLElement>("[data-greed]").forEach((el) => {
+      el.addEventListener("click", () => { uiAudio.playClick(); this.selectedGreed = Number(el.dataset.greed) as GreedTier; this.renderContracts(); });
+    });
+    this.host.querySelectorAll<HTMLElement>("[data-mod]").forEach((el) => {
       el.addEventListener("click", () => {
-        uiAudio.playClick();
-        this.selectedContract = el.dataset.contract as ContractId;
+        uiAudio.playClick(); this.selectedModifier = el.dataset.mod as ContractModifier;
+        if (this.selectedModifier === "storm") { this.selectedWeather = "dusk_storm"; this.cb.onWeatherChange("dusk_storm"); }
         this.renderContracts();
       });
     });
+    this.host.querySelectorAll<HTMLElement>("[data-weather]").forEach((el) => {
+      el.addEventListener("click", () => {
+        uiAudio.playClick(); this.selectedWeather = el.dataset.weather as WeatherMode;
+        this.cb.onWeatherChange(this.selectedWeather); this.renderContracts();
+      });
+    });
     this.host.querySelector("#btn-play-delivery")?.addEventListener("click", () => {
-      uiAudio.playClick();
-      this.hide(true);
-      this.cb.onStartDelivery(this.selectedContract);
+      uiAudio.playClick(); this.hide(true);
+      this.cb.onStartDelivery(this.selectedContract, this.selectedGreed, this.selectedModifier, this.selectedWeather);
     });
   }
 }

@@ -125,6 +125,7 @@ export class EngineAudio {
     throttle: number,
     pitchDeg: number,
     riverDistM: number,
+    boosting = false,
   ): void {
     if (!this.ctx || !this.engineOsc || !this.engineSub || !this.engineFilter || !this.engineGain) return;
     const now = this.ctx.currentTime;
@@ -133,9 +134,9 @@ export class EngineAudio {
     const uphillLoad = Math.max(0, pitchDeg - 3) * 0.025;
     const speedFactor = Math.min(1, speedKmh / 32);
 
-    const freq = baseHz + speedFactor * (vehicleId === "timber_truck" ? 34 : 58) + load * 12 + uphillLoad * 18;
-    const cutoff = 140 + speedFactor * 260 + load * 170 + uphillLoad * 90;
-    const gain = 0.026 + load * 0.032 + speedFactor * 0.014;
+    const freq = (baseHz + speedFactor * (vehicleId === "timber_truck" ? 34 : 58) + load * 12 + uphillLoad * 18) * (boosting ? 1.24 : 1.0);
+    const cutoff = (140 + speedFactor * 260 + load * 170 + uphillLoad * 90) * (boosting ? 1.48 : 1.0);
+    const gain = (0.026 + load * 0.032 + speedFactor * 0.014) * (boosting ? 1.55 : 1.0);
 
     this.engineOsc.frequency.setTargetAtTime(freq, now, 0.07);
     this.engineSub.frequency.setTargetAtTime(freq * 0.5, now, 0.07);

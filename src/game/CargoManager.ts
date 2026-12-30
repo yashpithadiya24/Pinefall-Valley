@@ -5,10 +5,12 @@ import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import {
   CargoStabilitySim,
+  expandSpecsForGreed,
   OUTBOUND_CARGO_LAYOUT,
   SALVAGE_CARGO_LAYOUT,
   type CargoShockSample,
 } from "./CargoStability.ts";
+import type { GreedTier } from "./Contracts.ts";
 
 export { CargoStabilitySim, WOBBLE_GRACE_SEC } from "./CargoStability.ts";
 
@@ -77,10 +79,13 @@ export class CargoManager {
     vehicleId: VehicleId,
     kind: "outbound" | "salvage" | "empty",
     animateDrop = false,
+    greed: GreedTier = 1,
   ): Promise<void> {
     this.clear();
-    const specs =
+    this.sim.setGreedTier(greed);
+    const base =
       kind === "empty" ? [] : kind === "salvage" ? SALVAGE_CARGO_LAYOUT[vehicleId] : OUTBOUND_CARGO_LAYOUT[vehicleId];
+    const specs = kind === "empty" ? [] : expandSpecsForGreed(base, greed);
     const total = specs.reduce((s, x) => s + x.units, 0);
     this.sim.reset(total);
     if (specs.length === 0) return;
@@ -172,8 +177,9 @@ export class CargoManager {
       return;
     }
     const res = this.sim.step(dt, sample);
-    const targetSwayZ = THREE.MathUtils.clamp(-sample.lateralAccel * 0.016 - sample.rollDeg * 0.008, -0.18, 0.18);
-    const targetSwayX = THREE.MathUtils.clamp(sample.longAccel * 0.01, -0.12, 0.12);
+    const swayMult = this.sim.getSwayMultiplier();
+    const targetSwayZ = THREE.MathUtils.clamp((-sample.lateralAccel * 0.016 - sample.rollDeg * 0.008) * swayMult, -0.34, 0.34);
+    const targetSwayX = THREE.MathUtils.clamp(sample.longAccel * 0.01 * swayMult, -0.22, 0.22);
     const alpha = 1 - Math.exp(-dt * 10);
     this.swayZ += (targetSwayZ - this.swayZ) * alpha;
     this.swayX += (targetSwayX - this.swayX) * alpha;
@@ -203,6 +209,9 @@ export class CargoManager {
       this.bus.emit("cargo:damaged", { intact: this.sim.intact, total: this.sim.total, reason: res.reason ?? "shock" });
     }
   }
+
+  getItemCount(): number { return this.items.length; }
+  getMaxBaseY(): number { return this.items.reduce((m, it) => Math.max(m, it.baseY), 0); }
 
   private syncVisibility(): void {
     let remaining = this.sim.intact;

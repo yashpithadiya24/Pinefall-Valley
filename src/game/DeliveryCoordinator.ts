@@ -8,16 +8,22 @@ import type { DriveHud } from "./DriveHud.ts";
 import { GarageModal } from "./GarageModal.ts";
 import { OutpostBeacon } from "./OutpostBeacon.ts";
 import type { PaintId } from "./PaintSwatches.ts";
+import type { ContractModifier, GreedTier } from "./Contracts.ts";
 import { ProgressionStore, type UpgradeKey, type UpgradeLevels } from "./ProgressionStore.ts";
 import { uiAudio } from "./UiAudio.ts";
 import { VEHICLE_CONFIGS } from "./VehicleConfigs.ts";
+import type { WeatherMode } from "./WeatherSystem.ts";
 
 export interface CoordinatorHooks {
-  onStartDelivery(): void; onOutpostUnload?(outpostId: ContractId): void;
+  onStartDelivery(contractId: ContractId, modifier: ContractModifier, weather: WeatherMode): void;
+  onOutpostUnload?(outpostId: ContractId): void;
+  onWeatherChange?(weather: WeatherMode): void;
+  onReturnBasecamp?(): void;
+  getComboBonusCoins?(): number;
   onUpgradesChanged?(upgrades: UpgradeLevels): void; onPaintChanged?(vehicleId: VehicleId, paintId: PaintId): void;
   onGarageModeChanged?(open: boolean): void; onPreviewVehicle?(vehicleId: VehicleId): Promise<THREE.Group | null>;
   onEquipVehicle(vehicleId: VehicleId): Promise<THREE.Group | null>;
-  spawnForDelivery(vehicleId: VehicleId): Promise<THREE.Group | null>;
+  spawnForDelivery(vehicleId: VehicleId, greed: GreedTier): Promise<THREE.Group | null>;
   getActiveVehicle(): { id: VehicleId; modelRoot: THREE.Group | null; pos: THREE.Vector3; setLoad(mult: number): void } | null;
 }
 
@@ -35,7 +41,9 @@ export class DeliveryCoordinator {
   constructor(bus: EventBus, hudRoot: HTMLElement, cargo: CargoManager, hud: DriveHud, hooks: CoordinatorHooks) {
     this.bus = bus; this.cargo = cargo; this.hud = hud; this.hooks = hooks;
     this.modal = new BasecampModal(hudRoot, {
-      onStartDelivery: (cid) => void this.startDelivery(cid), onOpenGarageFromContracts: () => this.openGarage(),
+      onStartDelivery: (cid, greed, mod, weather) => void this.startDelivery(cid, greed, mod, weather),
+      onWeatherChange: (w) => this.hooks.onWeatherChange?.(w),
+      onOpenGarageFromContracts: () => this.openGarage(),
       onCloseContracts: () => this.hud.setBasecampPillsVisible(true), onChooseReturn: (s) => void this.chooseReturn(s),
       onNextDelivery: () => this.openContracts(),
     });
@@ -64,6 +72,7 @@ export class DeliveryCoordinator {
   getContractId(): ContractId | null { return this.loop?.getContractId() ?? null; }
   getTargetOutpost() { return this.loop?.getTargetOutpost() ?? null; }
   addBonusCoins(amount: number): void { this.loop?.addBonusCoins(amount); }
+  recordFlareBonus(amount: number): void { this.loop?.recordFlareBonus(amount); }
   syncCargo(intact: number, total: number): void { this.loop?.syncCargo(intact, total); }
 
   currentLoadKind(): "outbound" | "salvage" | "empty" {
@@ -107,6 +116,7 @@ export class DeliveryCoordinator {
     this.waitingForUnloadAnim = false; this.modal.hide(true);
     if (this.garage.isOpen()) { this.garage.hide(true); this.hooks.onGarageModeChanged?.(false); }
     this.loop.openBasecamp(); this.beacon?.setTarget(null); this.hud.setBasecampPillsVisible(true);
+    this.hooks.onReturnBasecamp?.();
   }
 
   resetSave(): void {
@@ -168,18 +178,20 @@ export class DeliveryCoordinator {
     this.hooks.onUpgradesChanged?.(u);
   }
 
-  private async startDelivery(contractId: ContractId): Promise<void> {
+  private async startDelivery(contractId: ContractId, greed: GreedTier, modifier: ContractModifier, weather: WeatherMode): Promise<void> {
     if (!this.loop) return;
     const vid = this.progression.isVehicleUnlocked(this.equippedVehicleId) ? this.equippedVehicleId : "trail_pickup";
     this.equippedVehicleId = vid;
     this.waitingForUnloadAnim = false;
-    this.hooks.onStartDelivery();
-    await this.hooks.spawnForDelivery(vid);
+    this.cargo.sim.setFragileGlass(modifier === "fragile");
+    const effectiveWeather: WeatherMode = modifier === "storm" ? "dusk_storm" : weather;
+    this.hooks.onStartDelivery(contractId, modifier, effectiveWeather);
+    await this.hooks.spawnForDelivery(vid, greed);
     this.applyUpgrades();
     const veh = this.hooks.getActiveVehicle();
-    veh?.setLoad(1.0);
+    veh?.setLoad(1.0 + (greed - 1) * 0.08);
     if (veh) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
-    this.loop.startDelivery(vid, contractId, this.cargo.sim.total);
+    this.loop.startDelivery(vid, contractId, this.cargo.sim.total, greed, modifier);
     this.beacon?.setTarget(this.loop.getTargetOutpost());
     this.hud.showSign("ok", "LOADED", 1800);
   }
@@ -187,7 +199,8 @@ export class DeliveryCoordinator {
   private async chooseReturn(loadSalvage: boolean): Promise<void> {
     const veh = this.hooks.getActiveVehicle();
     if (!this.loop || !veh?.modelRoot) return;
-    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty", loadSalvage);
+    const greed = this.loop.getGreedTier();
+    await this.cargo.mountLoad(veh.modelRoot, veh.id, loadSalvage ? "salvage" : "empty", loadSalvage, greed);
     if (loadSalvage) this.beacon?.slewCraneToward(veh.pos.x, veh.pos.z, 1.5);
     veh.setLoad(loadSalvage ? 1.0 : 0.85);
     this.loop.chooseReturn(loadSalvage, this.cargo.sim.total);
@@ -198,6 +211,7 @@ export class DeliveryCoordinator {
   update(dt: number, x: number, z: number, speedMps: number): void {
     this.beacon?.update(dt);
     if (!this.loop || this.isModalOpen() || this.waitingForUnloadAnim) return;
+    if (this.hooks.getComboBonusCoins) this.loop.setRunComboBonus(this.hooks.getComboBonusCoins());
     const transition = this.loop.update(dt, x, z, speedMps);
     if (transition === "UNLOAD_CHOICE") {
       const outpostId = this.loop.getContractId();
