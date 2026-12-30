@@ -17,7 +17,7 @@ export class WeatherSystem {
   private mode: WeatherMode = "sunny";
   private attachedRoot: THREE.Object3D | null = null;
   private readonly sunnyBg = new THREE.Color(0x9bd0ee);
-  private readonly sunnyFog = new THREE.FogExp2(0xcde0e4, 0.0023);
+  private readonly sunnyFog = new THREE.FogExp2(0xcde0e4, 0.0016);
   private readonly stormBg = new THREE.Color(0x28344f);
   private readonly stormFog = new THREE.FogExp2(0x3a435e, 0.0046);
 

@@ -36,8 +36,8 @@ export const GREED_TIERS: Record<GreedTier, { label: string; mult: number; swayM
 export interface DeliveryContract {
   id: ContractId;
   label: string;
-  lengthLabel: "Short" | "Medium" | "Long";
-  difficulty: "Beginner" | "Intermediate" | "Challenging";
+  lengthLabel: "Short" | "Medium" | "Long" | "Epic";
+  difficulty: "Beginner" | "Intermediate" | "Challenging" | "Extreme";
   routesSummary: string;
   riskTag: string;
   safeTag: string;
@@ -52,6 +52,7 @@ export const CONTRACT_ORDER: readonly ContractId[] = [
   "river_station",
   "pine_ridge",
   "summit_camp",
+  "firewatch_peak",
 ];
 
 export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
@@ -96,6 +97,20 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     estimatedDistM: 375,
     rushLimitSec: 210,
     routeIds: ["leg3_safe", "leg3_risky"],
+  },
+  firewatch_peak: {
+    id: "firewatch_peak",
+    label: "Firewatch Peak",
+    lengthLabel: "Epic",
+    difficulty: "Extreme",
+    routesSummary: "Peak Hairpins vs. North Ridge Ascent",
+    riskTag: "North Ridge",
+    safeTag: "Peak Hairpins",
+    rewardCoins: 600,
+    rewardTimber: 80,
+    estimatedDistM: 560,
+    rushLimitSec: 260,
+    routeIds: ["leg4_safe", "leg4_risky"],
   },
 };
 

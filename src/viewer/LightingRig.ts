@@ -58,7 +58,7 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
   const skyFallback = new THREE.Color(0x9bd0ee);
   const galleryBg = new THREE.Color(0xedf1f5);
   // Distant blue-green alpine mountain mist (low density keeps foreground trees & roads vivid!)
-  const valleyFog = new THREE.FogExp2(0xcde0e4, 0.0023);
+  const valleyFog = new THREE.FogExp2(0xcde0e4, 0.0016);
 
   scene.background = skyFallback;
   scene.fog = valleyFog;
@@ -77,8 +77,8 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
   sun.shadow.normalBias = 0.045;
   sun.shadow.radius = 3;
   sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 390;
-  const d = 158;
+  sun.shadow.camera.far = 560;
+  const d = 225;
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
   group.add(sun);

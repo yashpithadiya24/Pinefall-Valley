@@ -85,8 +85,8 @@ export class PhysicsWorld {
   }
 
   isSubmergedInWater(x: number, y: number, z: number): boolean {
-    const { lowerPoints, lowerWaterY, upperWaterY, widthM } = this.layout.river;
-    const poolEllip = Math.hypot((x + 32) / 7.2, (z + 44.2) / 10.0);
+    const { lowerPoints, lowerWaterY, upperWaterY, waterfallPoint, widthM } = this.layout.river;
+    const poolEllip = Math.hypot((x - waterfallPoint.x) / 7.2, (z - (waterfallPoint.z - 12.7)) / 10.0);
     if (poolEllip < 1.0 && y < upperWaterY - WATER_RESET_DEPTH) return true;
     if (y >= lowerWaterY - WATER_RESET_DEPTH) return false;
     const hw = widthM * 0.52;
@@ -109,7 +109,7 @@ export class PhysicsWorld {
 
   findNearestSafeRoadPoint(x: number, z: number): SafeRoadPoint {
     let bestD2 = Infinity;
-    let best: SafeRoadPoint = { x: 0, y: 3.0, z: 116, yaw: Math.PI, routeLabel: "Basecamp" };
+    let best: SafeRoadPoint = { x: 0, y: 3.0, z: 172, yaw: Math.PI, routeLabel: "Basecamp" };
     for (const rt of this.layout.routes) {
       for (const s of rt.samples) {
         const d2 = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z);
@@ -149,7 +149,8 @@ export class PhysicsWorld {
 
   distanceToRiver(x: number, z: number): number {
     const pts = this.layout.river.lowerPoints;
-    let best = Math.hypot(x + 32, z + 44.2);
+    const wf = this.layout.river.waterfallPoint;
+    let best = Math.hypot(x - wf.x, z - (wf.z - 12.7));
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i]; const b = pts[i + 1];
       const abx = b.x - a.x; const abz = b.z - a.z;

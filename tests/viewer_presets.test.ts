@@ -12,21 +12,21 @@ import {
 import { composeInstanceMatrix } from "../src/viewer/InstancedPropBuilder.ts";
 
 describe("Step 1D Viewer configuration & helpers", () => {
-  it("defines all 6 unique camera presets (hotkeys 1-6) inside world bounds", () => {
-    expect(VALLEY_CAMERA_PRESETS.length).toBe(6);
+  it("defines all 8 unique camera presets (hotkeys 1-8) inside 480x480m world bounds", () => {
+    expect(VALLEY_CAMERA_PRESETS.length).toBe(8);
     const keys = VALLEY_CAMERA_PRESETS.map((p) => p.hotkey);
-    expect(new Set(keys)).toEqual(new Set(["1", "2", "3", "4", "5", "6"]));
+    expect(new Set(keys)).toEqual(new Set(["1", "2", "3", "4", "5", "6", "7", "8"]));
     for (const p of VALLEY_CAMERA_PRESETS) {
       expect(p.label.length).toBeGreaterThan(2);
       expect(p.position.y).toBeGreaterThan(p.target.y);
-      expect(Math.abs(p.target.x)).toBeLessThanOrEqual(160);
-      expect(Math.abs(p.target.z)).toBeLessThanOrEqual(160);
+      expect(Math.abs(p.target.x)).toBeLessThanOrEqual(240);
+      expect(Math.abs(p.target.z)).toBeLessThanOrEqual(240);
     }
   });
 
-  it("covers all 27 unique Hero & Environment GLB assets and maps public URLs cleanly", () => {
-    expect(HERO_ASSET_MANIFEST.length).toBe(27);
-    expect(new Set(HERO_ASSET_MANIFEST).size).toBe(27);
+  it("covers all 35 unique Hero & Environment GLB assets and maps public URLs cleanly", () => {
+    expect(HERO_ASSET_MANIFEST.length).toBe(35);
+    expect(new Set(HERO_ASSET_MANIFEST).size).toBe(35);
     for (const rel of HERO_ASSET_MANIFEST) {
       expect(fs.existsSync(path.resolve(rel)), `Missing ${rel}`).toBe(true);
       expect(toPublicUrl(rel)).toMatch(/^\/models\/.+\.glb$/);

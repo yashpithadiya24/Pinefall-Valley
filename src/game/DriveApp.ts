@@ -30,7 +30,7 @@ export interface DriveAppOptions {
   renderer: THREE.WebGLRenderer; loader: ValleySceneLoader; bus: EventBus;
   onLoadProgress?: (pct: number, msg: string) => void; onLoadReady?: () => void; onLoadError?: (msg: string) => void;
 }
-const BASECAMP_SPAWN = { x: 0, y: 3.10, z: 116, yaw: Math.PI };
+const BASECAMP_SPAWN = { x: 0, y: 3.10, z: 172, yaw: Math.PI };
 
 export class DriveApp {
   private readonly renderer: THREE.WebGLRenderer; private readonly loader: ValleySceneLoader; private readonly bus: EventBus;
@@ -55,7 +55,7 @@ export class DriveApp {
   constructor(hudRoot: HTMLElement, opts: DriveAppOptions) {
     this.opts = opts; this.renderer = opts.renderer; this.loader = opts.loader; this.bus = opts.bus;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 480);
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 780);
     this.lighting = createLightingRig(this.scene, this.renderer); this.lighting.setMode("drive");
     this.cargo = new CargoManager(this.bus, this.loader, playCargoThud);
     this.cargo.setLoadImpactCallback((wp) => { this.juice?.spawnBurst(wp.x, wp.y, wp.z, 7, "dirt"); this.vehicle?.applyLoadImpulse(1.0); });
@@ -225,7 +225,7 @@ export class DriveApp {
         this.hudAccum += dt;
         if (this.hudAccum >= 0.08) {
           this.hud.updateTelemetry(tel.speedKmh, this.physics.findNearestLocationLabel(tel.position.x, tel.position.z), tel.inMud);
-          this.coordinator.pushHud(Math.hypot(tel.position.x, tel.position.z - 116) <= 18); this.hudAccum = 0;
+          this.coordinator.pushHud(Math.hypot(tel.position.x, tel.position.z - 172) <= 18); this.hudAccum = 0;
         }
       }
       this.water?.update(dt); this.atmosphere?.update(dt);

@@ -36,6 +36,7 @@ export class BasecampModal {
       river_station: { stars: 0, bestTimeSec: null },
       pine_ridge: { stars: 0, bestTimeSec: null },
       summit_camp: { stars: 0, bestTimeSec: null },
+      firewatch_peak: { stars: 0, bestTimeSec: null },
     },
   };
   private open = false;

@@ -32,15 +32,15 @@ export interface LoadedValley {
 }
 
 const STAGED_BASECAMP_VEHICLES: ModelPlacement[] = [
-  { id: "stage_pickup", model: "public/models/trail_pickup.glb", x: -6.5, y: 3.0, z: 114, rotY: 0.25 },
-  { id: "stage_buggy", model: "public/models/mud_buggy.glb", x: -2.0, y: 3.0, z: 119, rotY: -0.15 },
-  { id: "stage_truck", model: "public/models/timber_truck.glb", x: 3.5, y: 3.0, z: 118, rotY: 0.08 },
+  { id: "stage_pickup", model: "public/models/trail_pickup.glb", x: -6.5, y: 3.0, z: 170, rotY: 0.25 },
+  { id: "stage_buggy", model: "public/models/mud_buggy.glb", x: -2.0, y: 3.0, z: 175, rotY: -0.15 },
+  { id: "stage_truck", model: "public/models/timber_truck.glb", x: 3.5, y: 3.0, z: 174, rotY: 0.08 },
 ];
 
 const STAGED_BASECAMP_PROPS: ModelPlacement[] = [
-  { id: "stage_crate", model: "public/models/supply_crate.glb", x: 11.5, y: 3.0, z: 113.5, rotY: 0.4 },
-  { id: "stage_timber", model: "public/models/timber_bundle.glb", x: 12.2, y: 3.0, z: 116.5, rotY: Math.PI * 0.48 },
-  { id: "stage_gear", model: "public/models/camp_gear_pack.glb", x: 10.2, y: 3.0, z: 113.2, rotY: -0.3 },
+  { id: "stage_crate", model: "public/models/supply_crate.glb", x: 11.5, y: 3.0, z: 169.5, rotY: 0.4 },
+  { id: "stage_timber", model: "public/models/timber_bundle.glb", x: 12.2, y: 3.0, z: 172.5, rotY: Math.PI * 0.48 },
+  { id: "stage_gear", model: "public/models/camp_gear_pack.glb", x: 10.2, y: 3.0, z: 169.2, rotY: -0.3 },
 ];
 
 const PINE_TINTS = [0xffffff, 0xbcd6be, 0xa8c8bd, 0xe8dfa8, 0x9ab8a0, 0xc8dab8];
@@ -67,7 +67,7 @@ export class ValleySceneLoader {
     if (!res.ok) throw new Error(`Failed to fetch layout JSON: ${res.status}`);
     const layout = (await res.json()) as ValleyLayout;
 
-    onProgress?.("Loading terrain & 27 hero assets...");
+    onProgress?.("Loading terrain & 35 hero assets...");
     const [terrainGltf, pbr] = await Promise.all([
       this.loadGltf(layout.terrainModel),
       loadTerrainPbrMaps(),
@@ -79,7 +79,7 @@ export class ValleySceneLoader {
     const roadTex = getRoadTextures();
     const water = createAnimatedWater();
 
-    // 1. Smooth 129x129 CC0 PBR terrain, elevated road ribbon (+0.07 m), welded water & skirt
+    // 1. Smooth 193x193 CC0 PBR terrain, elevated road ribbon (+0.07 m), welded water & skirt
     const terrainClone = terrainGltf.scene.clone(true);
     terrainClone.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
@@ -109,16 +109,16 @@ export class ValleySceneLoader {
     });
     group.add(terrainClone);
 
-    // 2. 4x4 spatially chunked frustum-culled forest & undergrowth layers (bush/stone castShadow = false).
+    // 2. 6x6 spatially chunked frustum-culled forest & undergrowth layers across 480x480 m.
     const instSpecs = [
-      { key: "pine_tree_a", path: "public/models/pine_tree_a.glb", data: layout.instances.pine_tree_a, shadow: true, tints: PINE_TINTS, seed: 11, grid: 4 },
-      { key: "pine_tree_b", path: "public/models/pine_tree_b.glb", data: layout.instances.pine_tree_b, shadow: true, tints: PINE_TINTS, seed: 29, grid: 4 },
+      { key: "pine_tree_a", path: "public/models/pine_tree_a.glb", data: layout.instances.pine_tree_a, shadow: true, tints: PINE_TINTS, seed: 11, grid: 6 },
+      { key: "pine_tree_b", path: "public/models/pine_tree_b.glb", data: layout.instances.pine_tree_b, shadow: true, tints: PINE_TINTS, seed: 29, grid: 6 },
       { key: "cliff_rock", path: "public/models/cliff_rock.glb", data: layout.instances.cliff_rock, shadow: true, tints: ROCK_TINTS, seed: 47, grid: 1 },
       { key: "fence_post_rail", path: "public/models/fence_post_rail.glb", data: layout.instances.fence_post_rail, shadow: true, tints: undefined, seed: 1, grid: 1 },
-      { key: "bush_cluster", path: "public/models/bush_cluster.glb", data: layout.instances.bush_cluster, shadow: false, tints: BUSH_TINTS, seed: 61, grid: 4 },
-      { key: "grass_tuft", path: "public/models/grass_tuft.glb", data: layout.instances.grass_tuft, shadow: false, tints: GRASS_TINTS, seed: 73, grid: 4 },
-      { key: "wildflower_patch", path: "public/models/wildflower_patch.glb", data: layout.instances.wildflower_patch, shadow: false, tints: undefined, seed: 89, grid: 4 },
-      { key: "roadside_stone", path: "public/models/roadside_stone.glb", data: layout.instances.roadside_stone, shadow: false, tints: ROCK_TINTS, seed: 97, grid: 4 },
+      { key: "bush_cluster", path: "public/models/bush_cluster.glb", data: layout.instances.bush_cluster, shadow: false, tints: BUSH_TINTS, seed: 61, grid: 6 },
+      { key: "grass_tuft", path: "public/models/grass_tuft.glb", data: layout.instances.grass_tuft, shadow: false, tints: GRASS_TINTS, seed: 73, grid: 6 },
+      { key: "wildflower_patch", path: "public/models/wildflower_patch.glb", data: layout.instances.wildflower_patch, shadow: false, tints: undefined, seed: 89, grid: 6 },
+      { key: "roadside_stone", path: "public/models/roadside_stone.glb", data: layout.instances.roadside_stone, shadow: false, tints: ROCK_TINTS, seed: 97, grid: 6 },
     ] as const;
 
     const foliageDetailGroup = new THREE.Group();
@@ -148,7 +148,7 @@ export class ValleySceneLoader {
       inst.traverse((o) => {
         if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = o.material.clone();
       });
-      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" });
+      enhanceModelMaterials(inst, { warmWindows: p.role === "outpost" || p.role === "watchtower" });
       inst.position.set(p.x, p.y, p.z); inst.rotation.set(0, p.rotY, 0);
       if (p.scale && p.scale !== 1) inst.scale.setScalar(p.scale);
       staticRaw.add(inst);

@@ -99,7 +99,7 @@ export class HazardManager {
       if (bz.type !== "waterfall_bridge") continue;
       this.checkBridge("bridge_wf", bz.x, bz.z, 13, isOutbound, isReturn, vehicleId, pos, speedMps, (j) => { bumpJolt = Math.max(bumpJolt, j); });
     }
-    this.checkBridge("bridge_safe", -17.3, 27.26, 13, isOutbound, isReturn, vehicleId, pos, speedMps, (j) => { bumpJolt = Math.max(bumpJolt, j); });
+    this.checkBridge("bridge_safe", -20.0, 44.0, 13, isOutbound, isReturn, vehicleId, pos, speedMps, (j) => { bumpJolt = Math.max(bumpJolt, j); });
 
     // 2. Mud Basin (outbound deepens ruts visually + raises return mud drag by +30%).
     const mudZone = this.loaded.layout.hazardZones.find((z) => z.type === "mud_basin");

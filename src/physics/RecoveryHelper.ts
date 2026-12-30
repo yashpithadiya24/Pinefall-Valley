@@ -36,7 +36,8 @@ const DOUBLE_TAP_STEP_M = 18.0;
 
 function distToRiver(x: number, z: number, layout: ValleyLayout): number {
   const pts = layout.river.lowerPoints;
-  let best = Math.hypot(x + 32, z + 44.2);
+  const wf = layout.river.waterfallPoint;
+  let best = Math.hypot(x - wf.x, z - (wf.z - 12.7));
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -70,7 +71,7 @@ export class RecoveryHelper {
     this.layout = layout;
     const bridges = new Map<string, ModelPlacement[]>();
     for (const h of layout.hazards) {
-      if (h.role === "bridge") {
+      if (h.role === "bridge" || h.role === "log_beam" || h.role === "ramp_jump" || h.role === "barricade") {
         const prefix = h.id.replace(/_\d+$/, "");
         const arr = bridges.get(prefix) ?? [];
         arr.push(h);

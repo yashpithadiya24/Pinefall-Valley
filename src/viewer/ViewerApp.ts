@@ -60,7 +60,7 @@ export class ViewerApp {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 480);
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 780);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -126,7 +126,7 @@ export class ViewerApp {
     if (this.atmosphere) this.atmosphere.group.visible = mode === "valley";
     this.gallery.group.visible = mode === "gallery";
     if (mode === "valley") {
-      this.controls.maxDistance = 320;
+      this.controls.maxDistance = 480;
       this.goToPreset("overview");
       this.hud.setActivePreset("overview");
     } else {

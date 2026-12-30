@@ -93,7 +93,7 @@ function emptyPaints(): Record<VehicleId, PaintId> {
 }
 function defaultStorage(): StorageLike | null { try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; } }
 function emptyRecords(): Record<ContractId, ContractRecord> {
-  return { river_station: { stars: 0, bestTimeSec: null }, pine_ridge: { stars: 0, bestTimeSec: null }, summit_camp: { stars: 0, bestTimeSec: null } };
+  return { river_station: { stars: 0, bestTimeSec: null }, pine_ridge: { stars: 0, bestTimeSec: null }, summit_camp: { stars: 0, bestTimeSec: null }, firewatch_peak: { stars: 0, bestTimeSec: null } };
 }
 function clampLvl(v: unknown): UpgradeLevel {
   return Math.max(0, Math.min(3, typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0)) as UpgradeLevel;
@@ -228,6 +228,7 @@ export class ProgressionStore {
         river_station: { ...this.records.river_station },
         pine_ridge: { ...this.records.pine_ridge },
         summit_camp: { ...this.records.summit_camp },
+        firewatch_peak: { ...this.records.firewatch_peak },
       },
     };
   }

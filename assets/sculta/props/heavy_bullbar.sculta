@@ -1,0 +1,62 @@
+# Pinefall Valley — Fun Pass 2A.8: Matte-Charcoal Tubular Safari Bullbar with Red Tow Shackles
+# Sculta axes (Z-up, meters): Front guard faces -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~1.55 m wide x ~0.45 m deep x ~0.65 m tall
+
+def mat_steel(m)   = m | mat("bullbar_charcoal", color=(0.15, 0.16, 0.18), metallic=0.68, roughness=0.46)
+def mat_red(m)     = m | mat("shackle_red",      color=(0.86, 0.16, 0.14), metallic=0.22, roughness=0.38)
+def mat_skid(m)    = m | mat("bullbar_skid",     color=(0.30, 0.32, 0.35), metallic=0.78, roughness=0.36)
+
+# --- 1. Lower Angled Skid Plate & Mounting Brackets (flush at Z = 0.0) ---
+_skid_prof = [(0.22, 0.0), (0.04, 0.0), (-0.18, 0.18), (-0.14, 0.22), (0.07, 0.045), (0.22, 0.045)]
+_skid = extrude2d(_skid_prof, -0.44, 0.44, plane="yz")
+_feet = [box(0.11, 0.24, 0.16, z0=0.0) | move(sx * 0.40, 0.08, 0) for sx in [-1, 1]]
+skid_pan = union([_skid] + _feet)
+  | mat_skid()
+  | flat()
+  | intent("seated")
+  | group("heavy_bullbar")
+
+# --- 2. Heavy Bumper Channel, Uprights, Center Stinger Hoop & Headlight Brush Loops ---
+_bumper = box(1.52, 0.20, 0.16) | bevel(all, 0.02, segs=1) | move(0, -0.02, 0.24)
+_winch_slot = box(0.32, 0.08, 0.06) | move(0, -0.10, 0.24)
+_uprights = [box(0.085, 0.18, 0.42, z0=0.14) | bevel(vertical, 0.015, segs=1) | move(sx * 0.36, -0.04, 0) for sx in [-1, 1]]
+
+# Center stinger hoop peaking at Z = 0.65 m exact!
+_stinger = tube(
+  [(-0.36, -0.08, 0.32), (-0.28, -0.22, 0.605), (0.0, -0.22, 0.62), (0.28, -0.22, 0.605), (0.36, -0.08, 0.32)],
+  r=0.032, segs=10,
+)
+_stinger_mid = cyl(0.026, 0.64, segs=8, axis="x") | move(0, -0.16, 0.46)
+
+# Left & right tubular headlight guard wings reaching outer X = ±0.775 m (1.55 m wide!)
+_wing_l = tube(
+  [(0.36, -0.04, 0.50), (0.72, -0.02, 0.50), (0.74, 0.02, 0.40), (0.74, 0.02, 0.25), (0.36, 0.00, 0.24)],
+  r=0.028, segs=10,
+)
+_wing_r = tube(
+  [(-0.36, -0.04, 0.50), (-0.72, -0.02, 0.50), (-0.74, 0.02, 0.40), (-0.74, 0.02, 0.25), (-0.36, 0.00, 0.24)],
+  r=0.028, segs=10,
+)
+_wing_bar_l = cyl(0.022, 0.38, segs=8, axis="x") | move(0.55, -0.01, 0.38)
+_wing_bar_r = cyl(0.022, 0.38, segs=8, axis="x") | move(-0.55, -0.01, 0.38)
+
+brush_guard = union([_bumper, _stinger, _stinger_mid, _wing_l, _wing_r, _wing_bar_l, _wing_bar_r] + _uprights)
+  | cut(_winch_slot)
+  | mat_steel()
+  | smooth(32)
+  | intent("seated")
+  | group("heavy_bullbar")
+
+# --- 3. Twin Bright-Red Recovery Tow Shackles (D-rings mounted cleanly to front uprights) ---
+_lugs = [box(0.06, 0.08, 0.09) | move(sx * 0.36, -0.14, 0.19) for sx in [-1, 1]]
+_shackles = [
+  arc_tube(center=(sx * 0.36, -0.185, 0.165), rx=0.055, rz=0.062, start=-180, end=0, r=0.018, segs=12)
+  for sx in [-1, 1]
+]
+tow_shackles = union(_lugs + _shackles)
+  | mat_red()
+  | smooth(35)
+  | intent("seated")
+  | group("heavy_bullbar")
+
+assert grounded(skid_pan, z=0.0, tol=0.001), "Bullbar skid plate/mounts must sit flush at Z=0"

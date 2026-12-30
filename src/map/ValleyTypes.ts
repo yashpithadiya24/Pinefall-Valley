@@ -24,9 +24,13 @@ export interface RouteSpline {
     | "leg2_safe"
     | "leg2_risky"
     | "leg3_safe"
-    | "leg3_risky";
-  leg: 1 | 2 | 3;
-  tier: "safe" | "risky";
+    | "leg3_risky"
+    | "leg4_safe"
+    | "leg4_risky"
+    | "shortcut_ravine"
+    | "shortcut_peak";
+  leg: 1 | 2 | 3 | 4;
+  tier: "safe" | "risky" | "shortcut";
   label: string;
   halfWidth: number;
   lengthM: number;
@@ -35,7 +39,7 @@ export interface RouteSpline {
 }
 
 export interface OutpostPlacement {
-  id: "basecamp" | "river_station" | "pine_ridge" | "summit_camp";
+  id: "basecamp" | "river_station" | "pine_ridge" | "summit_camp" | "firewatch_peak";
   label: string;
   x: number;
   y: number;
@@ -56,7 +60,15 @@ export interface ModelPlacement {
 
 export interface HazardZone {
   id: string;
-  type: "mud_basin" | "waterfall_bridge" | "wildlife_crossing" | "landslide_shelf";
+  type:
+    | "mud_basin"
+    | "waterfall_bridge"
+    | "wildlife_crossing"
+    | "landslide_shelf"
+    | "log_beam_crossing"
+    | "ramp_jump"
+    | "barricade_gate"
+    | "steel_bridge_gorge";
   routeId: RouteSpline["id"];
   x: number;
   y: number;
