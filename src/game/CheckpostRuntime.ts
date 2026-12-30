@@ -53,6 +53,12 @@ export class CheckpostRuntime {
   unlockAudio(): void { this.sound.unlock(); }
   setMuted(muted: boolean): void { this.sound.setMuted(muted); }
   setPaused(paused: boolean): void { this.sound.setPaused(paused); }
+  getEngineMode(): string { return this.sound.getEngineMode(); }
+  cycleEngineMode(): string { return this.sound.cycleEngineMode(); }
+  playBargeHorn(): void { this.sound.playBargeHorn(); }
+  updateEngine(dt: number, vid: import("../core/EventBus.ts").VehicleId, speedKmh: number, throttle: number, pitchDeg: number, boosting: boolean): void {
+    this.sound.updateEngine(dt, vid, speedKmh, throttle, pitchDeg, boosting);
+  }
   isCraneBusy(): boolean { return this.crane.isActive(); }
   isBayAlignedForArrival(): boolean { return this.bayAlignedForTarget; }
   playWinchLatch(): void { this.sound.playWinchLatch(); }

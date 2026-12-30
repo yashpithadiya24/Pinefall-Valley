@@ -17,6 +17,7 @@ export interface DriveHudCallbacks {
   onCycleCamera(): void;
   onTogglePerfLite(lite: boolean): void;
   onToggleMute(): void;
+  onCycleEngineAudio?(): string;
   onTogglePause(): void;
   onResetSave(): void;
   onHorn(): void;
@@ -92,6 +93,8 @@ export class DriveHud {
     root.querySelector("#btn-pause-garage")!.addEventListener("click", () => { cb.onTogglePause(); cb.onOpenGarage(); });
     root.querySelector("#btn-pause-viewer")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenViewer(); });
     root.querySelector("#btn-reset-save")!.addEventListener("click", () => { uiAudio.playClick(); cb.onResetSave(); });
+    const engBtn = root.querySelector<HTMLButtonElement>("#btn-engine-audio");
+    engBtn?.addEventListener("click", () => { uiAudio.playClick(); const n = cb.onCycleEngineAudio?.() ?? "soft"; engBtn.querySelector("strong")!.textContent = `Engine: ${n[0].toUpperCase()}${n.slice(1)}`; });
     root.querySelector<HTMLInputElement>("#chk-show-fps")!.addEventListener("change", (e) => {
       uiAudio.playClick();
       this.fpsBadge.classList.toggle("hidden", !(e.target as HTMLInputElement).checked);

@@ -84,6 +84,7 @@ export const DRIVE_HUD_HTML = `
         <button class="btn choice-btn" id="btn-pause-viewer" type="button"><strong>Map Viewer</strong><span>Inspect the 3D valley</span></button>
         <button class="btn choice-btn" id="btn-reset-save" type="button"><strong>Reset Save</strong><span>Clear Coins, Timber, unlocks &amp; paint</span></button>
       </div>
+      <button class="btn choice-btn" id="btn-engine-audio" type="button"><strong>Engine: Soft</strong><span>Cycle Soft / Low / Off purr</span></button>
       <label class="pause-fps-toggle"><input type="checkbox" id="chk-show-fps" /> Show FPS &amp; Draw Calls</label>
     </div>
   </div>

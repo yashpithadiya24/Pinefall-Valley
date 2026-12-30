@@ -31,13 +31,17 @@ class MemoryStorage implements StorageLike {
 function makeFakeLighting(): LightingRig {
   const sun = new THREE.DirectionalLight(0xffe7c2, 2.35);
   const hemi = new THREE.HemisphereLight(0xfff2dc, 0x3b5330, 0.62);
+  const bounceFill = new THREE.DirectionalLight(0xc9b48a, 0.34);
   return {
     group: new THREE.Group(),
     sun,
     hemi,
+    bounceFill,
     setMode: () => {},
+    setWeatherEnv: () => {},
     setShadowSize: () => {},
     followTarget: () => {},
+    dispose: () => {},
   };
 }
 

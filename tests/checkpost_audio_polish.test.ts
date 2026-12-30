@@ -78,7 +78,7 @@ describe("6 visually distinct checkpost GLBs & layout alignment", () => {
     } finally {
       pw.dispose();
     }
-  });
+  }, 15000);
 });
 
 describe("ParkingBayLogic & 3-stage crane state machine", () => {

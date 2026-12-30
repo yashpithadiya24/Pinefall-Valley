@@ -2,14 +2,16 @@
 export class WorldEntitySfx {
   private readonly ctx: AudioContext;
   private readonly bus: GainNode;
+  private readonly onDuck?: (ms: number) => void;
   private boostPopArmed = false;
   private reelAccum = 0;
 
-  constructor(ctx: AudioContext, master: GainNode) {
+  constructor(ctx: AudioContext, sfxBus: GainNode, onDuck?: (ms: number) => void) {
     this.ctx = ctx;
+    this.onDuck = onDuck;
     this.bus = ctx.createGain();
     this.bus.gain.value = 1.0;
-    this.bus.connect(master);
+    this.bus.connect(sfxBus);
   }
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
@@ -37,11 +39,13 @@ export class WorldEntitySfx {
   }
 
   playBayAlignedChime(): void {
+    this.onDuck?.(380);
     this.tone("sine", 587.3, 587.3, 0.16, 0.08, 0);
     this.tone("sine", 880.0, 880.0, 0.22, 0.08, 0.08);
   }
 
   playCraneBeep(): void {
+    this.onDuck?.(520);
     this.tone("square", 980, 980, 0.09, 0.032, 0);
     this.tone("square", 980, 980, 0.09, 0.032, 0.18);
   }
@@ -68,17 +72,20 @@ export class WorldEntitySfx {
   }
 
   playBearGrowl(): void {
+    this.onDuck?.(620);
     this.tone("sawtooth", 84, 58, 0.55, 0.095, 0);
     this.noise(0.52, 240, 0.075, "lowpass", 0);
   }
 
   playStagBugle(): void {
+    this.onDuck?.(600);
     this.tone("sawtooth", 440, 920, 0.28, 0.045, 0);
     this.tone("triangle", 920, 620, 0.34, 0.04, 0.24);
     this.noise(0.28, 1200, 0.032, "bandpass", 0.06);
   }
 
   playBarricadeShatter(): void {
+    this.onDuck?.(500);
     this.noise(0.36, 720, 0.16, "bandpass", 0);
     this.tone("triangle", 155, 38, 0.2, 0.15, 0);
     for (let i = 0; i < 4; i++) {
@@ -87,6 +94,7 @@ export class WorldEntitySfx {
   }
 
   playRockfall(): void {
+    this.onDuck?.(750);
     this.noise(0.75, 160, 0.18, "lowpass", 0);
     this.tone("sine", 78, 36, 0.5, 0.12, 0.04);
     this.noise(0.45, 420, 0.08, "bandpass", 0.22);
@@ -120,6 +128,7 @@ export class WorldEntitySfx {
   }
 
   playCargoSpill(): void {
+    this.onDuck?.(400);
     this.tone("triangle", 150, 48, 0.24, 0.14, 0);
     this.noise(0.28, 640, 0.11, "bandpass", 0.02);
   }

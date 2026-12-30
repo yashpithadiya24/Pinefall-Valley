@@ -10,6 +10,7 @@ export class SurfaceFoleyAudio {
   private readonly steelGain: GainNode;
   private readonly airFilter: BiquadFilterNode;
   private readonly airGain: GainNode;
+  private readonly onDuck?: (ms: number) => void;
   private readonly sources: AudioBufferSourceNode[] = [];
   private plankAccum = 0;
   private steelJointAccum = 0;
@@ -18,11 +19,12 @@ export class SurfaceFoleyAudio {
   private wasAirborne = false;
   private creakCooldown = 0;
 
-  constructor(ctx: AudioContext, master: GainNode, pinkBuf: AudioBuffer, whiteBuf: AudioBuffer) {
+  constructor(ctx: AudioContext, foleyBus: GainNode, pinkBuf: AudioBuffer, whiteBuf: AudioBuffer, onDuck?: (ms: number) => void) {
     this.ctx = ctx;
+    this.onDuck = onDuck;
     this.bus = ctx.createGain();
     this.bus.gain.value = 1.0;
-    this.bus.connect(master);
+    this.bus.connect(foleyBus);
 
     // Dirt / gravel rolling tire crunch
     const dSrc = ctx.createBufferSource(); dSrc.buffer = whiteBuf; dSrc.loop = true;
@@ -108,6 +110,7 @@ export class SurfaceFoleyAudio {
   }
 
   private playWoodPlankClack(spdN: number): void {
+    this.onDuck?.(160);
     const now = this.ctx.currentTime;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
@@ -123,6 +126,7 @@ export class SurfaceFoleyAudio {
   }
 
   private playTimberGroan(): void {
+    this.onDuck?.(240);
     const now = this.ctx.currentTime;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
@@ -137,6 +141,7 @@ export class SurfaceFoleyAudio {
   }
 
   private playMudSplash(spdN: number): void {
+    this.onDuck?.(220);
     const now = this.ctx.currentTime;
     const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.16), this.ctx.sampleRate);
     const d = buf.getChannelData(0);
@@ -149,6 +154,7 @@ export class SurfaceFoleyAudio {
   }
 
   private playSteelJointThump(spdN: number): void {
+    this.onDuck?.(200);
     const now = this.ctx.currentTime;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
@@ -161,6 +167,7 @@ export class SurfaceFoleyAudio {
   }
 
   private playLandingThud(intensity: number): void {
+    this.onDuck?.(320);
     const now = this.ctx.currentTime;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
