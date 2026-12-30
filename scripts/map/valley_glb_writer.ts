@@ -2,8 +2,8 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import type { HeightfieldSpec, RouteSpline, Vec3 } from "../../src/map/ValleyTypes.ts";
 import { HF_CELL, HF_COLS, HF_ROWS, evalTerrainAt, fbm, sampleHeightfield, type RiverSampled } from "./valley_heightfield.ts";
 import {
-  BRIDGE_SPECS, HALF_WORLD, LOG_BEAM_SPEC, LOWER_WATER_Y, OUTPOSTS,
-  UPPER_POOL_CX, UPPER_POOL_CZ, UPPER_WATER_Y,
+  BRIDGE_SPECS, CANYON_JUMP_SPEC, HALF_WORLD, LOG_BEAM_SPEC, LOWER_WATER_Y, OUTPOSTS,
+  STEEL_BRIDGE_SPEC, UPPER_POOL_CX, UPPER_POOL_CZ, UPPER_WATER_Y,
 } from "./valley_routes.ts";
 
 const srgbByte = (c: number) => Math.round(Math.pow(Math.max(0, Math.min(1, c)), 2.2) * 255);
@@ -98,7 +98,9 @@ function buildRoadRibbon(hf: HeightfieldSpec, routes: RouteSpline[]) {
       const a = pts[i], b = pts[i + 1], mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5, dMid = (a.dist + b.dist) * 0.5;
       const skipBridge =
         BRIDGE_SPECS.some((br) => rt.id === br.routeId && Math.abs((mx - br.cx) * br.dirX + (mz - br.cz) * br.dirZ) < 11.2) ||
-        (rt.id === "shortcut_ravine" && Math.abs((mx - LOG_BEAM_SPEC.cx) * LOG_BEAM_SPEC.dirX + (mz - LOG_BEAM_SPEC.cz) * LOG_BEAM_SPEC.dirZ) < 4.7);
+        (rt.id === "shortcut_ravine" && Math.abs((mx - LOG_BEAM_SPEC.cx) * LOG_BEAM_SPEC.dirX + (mz - LOG_BEAM_SPEC.cz) * LOG_BEAM_SPEC.dirZ) < 4.7) ||
+        (rt.id === "leg5_risky" && Math.abs((mx - CANYON_JUMP_SPEC.cx) * CANYON_JUMP_SPEC.dirX + (mz - CANYON_JUMP_SPEC.cz) * CANYON_JUMP_SPEC.dirZ) < 12.2) ||
+        (rt.id === "express_steel" && Math.abs((mx - STEEL_BRIDGE_SPEC.cx) * STEEL_BRIDGE_SPEC.dirX + (mz - STEEL_BRIDGE_SPEC.cz) * STEEL_BRIDGE_SPEC.dirZ) < 5.9);
       if (skipBridge || (rt.id === "leg1_risky" && dMid > mudStart && dMid < mudEnd)) continue;
       const row = (s: typeof a) => {
         const [al, lift] = alphaLift(s.dist), nx = -s.tangentZ, nz = s.tangentX;

@@ -15,6 +15,7 @@ export const OUTPOSTS: OutpostPlacement[] = [
   { id: "pine_ridge", label: "Pine Ridge", x: -126, y: 17.5, z: -42, padRadius: 14 },
   { id: "summit_camp", label: "Summit Camp", x: 118, y: 28.0, z: -96, padRadius: 14 },
   { id: "firewatch_peak", label: "Firewatch Peak", x: -16, y: 40.0, z: -178, padRadius: 15 },
+  { id: "timber_mill", label: "Timber Mill", x: 146, y: 11.5, z: 38, padRadius: 15 },
 ];
 
 export const UPPER_RIVER_CTRL: Vec3[] = [
@@ -50,18 +51,7 @@ export const BRIDGE_SPECS: BridgeSpec[] = [
   { id: "safe", routeId: "leg2_safe", cx: -20.0, cz: 44.0, dirX: -0.99, dirZ: 0.14, segments: 4, segLen: 5.96, deckY: 4.0 },
 ];
 
-export interface LogBeamSpec {
-  id: string;
-  cx: number;
-  cz: number;
-  dirX: number;
-  dirZ: number;
-  lengthM: number;
-  deckY: number;
-  deckOffsetY: number;
-}
-
-export const LOG_BEAM_SPEC: LogBeamSpec = {
+export const LOG_BEAM_SPEC = {
   id: "log_beam_ravine",
   cx: -92.0,
   cz: 2.0,
@@ -72,18 +62,7 @@ export const LOG_BEAM_SPEC: LogBeamSpec = {
   deckOffsetY: 0.76,
 };
 
-export interface RampJumpSpec {
-  cx: number;
-  cz: number;
-  dirX: number;
-  dirZ: number;
-  gapHalfM: number;
-  rampCenterOffsetM: number;
-  baseY: number;
-  depthBelowY: number;
-}
-
-export const CANYON_JUMP_SPEC: RampJumpSpec = {
+export const CANYON_JUMP_SPEC = {
   cx: 38.0,
   cz: -30.0,
   dirX: 0.9701,
@@ -94,20 +73,22 @@ export const CANYON_JUMP_SPEC: RampJumpSpec = {
   depthBelowY: 7.2,
 };
 
+// Southeast Steel Bridge Expressway crossing the lower river channel (Basecamp <-> Timber Mill).
 export const STEEL_BRIDGE_SPEC = {
   id: "steel_bridge_gorge",
-  cx: 52.0,
-  cz: -138.0,
-  dirX: -0.60,
-  dirZ: -0.80,
+  cx: 48.0,
+  cz: 136.0,
+  dirX: 0.78,
+  dirZ: -0.626,
   lengthM: 12.0,
-  deckY: 26.5,
+  deckY: 5.0,
   deckOffsetY: 0.72,
 };
 
 export const BARRICADE_SPECS = [
   { id: "barricade_ravine", routeId: "shortcut_ravine" as const, x: -72.0, z: 32.0, dirX: -0.556, dirZ: -0.831 },
   { id: "barricade_peak", routeId: "shortcut_peak" as const, x: 26.5, z: -123.0, dirX: -0.566, dirZ: -0.824 },
+  { id: "barricade_east", routeId: "shortcut_east" as const, x: 138.0, z: 8.0, dirX: -0.23, dirZ: -0.973 },
 ];
 
 export const MUD_BASIN_CENTER = { x: 33.5, z: 104.0 };

@@ -44,9 +44,9 @@ describe("Step 2E 100% solid trees, rocks & bridge curb rails", () => {
 
       expect(c.pines).toBe(expectedPines);
       expect(c.rocks).toBe(expectedRocks);
-      expect(c.curbRails).toBe(12);
+      expect(c.curbRails).toBe(10);
       expect(c.fences).toBe(layout.instances.fence_post_rail.length);
-      expect(c.signposts).toBe(4);
+      expect(c.signposts).toBe(5);
       expect(c.sawhorses).toBe(2);
       expect(c.barge).toBe(1);
 

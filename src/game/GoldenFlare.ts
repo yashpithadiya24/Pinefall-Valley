@@ -12,6 +12,7 @@ export interface FlareSpot {
 const FLARE_SPOTS: Record<ContractId, FlareSpot> = {
   river_station: { x: 40, z: 96 }, // Off-road shoulder beside Mud Basin
   pine_ridge: { x: -72, z: 16 }, // Meadow overlook near switchbacks
+  timber_mill: { x: 112, z: 48 }, // Sunlit east meadow clearing
   summit_camp: { x: 38, z: -76 }, // Alpine clearing off Landslide Shelf
   firewatch_peak: { x: 18, z: -148 }, // Snow-dusted saddle near Peak Switchbacks
 };

@@ -27,10 +27,15 @@ export interface RouteSpline {
     | "leg3_risky"
     | "leg4_safe"
     | "leg4_risky"
+    | "leg5_safe"
+    | "leg5_risky"
+    | "leg6_safe"
+    | "express_steel"
     | "shortcut_ravine"
-    | "shortcut_peak";
-  leg: 1 | 2 | 3 | 4;
-  tier: "safe" | "risky" | "shortcut";
+    | "shortcut_peak"
+    | "shortcut_east";
+  leg: 1 | 2 | 3 | 4 | 5 | 6;
+  tier: "safe" | "risky" | "shortcut" | "express";
   label: string;
   halfWidth: number;
   lengthM: number;
@@ -39,7 +44,7 @@ export interface RouteSpline {
 }
 
 export interface OutpostPlacement {
-  id: "basecamp" | "river_station" | "pine_ridge" | "summit_camp" | "firewatch_peak";
+  id: "basecamp" | "river_station" | "pine_ridge" | "summit_camp" | "firewatch_peak" | "timber_mill";
   label: string;
   x: number;
   y: number;

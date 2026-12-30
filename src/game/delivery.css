@@ -922,3 +922,48 @@
   background: radial-gradient(circle at center, transparent 58%, rgba(160, 224, 240, 0.16) 100%);
   z-index: 5;
 }
+
+/* Fun Pass 2B: Rebuild Modal, Daily Challenge Card & Garage Accessories */
+.pill-rebuild { background: linear-gradient(135deg, #fff5dc, #f4dcb0); border-color: #c98a2c; }
+.daily-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 12px; margin-bottom: 10px; border-radius: 12px;
+  background: linear-gradient(135deg, #fff4d2, #f7df9d);
+  border: 1.5px solid #c98a2c; box-shadow: 0 3px 10px rgba(120, 80, 12, 0.14);
+}
+.daily-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.daily-top { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #5a3808; letter-spacing: 0.04em; }
+.daily-streak { font-size: 9.5px; font-weight: 900; padding: 2px 7px; border-radius: 99px; background: #2c2620; color: #ffe074; }
+.daily-desc { font-size: 11.5px; color: var(--ink); font-weight: 650; }
+.daily-medals { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10px; font-weight: 750; color: #4d3918; font-variant-numeric: tabular-nums; }
+.daily-play-btn { background: #2c2620; color: #ffe074; border-color: #2c2620; font-size: 11px; font-weight: 900; padding: 8px 14px; white-space: nowrap; }
+
+.rebuild-modal { width: min(580px, 92vw); }
+.rebuild-list { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
+.rebuild-card {
+  background: rgba(255, 253, 247, 0.9); border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+}
+.rebuild-card.built { border-color: #3d6f44; background: #eef6ed; }
+.rebuild-card.ready { border-color: #c98a2c; }
+.rebuild-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--ink); }
+.rebuild-status { font-size: 9.5px; font-weight: 900; padding: 2px 7px; border-radius: 99px; letter-spacing: 0.05em; }
+.rebuild-status.built { background: #3d6f44; color: #fffdf7; }
+.rebuild-status.ready { background: #f4b63f; color: #221d17; }
+.rebuild-status.locked { background: rgba(44, 38, 32, 0.14); color: var(--muted); }
+.rebuild-impact { font-size: 11px; font-weight: 800; color: var(--accent); }
+.rebuild-desc { font-size: 11px; color: var(--muted); }
+.rebuild-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.rebuild-btn { padding: 5px 12px; font-size: 11px; font-weight: 850; }
+.rebuild-btn:disabled { opacity: 0.5; cursor: default; }
+
+.sr-acc-item {
+  background: rgba(255, 253, 247, 0.85); border: 1px solid var(--border); border-radius: 9px;
+  padding: 5px 7px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+}
+.sr-acc-meta { display: flex; flex-direction: column; min-width: 0; }
+.sr-acc-meta strong { font-size: 10.5px; color: var(--ink); }
+.sr-acc-meta small { font-size: 8.8px; color: var(--muted); line-height: 1.15; }
+.sr-acc-btn { padding: 2px 6px; font-size: 9.5px; font-weight: 850; white-space: nowrap; }
+.sr-acc-btn.equipped { background: var(--accent); color: #fffdf7; border-color: var(--accent); }
+.sr-acc-btn:disabled { opacity: 0.45; cursor: default; }

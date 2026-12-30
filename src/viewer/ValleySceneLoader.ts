@@ -61,7 +61,8 @@ export class ValleySceneLoader {
     return gltf;
   }
 
-  async loadValley(onProgress?: (msg: string) => void): Promise<LoadedValley> {
+  async loadValley(onProgress?: (msg: string) => void, opts?: { includeDynamicSetPieces?: boolean }): Promise<LoadedValley> {
+    const includeDyn = opts?.includeDynamicSetPieces ?? true;
     onProgress?.("Loading Pinefall Valley layout...");
     const res = await fetch(toPublicUrl("public/data/pinefall_valley_layout.json"));
     if (!res.ok) throw new Error(`Failed to fetch layout JSON: ${res.status}`);
@@ -168,6 +169,8 @@ export class ValleySceneLoader {
         if (!g) continue;
         bargeRig = buildLiveBarge(g.scene, s);
         group.add(bargeRig.group);
+      } else if (s.role === "steel_bridge" && !includeDyn) {
+        continue;
       } else appendStatic(s);
     }
 
@@ -183,6 +186,7 @@ export class ValleySceneLoader {
           bridgePlanks.push(pl);
         }
       } else if (h.role === "mud") mudPlacements.push(h);
+      else if (!includeDyn && (h.role === "barricade" || h.role === "gorge_sawhorse" || h.role === "boulder")) continue;
       else appendStatic(h);
     }
 

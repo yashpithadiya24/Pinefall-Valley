@@ -14,6 +14,8 @@ export class WeatherSystem {
   private readonly rainPos: Float32Array;
   private readonly rainAttr: THREE.BufferAttribute;
   private readonly headlights = new THREE.Group();
+  private readonly coneMat: THREE.MeshBasicMaterial;
+  private floodlightBoost = false;
   private mode: WeatherMode = "sunny";
   private attachedRoot: THREE.Object3D | null = null;
   private readonly sunnyBg = new THREE.Color(0x9bd0ee);
@@ -59,6 +61,7 @@ export class WeatherSystem {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    this.coneMat = coneMat;
     for (const side of [-0.54, 0.54]) {
       const cone = new THREE.Mesh(coneGeo, coneMat);
       cone.position.set(side, 0.72, 1.9);
@@ -88,6 +91,12 @@ export class WeatherSystem {
     }
   }
 
+  setFloodlightBoost(enabled: boolean): void {
+    this.floodlightBoost = enabled;
+    this.headlights.scale.set(enabled ? 1.6 : 1, enabled ? 1.3 : 1, enabled ? 1.45 : 1);
+    this.coneMat.opacity = enabled ? 0.30 : 0.16;
+  }
+  getFloodlightBoost(): boolean { return this.floodlightBoost; }
   getMode(): WeatherMode { return this.mode; }
   getGripMultiplier(): number { return this.mode === "dusk_storm" ? 0.8 : 1.0; }
 

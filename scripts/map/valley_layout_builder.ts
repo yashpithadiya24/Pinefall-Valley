@@ -50,12 +50,18 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     { id: "crane_summit_camp", model: "public/models/cargo_crane.glb", x: 111, y: gY(111, -90), z: -90, rotY: yaw(-0.5, 0.8), role: "crane" },
     { id: "outpost_firewatch_peak", model: "public/models/ranger_outpost.glb", x: -8, y: gY(-8, -184), z: -184, rotY: yaw(-0.2, 1), role: "outpost" },
     { id: "crane_firewatch_peak", model: "public/models/cargo_crane.glb", x: -24, y: gY(-24, -170), z: -170, rotY: yaw(0.8, 0.6), role: "crane" },
+    { id: "outpost_timber_mill", model: "public/models/ranger_outpost.glb", x: 154, y: gY(154, 34), z: 34, rotY: yaw(-0.9, 0.35), role: "outpost" },
+    { id: "crane_timber_mill", model: "public/models/cargo_crane.glb", x: 138, y: gY(138, 46), z: 46, rotY: yaw(0.5, -0.8), role: "crane" },
+    { id: "mill_timber_1", model: "public/models/timber_bundle.glb", x: 141, y: gY(141, 29), z: 29, rotY: 0.4, role: "prop" },
+    { id: "mill_timber_2", model: "public/models/timber_bundle.glb", x: 150, y: gY(150, 48), z: 48, rotY: -0.25, role: "prop" },
+    { id: "mill_timber_3", model: "public/models/timber_bundle.glb", x: 154, y: gY(154, 44), z: 44, rotY: 1.2, role: "prop" },
     { id: "firewatch_tower", model: "public/models/firewatch_tower.glb", x: FIREWATCH_TOWER_POS.x, y: gY(FIREWATCH_TOWER_POS.x, FIREWATCH_TOWER_POS.z), z: FIREWATCH_TOWER_POS.z, rotY: yaw(0.3, 1), role: "watchtower" },
     { id: "steel_bridge_gorge", model: "public/models/steel_bridge.glb", x: STEEL_BRIDGE_SPEC.cx, y: r(STEEL_BRIDGE_SPEC.deckY - STEEL_BRIDGE_SPEC.deckOffsetY), z: STEEL_BRIDGE_SPEC.cz, rotY: yaw(STEEL_BRIDGE_SPEC.dirX, STEEL_BRIDGE_SPEC.dirZ), role: "steel_bridge" },
     { id: "fork_leg1", model: "public/models/fork_signpost.glb", x: -1, y: gY(-1, 158), z: 158, rotY: yaw(0, 1), role: "signpost" },
     { id: "fork_leg2", model: "public/models/fork_signpost.glb", x: 15, y: gY(15, 41), z: 41, rotY: yaw(1, 0.2), role: "signpost" },
     { id: "fork_leg3", model: "public/models/fork_signpost.glb", x: -119, y: gY(-119, -54), z: -54, rotY: yaw(-0.7, 0.7), role: "signpost" },
     { id: "fork_leg4", model: "public/models/fork_signpost.glb", x: 123, y: gY(123, -108), z: -108, rotY: yaw(-0.6, 0.8), role: "signpost" },
+    { id: "fork_east", model: "public/models/fork_signpost.glb", x: 138, y: gY(138, 30), z: 30, rotY: yaw(-0.8, 0.4), role: "signpost" },
   ];
 
   const hazards: ModelPlacement[] = [];
@@ -78,6 +84,11 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
   );
   for (const bar of BARRICADE_SPECS) {
     hazards.push({ id: bar.id, model: "public/models/breakable_barricade.glb", x: bar.x, y: gY(bar.x, bar.z), z: bar.z, rotY: yaw(-bar.dirX, -bar.dirZ), role: "barricade" });
+  }
+  for (const sgn of [-1, 1]) {
+    const gx = STEEL_BRIDGE_SPEC.cx + STEEL_BRIDGE_SPEC.dirX * sgn * 8.2;
+    const gz = STEEL_BRIDGE_SPEC.cz + STEEL_BRIDGE_SPEC.dirZ * sgn * 8.2;
+    hazards.push({ id: `gorge_sawhorse_${sgn < 0 ? 1 : 2}`, model: "public/models/roadblock_sawhorse.glb", x: r(gx), y: gY(gx, gz), z: r(gz), rotY: yaw(-STEEL_BRIDGE_SPEC.dirX * sgn, -STEEL_BRIDGE_SPEC.dirZ * sgn), role: "gorge_sawhorse" });
   }
   hazards.push({ id: "waterfall_main", model: "public/models/waterfall_foam.glb", x: WATERFALL_POINT.x, y: r(LOWER_WATER_Y - 0.02), z: WATERFALL_POINT.z, rotY: 0, role: "waterfall" });
 
@@ -116,7 +127,8 @@ export function buildValleyLayout(hf: HeightfieldSpec, routes: RouteSpline[], ri
     { id: "zone_ramp_jump", type: "ramp_jump", routeId: "leg2_risky", x: jp.cx, y: jp.baseY, z: jp.cz, radius: 18 },
     { id: "zone_barricade_ravine", type: "barricade_gate", routeId: "shortcut_ravine", x: BARRICADE_SPECS[0].x, y: gY(BARRICADE_SPECS[0].x, BARRICADE_SPECS[0].z), z: BARRICADE_SPECS[0].z, radius: 5 },
     { id: "zone_barricade_peak", type: "barricade_gate", routeId: "shortcut_peak", x: BARRICADE_SPECS[1].x, y: gY(BARRICADE_SPECS[1].x, BARRICADE_SPECS[1].z), z: BARRICADE_SPECS[1].z, radius: 5 },
-    { id: "zone_steel_bridge_gorge", type: "steel_bridge_gorge", routeId: "leg4_safe", x: STEEL_BRIDGE_SPEC.cx, y: STEEL_BRIDGE_SPEC.deckY, z: STEEL_BRIDGE_SPEC.cz, radius: 12 },
+    { id: "zone_barricade_east", type: "barricade_gate", routeId: "shortcut_east", x: BARRICADE_SPECS[2].x, y: gY(BARRICADE_SPECS[2].x, BARRICADE_SPECS[2].z), z: BARRICADE_SPECS[2].z, radius: 5 },
+    { id: "zone_steel_bridge_gorge", type: "steel_bridge_gorge", routeId: "express_steel", x: STEEL_BRIDGE_SPEC.cx, y: STEEL_BRIDGE_SPEC.deckY, z: STEEL_BRIDGE_SPEC.cz, radius: 12 },
   ];
 
   const wildlife: ModelPlacement[] = [

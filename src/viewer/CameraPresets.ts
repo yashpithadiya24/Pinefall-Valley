@@ -2,7 +2,7 @@ import type { Vec3 } from "../map/ValleyTypes.ts";
 
 export interface CameraPreset {
   id: string;
-  hotkey: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+  hotkey: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
   label: string;
   position: Vec3;
   target: Vec3;
@@ -64,6 +64,13 @@ export const VALLEY_CAMERA_PRESETS: CameraPreset[] = [
     label: "Ramp Jump & Log Crossing",
     position: { x: 32, y: 32, z: 14 },
     target: { x: 38, y: 12.5, z: -30 },
+  },
+  {
+    id: "timber_mill_gorge",
+    hotkey: "9",
+    label: "Timber Mill & East Gorge",
+    position: { x: 178, y: 40, z: 112 },
+    target: { x: 118, y: 10.5, z: 68 },
   },
 ];
 

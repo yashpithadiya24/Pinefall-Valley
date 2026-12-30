@@ -26,8 +26,8 @@ export {
 
 export interface RouteDef {
   id: RouteSpline["id"];
-  leg: 1 | 2 | 3 | 4;
-  tier: "safe" | "risky" | "shortcut";
+  leg: 1 | 2 | 3 | 4 | 5 | 6;
+  tier: RouteSpline["tier"];
   label: string;
   halfWidth: number;
   controlPoints: Vec3[];
@@ -111,6 +111,44 @@ export const ROUTE_DEFS: RouteDef[] = [
     controlPoints: [
       { x: 34, y: 24.0, z: -112 }, { x: 26.5, y: 25.8, z: -123 }, { x: 14, y: 29.5, z: -141 },
       { x: -2, y: 34.8, z: -161 }, { x: -16, y: 40.0, z: -178 },
+    ],
+  },
+  // Fun Pass 2B — East Valley Road Network (Timber Mill hub + 4 connections)
+  {
+    id: "leg5_safe", leg: 5, tier: "safe", label: "East Meadow Bypass", halfWidth: 3.5, sampleCount: 64,
+    controlPoints: [
+      { x: 26, y: 4.2, z: 44 }, { x: 64, y: 5.8, z: 64 }, { x: 102, y: 8.2, z: 68 },
+      { x: 132, y: 10.4, z: 58 }, { x: 146, y: 11.5, z: 38 },
+    ],
+  },
+  {
+    id: "leg5_risky", leg: 5, tier: "risky", label: "Canyon Jump Track", halfWidth: 3.3, sampleCount: 68,
+    controlPoints: [
+      { x: 26, y: 4.2, z: 44 }, { x: 22, y: 7.4, z: 12 }, { x: 16, y: 10.8, z: -14 },
+      { x: 20, y: 12.0, z: -25.5 }, { x: 29.4, y: 12.0, z: -27.9 },
+      { x: 46.6, y: 12.0, z: -32.2 }, { x: 68, y: 12.0, z: -24 },
+      { x: 108, y: 11.8, z: 6 }, { x: 146, y: 11.5, z: 38 },
+    ],
+  },
+  {
+    id: "leg6_safe", leg: 6, tier: "safe", label: "Timber Mill Ridge Loop", halfWidth: 3.5, sampleCount: 72,
+    controlPoints: [
+      { x: 146, y: 11.5, z: 38 }, { x: 170, y: 15.0, z: 0 }, { x: 174, y: 19.6, z: -42 },
+      { x: 156, y: 24.4, z: -76 }, { x: 118, y: 28.0, z: -96 },
+    ],
+  },
+  {
+    id: "express_steel", leg: 5, tier: "express", label: "East Gorge Expressway", halfWidth: 3.4, sampleCount: 70,
+    controlPoints: [
+      { x: 0, y: 3.0, z: 172 }, { x: 24, y: 4.0, z: 155 }, { x: 48, y: 5.0, z: 136 },
+      { x: 78, y: 6.8, z: 112 }, { x: 116, y: 9.2, z: 82 }, { x: 146, y: 11.5, z: 38 },
+    ],
+  },
+  {
+    id: "shortcut_east", leg: 6, tier: "shortcut", label: "East Logging Cut", halfWidth: 2.8, sampleCount: 44,
+    controlPoints: [
+      { x: 146, y: 11.5, z: 38 }, { x: 138, y: 15.2, z: 8 }, { x: 131, y: 20.0, z: -26 },
+      { x: 124, y: 24.6, z: -62 }, { x: 118, y: 28.0, z: -96 },
     ],
   },
 ];

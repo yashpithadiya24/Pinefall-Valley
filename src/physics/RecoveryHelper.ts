@@ -71,7 +71,7 @@ export class RecoveryHelper {
     this.layout = layout;
     const bridges = new Map<string, ModelPlacement[]>();
     for (const h of layout.hazards) {
-      if (h.role === "bridge" || h.role === "log_beam" || h.role === "ramp_jump" || h.role === "barricade") {
+      if (h.role === "bridge" || h.role === "log_beam" || h.role === "ramp_jump" || h.role === "barricade" || h.role === "gorge_sawhorse") {
         const prefix = h.id.replace(/_\d+$/, "");
         const arr = bridges.get(prefix) ?? [];
         arr.push(h);

@@ -51,6 +51,7 @@ export interface DeliveryContract {
 export const CONTRACT_ORDER: readonly ContractId[] = [
   "river_station",
   "pine_ridge",
+  "timber_mill",
   "summit_camp",
   "firewatch_peak",
 ];
@@ -97,6 +98,20 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     estimatedDistM: 375,
     rushLimitSec: 210,
     routeIds: ["leg3_safe", "leg3_risky"],
+  },
+  timber_mill: {
+    id: "timber_mill",
+    label: "Timber Mill",
+    lengthLabel: "Medium",
+    difficulty: "Intermediate",
+    routesSummary: "Canyon Jump vs. East Meadow Bypass",
+    riskTag: "Canyon Jump",
+    safeTag: "East Bypass",
+    rewardCoins: 300,
+    rewardTimber: 45,
+    estimatedDistM: 215,
+    rushLimitSec: 175,
+    routeIds: ["leg5_safe", "leg5_risky"],
   },
   firewatch_peak: {
     id: "firewatch_peak",

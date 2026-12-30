@@ -49,6 +49,9 @@ async function main() {
 
   fs.writeFileSync(outJson, JSON.stringify(layout));
   renderTopDownAuditPng(outPng, layout, 1024);
+  const outDocsPng = path.resolve("docs/previews/map_overview_2b.png");
+  fs.mkdirSync(path.dirname(outDocsPng), { recursive: true });
+  fs.copyFileSync(outPng, outDocsPng);
 
   const glbBytes = fs.statSync(outGlb).size;
   const jsonBytes = fs.statSync(outJson).size;

@@ -56,9 +56,9 @@ describe("Pinefall Valley 480x480m Rapier3D PhysicsWorld", () => {
       expect(logHit).not.toBeNull();
       expect(Math.abs(logHit!.y - 10.6)).toBeLessThanOrEqual(0.08);
 
-      const steelHit = pw.raycastDown(52.0, 45, -138.0, 40);
-      expect(steelHit).not.toBeNull();
-      expect(Math.abs(steelHit!.y - 26.5)).toBeLessThanOrEqual(0.08);
+      const steelHit = pw.raycastDown(48.0, 20, 136.0, 25);
+      // Before Rebuild, the East Gorge river span is uncrossed (open drop below deckY=5.0).
+      expect(steelHit === null || steelHit.y < 4.2).toBe(true);
 
       const ramp = layout.hazards.find((h) => h.id === "ramp_launch")!;
       const rampHit = pw.raycastDown(ramp.x, 30, ramp.z, 35);

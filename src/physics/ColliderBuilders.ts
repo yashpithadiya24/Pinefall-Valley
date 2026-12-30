@@ -110,11 +110,6 @@ export function buildStaticWorldColliders(
       const arr = bridges.get(prefix) ?? [];
       arr.push(h);
       bridges.set(prefix, arr);
-    } else if (h.role === "boulder") {
-      const sc = h.scale ?? 1;
-      const isA = h.model.includes("boulder_a");
-      const hy = (isA ? 0.62 : 0.40) * sc;
-      addStaticBox(world, h.x, h.y + hy, h.z, h.rotY, (isA ? 0.72 : 0.56) * sc, hy, (isA ? 0.62 : 0.44) * sc, 0.85);
     } else if (h.role === "log_beam") {
       const deckTopY = h.y + LOG_BEAM_DECK_TOP_OFFSET;
       addStaticBox(world, h.x, deckTopY - 0.18, h.z, h.rotY, 1.56, 0.18, 5.0, 1.05);
@@ -133,8 +128,6 @@ export function buildStaticWorldColliders(
         addStaticBox(world, h.x + cx, h.y + 0.98, h.z + cz, h.rotY, 0.12, 0.12, 3.0, 0.4, false, -RAMP_SLOPE_RAD);
         curbRails++;
       }
-    } else if (h.role === "barricade") {
-      addStaticBox(world, h.x, h.y + 0.70, h.z, h.rotY, 2.10, 0.70, 0.25, 0.7);
     }
   }
   for (const segs of bridges.values()) {
@@ -172,14 +165,6 @@ export function buildStaticWorldColliders(
       addStaticBox(world, s.x, s.y + 1.25, s.z, s.rotY, 1.1, 1.25, 1.1, 0.6);
     } else if (s.role === "watchtower") {
       addStaticBox(world, s.x, s.y + 2.9, s.z, s.rotY, 2.05, 2.9, 2.05, 0.7);
-    } else if (s.role === "steel_bridge") {
-      const deckTopY = s.y + STEEL_BRIDGE_DECK_TOP_OFFSET;
-      addStaticBox(world, s.x, deckTopY - 0.20, s.z, s.rotY, 2.15, 0.20, 6.0, 1.05);
-      for (const side of [-2.18, 2.18]) {
-        const [rx, rz] = rotateLocalXZ(side, 0, s.rotY);
-        addStaticBox(world, s.x + rx, deckTopY + 1.20, s.z + rz, s.rotY, 0.16, 1.20, 5.95, 0.5);
-        curbRails++;
-      }
     }
   }
 

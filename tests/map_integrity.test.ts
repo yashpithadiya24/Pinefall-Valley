@@ -35,16 +35,22 @@ describe("Pinefall Valley 480x480m map integrity", () => {
     expect(layout.heightfield.cellSize).toBeCloseTo(2.5, 4);
     expect(layout.heightfield.originX).toBe(-240);
     expect(layout.heightfield.originZ).toBe(-240);
-    expect(layout.routes.length).toBe(10);
+    expect(layout.routes.length).toBe(15);
     for (const route of layout.routes) {
       expect(route.maxGradeDeg, route.id).toBeLessThanOrEqual(15);
       for (const s of route.samples) expect(s.gradeDeg, route.id).toBeLessThanOrEqual(15);
     }
   });
 
-  it("all 5 outpost pads (incl. Firewatch Peak 38-42 m) are level and structures align flush", () => {
+  it("all 6 outpost pads (incl. Firewatch Peak 38-42 m & Timber Mill) are level and structures align flush", () => {
     const layout = readLayout();
-    expect(layout.outposts.length).toBe(5);
+    expect(layout.outposts.length).toBe(6);
+    const tm = layout.outposts.find((o) => o.id === "timber_mill")!;
+    expect(tm).toBeDefined();
+    expect(tm.x).toBeGreaterThanOrEqual(140);
+    expect(tm.x).toBeLessThanOrEqual(155);
+    expect(tm.z).toBeGreaterThanOrEqual(30);
+    expect(tm.z).toBeLessThanOrEqual(45);
     const fwPeak = layout.outposts.find((o) => o.id === "firewatch_peak")!;
     expect(fwPeak).toBeDefined();
     expect(fwPeak.y).toBeGreaterThanOrEqual(38);
@@ -134,7 +140,8 @@ describe("Pinefall Valley 480x480m map integrity", () => {
     expect(Math.hypot(ramps[1].x - ramps[0].x, ramps[1].z - ramps[0].z)).toBeGreaterThanOrEqual(16);
     expect(sampleHeightfield(layout.heightfield, 38, -30)).toBeLessThanOrEqual(7.0); // Deep canyon gap
 
-    expect(layout.hazards.filter((h) => h.role === "barricade").length).toBe(2);
+    expect(layout.hazards.filter((h) => h.role === "barricade").length).toBe(3);
+    expect(layout.hazards.filter((h) => h.role === "gorge_sawhorse").length).toBe(2);
     const muds = layout.hazards.filter((h) => h.role === "mud").sort((a, b) => a.id.localeCompare(b.id));
     expect(muds.length).toBeGreaterThanOrEqual(6);
     for (let i = 1; i < muds.length; i++) {

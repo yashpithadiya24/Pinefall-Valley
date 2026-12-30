@@ -24,8 +24,8 @@ export function renderRouteMapSvg(layout: ValleyLayout, selected: ContractId): s
       const active = activeRouteIds.has(rt.id);
       const stroke = active
         ? rt.tier === "risky" ? "#c96a24" : "#3d6f44"
-        : rt.tier === "shortcut" ? "rgba(182,54,102,0.42)" : "rgba(94,76,54,0.34)";
-      const dash = rt.tier === "shortcut" ? `stroke-dasharray="3 3"` : rt.tier === "risky" ? `stroke-dasharray="5 4"` : "";
+        : rt.tier === "express" ? "rgba(44,122,204,0.62)" : rt.tier === "shortcut" ? "rgba(182,54,102,0.42)" : "rgba(94,76,54,0.34)";
+      const dash = rt.tier === "shortcut" ? `stroke-dasharray="3 3"` : rt.tier === "express" ? `stroke-dasharray="4 3"` : rt.tier === "risky" ? `stroke-dasharray="5 4"` : "";
       const width = active ? 3.2 : 1.7;
       return `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${dash} />`;
     })
@@ -44,7 +44,7 @@ export function renderRouteMapSvg(layout: ValleyLayout, selected: ContractId): s
       const r = isSel ? 7.2 : isBase ? 6.2 : 5.4;
       const labelY = op.z > 120 ? Number(cy) - 10 : Number(cy) + 15;
       const attrs = selectable ? `data-contract="${op.id}" class="map-pin clickable"` : `class="map-pin"`;
-      const lbl = op.id === "firewatch_peak" ? "Firewatch" : op.label;
+      const lbl = op.id === "firewatch_peak" ? "Firewatch" : op.id === "timber_mill" ? "Timber Mill" : op.label;
       return `
         <g ${attrs}>
           <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" />

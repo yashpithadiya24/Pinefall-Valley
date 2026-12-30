@@ -12,10 +12,10 @@ import {
 import { composeInstanceMatrix } from "../src/viewer/InstancedPropBuilder.ts";
 
 describe("Step 1D Viewer configuration & helpers", () => {
-  it("defines all 8 unique camera presets (hotkeys 1-8) inside 480x480m world bounds", () => {
-    expect(VALLEY_CAMERA_PRESETS.length).toBe(8);
+  it("defines all 9 unique camera presets (hotkeys 1-9) inside 480x480m world bounds", () => {
+    expect(VALLEY_CAMERA_PRESETS.length).toBe(9);
     const keys = VALLEY_CAMERA_PRESETS.map((p) => p.hotkey);
-    expect(new Set(keys)).toEqual(new Set(["1", "2", "3", "4", "5", "6", "7", "8"]));
+    expect(new Set(keys)).toEqual(new Set(["1", "2", "3", "4", "5", "6", "7", "8", "9"]));
     for (const p of VALLEY_CAMERA_PRESETS) {
       expect(p.label.length).toBeGreaterThan(2);
       expect(p.position.y).toBeGreaterThan(p.target.y);

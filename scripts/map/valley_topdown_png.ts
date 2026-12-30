@@ -76,9 +76,12 @@ export function renderTopDownAuditPng(outPath: string, layout: ValleyLayout, siz
     }
   }
   for (const rt of layout.routes) {
-    const [r, g, b] = rt.tier === "safe" ? [46, 178, 86] : rt.tier === "shortcut" ? [232, 68, 118] : [232, 126, 34];
+    const [r, g, b] =
+      rt.tier === "safe" ? [46, 178, 86] :
+      rt.tier === "express" ? [56, 138, 224] :
+      rt.tier === "shortcut" ? [232, 68, 118] : [232, 126, 34];
     for (let i = 0; i < rt.samples.length - 1; i++) {
-      if (rt.tier === "shortcut" && i % 2 === 1) continue;
+      if ((rt.tier === "shortcut" || rt.tier === "express") && i % 2 === 1) continue;
       const [x0, y0] = toPx(rt.samples[i].x, rt.samples[i].z), [x1, y1] = toPx(rt.samples[i + 1].x, rt.samples[i + 1].z);
       drawLine(x0, y0, x1, y1, rt.tier === "shortcut" ? 4 : 6, r, g, b);
     }
@@ -106,7 +109,7 @@ export function renderTopDownAuditPng(outPath: string, layout: ValleyLayout, siz
     A:"010101111101101", B:"110101110101110", C:"011100100100011", D:"110101101101110", E:"111100110100111", F:"111100110100100",
     G:"011100101101011", H:"101101111101101", I:"111010010010111", J:"001001001101010", K:"101101110101101", L:"100100100100111",
     M:"101111101101101", N:"111101101101101", O:"010101101101010", P:"110101110100100", R:"110101110101101", S:"011100010001110",
-    T:"111010010010010", U:"101101101101111", V:"101101101101010", W:"101101101111101", Y:"101101010010010", " ":"000000000000000",
+    T:"111010010010010", U:"101101101101111", V:"101101101101010", W:"101101101111101", X:"101101010101101", Y:"101101010010010", " ":"000000000000000",
   };
   const drawText = (px: number, py: number, text: string, sc: number, r: number, g: number, b: number) => {
     for (let i = 0; i < text.length; i++) {
@@ -121,11 +124,11 @@ export function renderTopDownAuditPng(outPath: string, layout: ValleyLayout, siz
     drawText(ox - label.length * 4 + 2, oy + 14, label, 2, 24, 24, 24);
     drawText(ox - label.length * 4 + 1, oy + 13, label, 2, 252, 248, 236);
   }
-  const legendY = size - 150;
-  for (let py = legendY; py < size - 16; py++) for (let px = 16; px < 252; px++) setPx(px, py, 24, 28, 32, 222);
+  const legendY = size - 168;
+  for (let py = legendY; py < size - 16; py++) for (let px = 16; px < 268; px++) setPx(px, py, 24, 28, 32, 222);
   const legRows: Array<[number, number, number, string]> = [
     [46, 178, 86, "SAFE ROAD"], [232, 126, 34, "RISKY ROUTE"], [232, 68, 118, "HIDDEN SHORTCUT"],
-    [250, 204, 21, "RAMP JUMP"], [176, 52, 40, "STEEL BRIDGE"], [192, 48, 42, "OUTPOST"],
+    [56, 138, 224, "STEEL EXPRESS"], [250, 204, 21, "RAMP JUMP"], [176, 52, 40, "STEEL BRIDGE"], [192, 48, 42, "OUTPOST"],
   ];
   legRows.forEach(([r, g, b, lbl], idx) => {
     const py = legendY + 18 + idx * 19;

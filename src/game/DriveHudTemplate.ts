@@ -12,6 +12,7 @@ export const DRIVE_HUD_HTML = `
   <div class="floating-base-pills" id="basecamp-pills">
     <button class="pill-btn" id="btn-open-contracts" type="button">${ICON_LIST}<span>Contracts</span></button>
     <button class="pill-btn" id="btn-open-garage" type="button">${ICON_WRENCH}<span>Garage</span></button>
+    <button class="pill-btn pill-rebuild" id="btn-open-rebuild" type="button"><span>🏗 Rebuild</span></button>
   </div>
 
   <div class="hud-panel delivery-top-center hidden" id="delivery-bar">

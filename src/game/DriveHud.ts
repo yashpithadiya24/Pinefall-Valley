@@ -12,6 +12,7 @@ export interface DriveHudCallbacks {
   onOpenViewer(): void;
   onOpenContracts(): void;
   onOpenGarage(): void;
+  onOpenRebuild(): void;
   onReturnBasecamp(): void;
   onCycleCamera(): void;
   onTogglePerfLite(lite: boolean): void;
@@ -68,6 +69,7 @@ export class DriveHud {
 
     root.querySelector("#btn-open-contracts")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenContracts(); });
     root.querySelector("#btn-open-garage")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenGarage(); });
+    root.querySelector("#btn-open-rebuild")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenRebuild(); });
     root.querySelector("#btn-return-basecamp")!.addEventListener("click", () => { uiAudio.playClick(); cb.onReturnBasecamp(); });
     this.camBtn.addEventListener("click", () => { uiAudio.playClick(); cb.onCycleCamera(); });
     this.muteBtn.addEventListener("click", () => { cb.onToggleMute(); uiAudio.playClick(); });

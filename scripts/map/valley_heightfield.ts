@@ -37,7 +37,7 @@ export function buildRiverPolylines(): RiverSampled {
 }
 
 export interface TerrainEval {
-  height: number; roadDist: number; nearestRoadTier: "safe" | "risky" | "shortcut" | "none";
+  height: number; roadDist: number; nearestRoadTier: "safe" | "risky" | "shortcut" | "express" | "none";
   riverDist: number; mudWeight: number; inBridgeGap: boolean;
 }
 
@@ -114,14 +114,16 @@ export function evalTerrainAt(x: number, z: number, routes: RouteSpline[], river
     h = h * (1 - cw) + (CANYON_JUMP_SPEC.baseY - CANYON_JUMP_SPEC.depthBelowY) * cw;
   }
   const [sbA, sbP] = localAlongPerp(x, z, STEEL_BRIDGE_SPEC.cx, STEEL_BRIDGE_SPEC.cz, STEEL_BRIDGE_SPEC.dirX, STEEL_BRIDGE_SPEC.dirZ);
-  if (Math.abs(sbA) < 6.8 && Math.abs(sbP) < 20) {
-    const sw = (1 - smoothstep(3.2, 6.8, Math.abs(sbA))) * (1 - smoothstep(9, 20, Math.abs(sbP)));
-    h = h * (1 - sw) + (STEEL_BRIDGE_SPEC.deckY - 6.8) * sw;
+  const inSteelGap = Math.abs(sbA) < 5.6 && Math.abs(sbP) < 12;
+  if (Math.abs(sbA) < 7.4 && Math.abs(sbP) < 24) {
+    const sw = (1 - smoothstep(3.8, 7.4, Math.abs(sbA))) * (1 - smoothstep(10, 24, Math.abs(sbP)));
+    h = h * (1 - sw) + (STEEL_BRIDGE_SPEC.deckY - 6.0) * sw;
   }
 
   const inBridgeGap =
     inLogGap ||
     inJumpGap ||
+    inSteelGap ||
     BRIDGE_SPECS.some((b) => {
       const [a, p] = localAlongPerp(x, z, b.cx, b.cz, b.dirX, b.dirZ);
       return Math.abs(a) < 8.0 && Math.abs(p) < 5.5;
@@ -135,7 +137,9 @@ export function evalTerrainAt(x: number, z: number, routes: RouteSpline[], river
     if (q.dist < roadDist) { roadDist = q.dist; nearestRoadTier = r.tier; }
     const skipBridge =
       BRIDGE_SPECS.some((b) => r.id === b.routeId && Math.abs(localAlongPerp(q.point.x, q.point.z, b.cx, b.cz, b.dirX, b.dirZ)[0]) < 9.0) ||
-      (r.id === "shortcut_ravine" && Math.abs(localAlongPerp(q.point.x, q.point.z, LOG_BEAM_SPEC.cx, LOG_BEAM_SPEC.cz, LOG_BEAM_SPEC.dirX, LOG_BEAM_SPEC.dirZ)[0]) < 4.5);
+      (r.id === "shortcut_ravine" && Math.abs(localAlongPerp(q.point.x, q.point.z, LOG_BEAM_SPEC.cx, LOG_BEAM_SPEC.cz, LOG_BEAM_SPEC.dirX, LOG_BEAM_SPEC.dirZ)[0]) < 4.5) ||
+      (r.id === "leg5_risky" && Math.abs(localAlongPerp(q.point.x, q.point.z, CANYON_JUMP_SPEC.cx, CANYON_JUMP_SPEC.cz, CANYON_JUMP_SPEC.dirX, CANYON_JUMP_SPEC.dirZ)[0]) < 12.5) ||
+      (r.id === "express_steel" && Math.abs(localAlongPerp(q.point.x, q.point.z, STEEL_BRIDGE_SPEC.cx, STEEL_BRIDGE_SPEC.cz, STEEL_BRIDGE_SPEC.dirX, STEEL_BRIDGE_SPEC.dirZ)[0]) < 6.5);
     if (skipBridge) continue;
     const outer = r.halfWidth + 9.0;
     if (q.dist < outer) {

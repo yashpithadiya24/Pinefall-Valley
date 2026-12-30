@@ -51,7 +51,7 @@ export class ViewerHud {
           <div class="preset-grid" id="preset-grid"></div>
         </div>
         <button class="btn" id="btn-bloom">Glow / Bloom: Off</button>
-        <div class="hud-hint">Drag: Orbit · Scroll: Zoom · Right-drag: Pan · Keys 1–8</div>
+        <div class="hud-hint">Drag: Orbit · Scroll: Zoom · Right-drag: Pan · Keys 1–9</div>
       </div>
 
       <div class="hud-panel hud-top-right">
