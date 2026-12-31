@@ -134,3 +134,29 @@ Seamless 256×256 photogrammetry maps (`570.95 KB` total, `<= 600 KB` budget) so
 
 ### Optional Phase 2 Tooling Verified
 - **`hullyeah-3d v0.4 (WASM)`** verified runnable via `npx -y hullyeah-3d --help` (supports `spec`, `inspect`, `eval --strict`, `--normal-map`, `--ao-map`, `--orm-map`, and convex hull / `UCX_*` collision authoring for Phase 2 Rapier3D integration).
+
+## 10. Fun Pass 2A — Set-Pieces & Truck Accessories (Exported glTF Y-Up)
+
+8 new strict watertight (`WT=ok / NM=0 / B=0`, grounded flush at `Y_min = 0.0`) Sculta hero assets bringing the canonical manifest to **35** hero/prop/environment `.glb`s (+ 1 terrain `.glb`):
+
+| Asset | File | Bounding Box (W × H × L) | `Y_min` | Size (KB) | Deck / Key Notes |
+| --- | --- | :---: | :---: | :---: | --- |
+| `firewatch_tower` | `public/models/firewatch_tower.glb` | `4.600 × 11.500 × 4.620 m` | `0.0000` | `225.88` | Concrete footing piers, X-braced stilts, 2-flight stairs, wrap-around catwalk, warm glowing lookout cabin, hip roof & red beacon mast. |
+| `log_beam_bridge` | `public/models/log_beam_bridge.glb` | `3.400 × 0.893 × 10.000 m` | `0.0000` | `48.14` | **`deck_top_y = 0.76 m`**; twin parallel debarked log pairs, iron lashing bands, cross-sleepers & wheel-guide curb logs. |
+| `ramp_jump_bridge` | `public/models/ramp_jump_bridge.glb` | `4.600 × 1.887 × 6.880 m` | `0.0000` | `90.74` | **`slope ≈ 16.0°`**; entry grounded at `-Z`, launch deck climbs from `0.05 m` to `1.66 m` at `+Z` with splintered tip planks & amber-black hazard curbs. |
+| `steel_bridge` | `public/models/steel_bridge.glb` | `4.869 × 3.200 × 12.000 m` | `0.0000` | `170.70` | **`deck_top_y = 0.72 m`**; open-top red-oxide Warren pony truss (clears 3× stacked cargo), steel bearing shoes & timber deck. |
+| `breakable_barricade` | `public/models/breakable_barricade.glb` | `4.201 × 1.400 × 0.500 m` | `0.0000` | `36.36` | Red-white hazard planks; distinct smashable nodes (`post_left`, `post_mid`, `post_right`, `plank_upper_*`, `plank_lower_*`, `brace_mid`). |
+| `roof_lightbar` | `public/models/roof_lightbar.glb` | `1.200 × 0.220 × 0.218 m` | `0.0000` | `57.67` | Chrome crossbar with 4 warm-white emissive off-road spotlights (`+Z` forward). |
+| `snorkel_exhaust` | `public/models/snorkel_exhaust.glb` | `0.180 × 1.150 × 0.335 m` | `0.0000` | `27.61` | Matte-black raised overland intake scoop with mounting clamps & slatted grille (`+Z` forward). |
+| `heavy_bullbar` | `public/models/heavy_bullbar.glb` | `1.534 × 0.651 × 0.472 m` | `0.0000` | `48.97` | Matte-charcoal tubular safari brush guard, skid pan, winch fairlead slot & twin red tow shackles (`+Z` forward). |
+
+## 11. Unique Checkpost Buildings (Pre-Merge Polish Pass, `public/assets/models/`)
+
+4 strict watertight (`WT=ok / NM=0 / B=0`, grounded flush at `Y_min = 0.0`) Sculta buildings replacing cloned `ranger_outpost.glb` cabins across the valley while keeping `public/models/` untouched (36 GLBs byte-locked):
+
+| Asset | File | Bounding Box (W × H × L) | `Y_min` | Size (KB) | Preview PNG |
+| --- | --- | :---: | :---: | :---: | --- |
+| `river_station_booth` | `public/assets/models/river_station_booth.glb` | `4.33 × 3.81 × 3.76 m` | `0.000` | `77.45` | `docs/previews/checkposts/river_station_booth.png` |
+| `pine_ridge_gatehouse` | `public/assets/models/pine_ridge_gatehouse.glb` | `7.45 × 5.50 × 4.21 m` | `0.000` | `32.91` | `docs/previews/checkposts/pine_ridge_gatehouse.png` |
+| `sawmill_shed` | `public/assets/models/sawmill_shed.glb` | `7.06 × 4.61 × 4.70 m` | `0.000` | `82.81` | `docs/previews/checkposts/sawmill_shed.png` |
+| `summit_shelter` | `public/assets/models/summit_shelter.glb` | `5.06 × 5.60 × 4.70 m` | `0.000` | `29.93` | `docs/previews/checkposts/summit_shelter.png` |

@@ -1,0 +1,67 @@
+# Pinefall Valley — Fun Pass 2A.5: Breakable Wooden Shortcut Barricade
+# Sculta axes (Z-up, meters): Centered at X=0, front face = -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~4.20 m wide x ~0.50 m deep x ~1.40 m tall
+# Sub-parts kept distinct for Pass 2B smashing physics (post_*, plank_*, brace_mid).
+
+def mat_wood(m)  = m | mat("barricade_wood",  color=(0.56, 0.40, 0.25), metallic=0.0,  roughness=0.86)
+def mat_red(m)   = m | mat("hazard_red",      color=(0.82, 0.16, 0.14), metallic=0.05, roughness=0.46)
+def mat_white(m) = m | mat("hazard_white",    color=(0.94, 0.92, 0.87), metallic=0.04, roughness=0.48)
+def mat_iron(m)  = m | mat("barricade_iron",  color=(0.22, 0.23, 0.26), metallic=0.70, roughness=0.42)
+
+# --- 1. Three Grounded Timber T-Posts (flush at Z = 0.0, depth = 0.50 m exact) ---
+def make_post(xp) = (
+  box(0.16, 0.16, 1.40, z0=0.0) | bevel(vertical, 0.015, segs=1)
+    | add(box(0.20, 0.50, 0.13, z0=0.0) | bevel(top_rim, 0.012, segs=1))
+    | add(box(0.12, 0.40, 0.08) | move(0, 0, 0.18))
+    | move(xp, 0, 0)
+    | mat_wood()
+    | flat()
+    | intent("seated")
+    | group("breakable_barricade")
+)
+
+post_left  = make_post(-1.62)
+post_mid   = make_post( 0.00)
+post_right = make_post( 1.62)
+
+# --- 2. Two Horizontal Red-White Hazard-Striped Plank Boards (width = 4.20 m exact) ---
+def make_striped_plank(z_center) = (
+  union([
+    box(0.525, 0.085, 0.29) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, z_center)
+    | mat_red() if i % 2 == 0 else
+    box(0.525, 0.085, 0.29) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, z_center)
+    | mat_white()
+    for i in range(8)
+  ])
+)
+
+# Separate named red/white plank groups for crisp multi-material glTF export
+_up_r = [box(0.526, 0.095, 0.30) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, 1.06) for i in range(8) if i % 2 == 0]
+_up_w = [box(0.526, 0.095, 0.30) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, 1.06) for i in range(8) if i % 2 == 1]
+_lo_r = [box(0.526, 0.095, 0.28) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, 0.50) for i in range(8) if i % 2 == 1]
+_lo_w = [box(0.526, 0.095, 0.28) | bevel(top_rim, 0.01, segs=1) | move(-1.8375 + i * 0.525, -0.105, 0.50) for i in range(8) if i % 2 == 0]
+
+plank_upper_red   = union(_up_r) | mat_red()   | flat() | intent("seated") | group("breakable_barricade")
+plank_upper_white = union(_up_w) | mat_white() | flat() | intent("seated") | group("breakable_barricade")
+plank_lower_red   = union(_lo_r) | mat_red()   | flat() | intent("seated") | group("breakable_barricade")
+plank_lower_white = union(_lo_w) | mat_white() | flat() | intent("seated") | group("breakable_barricade")
+
+# --- 3. Diagonal Weathered Timber Brace + Iron Nail Plates ---
+brace_mid = union([
+  tube([(-1.58, 0.08, 0.36), (-0.06, 0.08, 1.12)], r=0.048, segs=6),
+  tube([( 0.06, 0.08, 1.12), ( 1.58, 0.08, 0.36)], r=0.048, segs=6),
+])
+  | mat_wood()
+  | flat()
+  | intent("seated")
+  | group("breakable_barricade")
+
+_bolts = [
+  cyl(0.024, 0.04, segs=6, axis="y") | move(x, -0.155, z)
+  for x in [-1.62, 0.0, 1.62] for z in [0.50, 1.06]
+]
+iron_bolts = union(_bolts) | mat_iron() | flat() | intent("seated") | group("breakable_barricade")
+
+assert grounded(post_left, z=0.0, tol=0.001), "Barricade left post must sit flush at Z=0"
+assert grounded(post_mid, z=0.0, tol=0.001), "Barricade mid post must sit flush at Z=0"
+assert grounded(post_right, z=0.0, tol=0.001), "Barricade right post must sit flush at Z=0"

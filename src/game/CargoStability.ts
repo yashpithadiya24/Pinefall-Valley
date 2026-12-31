@@ -86,6 +86,7 @@ export class CargoStabilitySim {
   damageCooldown = 0;
   private graceSec = WOBBLE_GRACE_SEC;
   private shockTolerance = 1.0;
+  private collisionShockMult = 1.0;
   private greedTier: GreedTier = 1;
   private fragileGlass = false;
 
@@ -97,8 +98,9 @@ export class CargoStabilitySim {
 
   setGreedTier(tier: GreedTier): void { this.greedTier = tier; }
   setFragileGlass(enabled: boolean): void { this.fragileGlass = enabled; }
+  setCollisionShockMult(mult: number): void { this.collisionShockMult = Math.max(0.25, Math.min(1.5, mult)); }
   getSwayMultiplier(): number { return GREED_TIERS[this.greedTier].swayMult; }
-  getSensitivityMultiplier(): number { return GREED_TIERS[this.greedTier].sensMult * (this.fragileGlass ? 1 / 0.7 : 1.0); }
+  getSensitivityMultiplier(): number { return GREED_TIERS[this.greedTier].sensMult * this.collisionShockMult * (this.fragileGlass ? 1 / 0.7 : 1.0); }
   getGraceSec(): number { return this.graceSec; }
   getShockTolerance(): number { return this.shockTolerance; }
 

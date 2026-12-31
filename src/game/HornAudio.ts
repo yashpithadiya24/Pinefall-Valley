@@ -117,3 +117,19 @@ export function playEcoChime(): void {
     });
   }, 520);
 }
+
+export function playBarricadeCrash(): void {
+  withAudio((ctx, now) => {
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.34), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.8);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.setValueAtTime(620, now); filter.Q.setValueAtTime(0.9, now);
+    const gain = ctx.createGain(); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.33);
+    src.connect(filter).connect(gain).connect(ctx.destination); src.start(now);
+    const thud = ctx.createOscillator(); const tGain = ctx.createGain();
+    thud.type = "triangle"; thud.frequency.setValueAtTime(160, now); thud.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+    tGain.gain.setValueAtTime(0.16, now); tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    thud.connect(tGain).connect(ctx.destination); thud.start(now); thud.stop(now + 0.18);
+  }, 420);
+}

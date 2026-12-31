@@ -32,13 +32,26 @@ export const HERO_SPECS = {
   "landslide_boulder_b.glb": { size: [1.26, 0.842, 0.987], nodes: [] },
   "grizzly_bear.glb": { size: [0.88, 1.235, 2.14], nodes: ["head"] },
   "valley_stag.glb": { size: [0.745, 1.651, 1.746], nodes: ["head_antlers"] },
+  // Fun Pass 2A new set-pieces & truck accessories (all grounded flush at Y_min = 0)
+  "firewatch_tower.glb": { size: [4.6, 11.5, 4.62], nodes: ["cabin_windows", "radio_mast", "mast_beacon"] },
+  "log_beam_bridge.glb": { size: [3.4, 0.893, 10.0], nodes: ["main_logs", "cross_sleepers", "iron_bands"] },
+  "ramp_jump_bridge.glb": { size: [4.6, 1.887, 6.88], nodes: ["trestle_frame", "hazard_amber", "hazard_black"] },
+  "steel_bridge.glb": { size: [4.869, 3.2, 12.0], nodes: ["steel_truss", "bearing_shoes", "deck_a", "deck_b"] },
+  "breakable_barricade.glb": { size: [4.201, 1.4, 0.5], nodes: ["post_left", "post_mid", "post_right", "plank_upper_red", "plank_lower_white"] },
+  "roof_lightbar.glb": { size: [1.2, 0.22, 0.218], nodes: ["chrome_body", "lamp_lenses"] },
+  "snorkel_exhaust.glb": { size: [0.18, 1.15, 0.335], nodes: ["snorkel_body", "hardware"] },
+  "heavy_bullbar.glb": { size: [1.534, 0.651, 0.472], nodes: ["brush_guard", "tow_shackles"] },
 };
+
+const PASS2A_NEW_GLBS = new Set([
+  "firewatch_tower.glb", "log_beam_bridge.glb", "ramp_jump_bridge.glb", "steel_bridge.glb",
+  "breakable_barricade.glb", "roof_lightbar.glb", "snorkel_exhaust.glb", "heavy_bullbar.glb",
+]);
 
 function inspectBoundsAndFinite(doc) {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-  let badVerts = 0;
-  let vertCount = 0;
+  let badVerts = 0, vertCount = 0;
 
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh();
@@ -53,21 +66,13 @@ function inspectBoundsAndFinite(doc) {
         const wx = m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12];
         const wy = m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13];
         const wz = m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14];
-        if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz)) {
-          badVerts++;
-          continue;
-        }
+        if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz)) { badVerts++; continue; }
         if (wx < minX) minX = wx; if (wy < minY) minY = wy; if (wz < minZ) minZ = wz;
         if (wx > maxX) maxX = wx; if (wy > maxY) maxY = wy; if (wz > maxZ) maxZ = wz;
       }
     }
   }
-  return {
-    badVerts,
-    vertCount,
-    minY,
-    size: [maxX - minX, maxY - minY, maxZ - minZ],
-  };
+  return { badVerts, vertCount, minY, size: [maxX - minX, maxY - minY, maxZ - minZ] };
 }
 
 export async function verifyAllPhase1Assets() {
@@ -86,14 +91,10 @@ export async function verifyAllPhase1Assets() {
 
     const spec = HERO_SPECS[file];
     if (spec) {
-      if (stats.minY > 0.02 || stats.minY < -0.02) {
-        errors.push(`${file}: minY=${stats.minY.toFixed(4)} outside [-0.02, 0.02]`);
-      }
+      if (stats.minY > 0.02 || stats.minY < -0.02) errors.push(`${file}: minY=${stats.minY.toFixed(4)} outside [-0.02, 0.02]`);
       const labels = ["W(X)", "H(Y)", "L(Z)"];
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(stats.size[i] - spec.size[i]) > TOL) {
-          errors.push(`${file}: ${labels[i]}=${stats.size[i].toFixed(3)} != locked ${spec.size[i]} (±${TOL})`);
-        }
+        if (Math.abs(stats.size[i] - spec.size[i]) > TOL) errors.push(`${file}: ${labels[i]}=${stats.size[i].toFixed(3)} != locked ${spec.size[i]} (±${TOL})`);
       }
       const nodeNames = new Set(doc.getRoot().listNodes().map((n) => n.getName()).filter(Boolean));
       for (const req of spec.nodes) {
@@ -102,17 +103,24 @@ export async function verifyAllPhase1Assets() {
     }
   }
 
-  // Verify git diff against locked commit 436f02e touches ONLY pinefall_valley_terrain.glb
-  const diffOut = execFileSync("git", ["diff", "--name-only", LOCKED_COMMIT, "--", MODELS_DIR], {
-    encoding: "utf8",
-  }).trim();
-  const changedGlbs = diffOut ? diffOut.split(/\r?\n/).filter(Boolean) : [];
-  const unexpected = changedGlbs.filter((p) => p !== `${MODELS_DIR}/pinefall_valley_terrain.glb`);
-  if (unexpected.length > 0) {
-    errors.push(`Read-only Hero GLB lock violated (diff vs ${LOCKED_COMMIT}): ${unexpected.join(", ")}`);
+  // Strictly block any modification/deletion/rename of the 27 original Hero GLBs vs LOCKED_COMMIT.
+  const modOut = execFileSync("git", ["diff", "--diff-filter=MDRCT", "--name-only", LOCKED_COMMIT, "--", MODELS_DIR], { encoding: "utf8" }).trim();
+  const modifiedGlbs = modOut ? modOut.split(/\r?\n/).filter(Boolean) : [];
+  const unexpectedMod = modifiedGlbs.filter((p) => p !== `${MODELS_DIR}/pinefall_valley_terrain.glb`);
+  if (unexpectedMod.length > 0) {
+    errors.push(`Read-only Hero GLB lock violated (modified vs ${LOCKED_COMMIT}): ${unexpectedMod.join(", ")}`);
   }
 
-  return { checkedFiles: files.length, totalVerts, changedGlbs, errors };
+  const addOut = execFileSync("git", ["diff", "--diff-filter=A", "--name-only", LOCKED_COMMIT, "--", MODELS_DIR], { encoding: "utf8" }).trim();
+  const addedGlbs = addOut ? addOut.split(/\r?\n/).filter(Boolean) : [];
+  const unexpectedAdd = addedGlbs.filter((p) => !PASS2A_NEW_GLBS.has(path.basename(p)));
+  if (unexpectedAdd.length > 0) {
+    errors.push(`Unexpected added GLBs vs ${LOCKED_COMMIT}: ${unexpectedAdd.join(", ")}`);
+  }
+  if (files.length !== 36) {
+    errors.push(`Expected 36 GLBs (27 locked + 8 new + 1 terrain), found ${files.length}`);
+  }
+  return { checkedFiles: files.length, totalVerts, changedGlbs: [...modifiedGlbs, ...addedGlbs], errors };
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
@@ -124,5 +132,5 @@ if (isMain) {
     for (const e of res.errors) console.error(`FAIL: ${e}`);
     process.exit(1);
   }
-  console.log("PASS: All Hero GLBs locked, finite, grounded, sized, and required nodes verified.");
+  console.log("PASS: All 27 locked + 8 new Hero GLBs finite, grounded, sized, and byte-locked.");
 }

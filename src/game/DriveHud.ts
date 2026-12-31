@@ -12,10 +12,12 @@ export interface DriveHudCallbacks {
   onOpenViewer(): void;
   onOpenContracts(): void;
   onOpenGarage(): void;
+  onOpenRebuild(): void;
   onReturnBasecamp(): void;
   onCycleCamera(): void;
   onTogglePerfLite(lite: boolean): void;
   onToggleMute(): void;
+  onCycleEngineAudio?(): string;
   onTogglePause(): void;
   onResetSave(): void;
   onHorn(): void;
@@ -45,7 +47,7 @@ export class DriveHud {
   private readonly signIconEl: HTMLSpanElement; private readonly signTextEl: HTMLSpanElement; private readonly mistEl: HTMLDivElement;
   private liteMode = false; private hornTimeout = 0; private signTimeout = 0; private wobbleTimeout = 0;
   private transientSign: { kind: SignKind; word: string } | null = null;
-  private liveWildlife: string | null = null; private liveWobble = false; private liveSpray = false; private liveMud = false;
+  private liveWildlife: string | null = null; private liveBay: string | null = null; private liveWobble = false; private liveSpray = false; private liveMud = false;
   private currentSignKey = "";
 
   constructor(root: HTMLElement, cb: DriveHudCallbacks) {
@@ -68,6 +70,7 @@ export class DriveHud {
 
     root.querySelector("#btn-open-contracts")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenContracts(); });
     root.querySelector("#btn-open-garage")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenGarage(); });
+    root.querySelector("#btn-open-rebuild")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenRebuild(); });
     root.querySelector("#btn-return-basecamp")!.addEventListener("click", () => { uiAudio.playClick(); cb.onReturnBasecamp(); });
     this.camBtn.addEventListener("click", () => { uiAudio.playClick(); cb.onCycleCamera(); });
     this.muteBtn.addEventListener("click", () => { cb.onToggleMute(); uiAudio.playClick(); });
@@ -90,6 +93,8 @@ export class DriveHud {
     root.querySelector("#btn-pause-garage")!.addEventListener("click", () => { cb.onTogglePause(); cb.onOpenGarage(); });
     root.querySelector("#btn-pause-viewer")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenViewer(); });
     root.querySelector("#btn-reset-save")!.addEventListener("click", () => { uiAudio.playClick(); cb.onResetSave(); });
+    const engBtn = root.querySelector<HTMLButtonElement>("#btn-engine-audio");
+    engBtn?.addEventListener("click", () => { uiAudio.playClick(); const n = cb.onCycleEngineAudio?.() ?? "soft"; engBtn.querySelector("strong")!.textContent = `Engine: ${n[0].toUpperCase()}${n.slice(1)}`; });
     root.querySelector<HTMLInputElement>("#chk-show-fps")!.addEventListener("change", (e) => {
       uiAudio.playClick();
       this.fpsBadge.classList.toggle("hidden", !(e.target as HTMLInputElement).checked);
@@ -174,7 +179,8 @@ export class DriveHud {
   private refreshSign(): void {
     const pick =
       this.transientSign ??
-      (this.liveWobble ? { kind: "warn" as SignKind, word: "WOBBLE" } :
+      (this.liveBay ? { kind: this.liveBay === "STOP" ? "warn" as SignKind : this.liveBay === "PARK" ? "info" as SignKind : "ok" as SignKind, word: this.liveBay } :
+      this.liveWobble ? { kind: "warn" as SignKind, word: "WOBBLE" } :
       this.liveWildlife ? { kind: "warn" as SignKind, word: this.liveWildlife } :
       this.liveSpray ? { kind: "info" as SignKind, word: "SPRAY" } :
       this.liveMud ? { kind: "warn" as SignKind, word: "MUD" } : null);
@@ -221,6 +227,7 @@ export class DriveHud {
     this.comboLayerEl.appendChild(el);
     window.setTimeout(() => el.remove(), 1150);
   }
+  setBayBadge(word: string | null): void { if (this.liveBay !== word) { this.liveBay = word; this.refreshSign(); } }
   setWildlifePrompt(text: string | null): void { this.liveWildlife = text; this.refreshSign(); }
   setWaterfallMist(active: boolean): void { this.mistEl.classList.toggle("hidden", !active); this.liveSpray = active; this.refreshSign(); }
   setLoading(msg: string | null): void { this.loadingEl.classList.toggle("hidden", !msg); if (msg) this.loadingEl.textContent = msg; }

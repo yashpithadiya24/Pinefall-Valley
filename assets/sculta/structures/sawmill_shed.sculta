@@ -1,0 +1,60 @@
+# Pinefall Valley — Unique Checkpost 3: Timber Mill Open-Sided Sawmill Shed
+# Sculta axes (Z-up, meters): Open log-feed rollers face -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~7.00 m wide x ~4.80 m deep x ~4.60 m tall
+
+def mat_post(m)   = m | mat("mill_timber",  color=(0.54, 0.36, 0.21), metallic=0.0,  roughness=0.84)
+def mat_cut(m)    = m | mat("mill_lumber",  color=(0.76, 0.56, 0.32), metallic=0.0,  roughness=0.80)
+def mat_roof(m)   = m | mat("mill_roof",    color=(0.56, 0.20, 0.16), metallic=0.22, roughness=0.62)
+def mat_stone(m)  = m | mat("mill_pier",    color=(0.54, 0.53, 0.50), metallic=0.0,  roughness=0.90)
+def mat_yellow(m) = m | mat("saw_yellow",   color=(0.92, 0.68, 0.12), metallic=0.20, roughness=0.42)
+def mat_steel(m)  = m | mat("saw_steel",    color=(0.72, 0.75, 0.78), metallic=0.86, roughness=0.26)
+def mat_dark(m)   = m | mat("mill_iron",    color=(0.19, 0.20, 0.23), metallic=0.65, roughness=0.46)
+
+# --- 1. Concrete Foundation Piers & Floor Slab (flush at Z = 0.0) ---
+_slab = box(6.60, 4.10, 0.20, z0=0.0) | bevel(top_rim, 0.02, segs=1) | move(0, 0.20, 0)
+_r_feet = [box(0.28, 0.28, 0.20, z0=0.0) | move(sx * 0.65, -2.18, 0) for sx in [-1, 1]]
+foundation = union([_slab] + _r_feet) | mat_stone() | flat() | intent("seated") | group("sawmill_shed")
+
+# --- 2. Open-Sided Timber Frame: 6 Heavy Columns, Tie-Beams & Exposed A-Trusses ---
+_cols = [box(0.28, 0.28, 2.86, z0=0.18) | bevel(vertical, 0.02, segs=1) | move(x, sy * 1.72, 0) for x in [-2.95, 0.0, 2.95] for sy in [-1, 1]]
+_eave_b = [box(6.50, 0.22, 0.22) | move(0, sy * 1.72, 3.00) for sy in [-1, 1]]
+_truss_h = [box(0.18, 3.72, 0.20) | move(x, 0, 3.02) for x in [-2.95, 0.0, 2.95]]
+_truss_d = [
+  tube([(x, -1.72, 3.08), (x, 0, 4.38)], r=0.085, segs=6) for x in [-2.95, 0.0, 2.95]
+] + [
+  tube([(x,  1.72, 3.08), (x, 0, 4.38)], r=0.085, segs=6) for x in [-2.95, 0.0, 2.95]
+]
+_truss_k = [box(0.16, 0.16, 1.32, z0=3.06) | move(x, 0, 0) for x in [-2.95, 0.0, 2.95]]
+timber_frame = union(_cols + _eave_b + _truss_h + _truss_d + _truss_k)
+  | mat_post() | flat() | intent("seated") | group("sawmill_shed")
+
+# --- 3. Barn-Red Pitched Corrugated Roof (7.00 m wide) ---
+_rf_f = box(7.00, 2.68, 0.16) | rot(33, 0, 0)  | move(0, -1.04, 3.78)
+_rf_b = box(7.00, 2.68, 0.16) | rot(-33, 0, 0) | move(0,  1.04, 3.78)
+_ridge = box(7.06, 0.28, 0.18) | move(0, 0, 4.52)
+shed_roof = union([_rf_f, _rf_b, _ridge]) | mat_roof() | flat() | intent("seated") | group("sawmill_shed")
+
+# --- 4. Circular Saw Housing Block, Safety Hood & Spinning Steel Blade ---
+saw_housing = box(1.38, 1.18, 1.06, z0=0.20) | bevel(top_rim, 0.03, segs=1) | move(-1.10, 0.35, 0)
+  | mat_yellow() | flat() | intent("seated") | group("sawmill_shed")
+
+_blade = cyl(0.62, 0.06, segs=24, axis="x") | move(-0.34, 0.35, 1.16)
+_rollers = [cyl(0.10, 1.12, segs=10, axis="x") | move(0, -1.85 + i * 0.42, 0.94) for i in range(6)]
+steel_parts = union([_blade] + _rollers) | mat_steel() | smooth(35) | intent("seated") | group("sawmill_shed")
+
+_chute_rails = [
+  box(0.12, 2.85, 0.18) | move(sx * 0.62, -1.02, 0.90) for sx in [-1, 1]
+] + [
+  box(0.14, 0.14, 0.78, z0=0.16) | move(sx * 0.62, y, 0) for sx in [-1, 1] for y in [-2.18, -0.80, 0.25]
+]
+conveyor_frame = union(_chute_rails) | mat_dark() | flat() | intent("seated") | group("sawmill_shed")
+
+# --- 5. Stacked Cut-Timber Beam Piles Inside the Shed ---
+_beams = [
+  box(1.95, 0.26, 0.24) | bevel(top_rim, 0.015, segs=1) | move(1.75, -0.25 + (i % 3) * 0.31, 0.34 + (i // 3) * 0.26)
+  for i in range(9)
+]
+_log_on_chute = cyl(0.22, 1.95, segs=10, axis="y") | move(0, -0.85, 1.24)
+cut_lumber = union(_beams + [_log_on_chute]) | mat_cut() | flat() | intent("seated") | group("sawmill_shed")
+
+assert grounded(foundation, z=0.0, tol=0.001), "Sawmill foundation slab must sit flush at Z=0"

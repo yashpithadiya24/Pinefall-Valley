@@ -26,4 +26,12 @@ export const HERO_ASSET_MANIFEST: string[] = [
   "public/models/roadside_stone.glb",
   "public/models/grizzly_bear.glb",
   "public/models/valley_stag.glb",
+  "public/models/firewatch_tower.glb",
+  "public/models/log_beam_bridge.glb",
+  "public/models/ramp_jump_bridge.glb",
+  "public/models/steel_bridge.glb",
+  "public/models/breakable_barricade.glb",
+  "public/models/roof_lightbar.glb",
+  "public/models/snorkel_exhaust.glb",
+  "public/models/heavy_bullbar.glb",
 ];

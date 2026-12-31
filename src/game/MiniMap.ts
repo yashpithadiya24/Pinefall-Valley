@@ -5,16 +5,18 @@ import { DELIVERY_CONTRACTS } from "./Contracts.ts";
 export const MINIMAP_SIZE_PX = 148;
 export const MINIMAP_WIDTH_PX = 188;
 export const MINIMAP_HEIGHT_PX = 126;
-export const WORLD_HALF_EXTENT = 160;
+export const WORLD_HALF_EXTENT = 240;
 
 export const OUTPOST_SHORT_LABELS: Record<OutpostId, string> = {
   basecamp: "BASECAMP",
   river_station: "RIVER STN",
   pine_ridge: "PINE RIDGE",
   summit_camp: "SUMMIT",
+  firewatch_peak: "FIREWATCH",
+  timber_mill: "TIMBER MILL",
 };
 
-/** Clamped projection from Pinefall Valley world (x, z) in [-160..160] into [0..size]. */
+/** Clamped projection from Pinefall Valley world (x, z) in [-240..240] into [0..size]. */
 export function worldToMiniMap(x: number, z: number, size = MINIMAP_SIZE_PX): { px: number; py: number } {
   const nx = Math.max(0, Math.min(1, (x + WORLD_HALF_EXTENT) / (WORLD_HALF_EXTENT * 2)));
   const nz = Math.max(0, Math.min(1, (z + WORLD_HALF_EXTENT) / (WORLD_HALF_EXTENT * 2)));
@@ -100,10 +102,10 @@ export class MiniMap {
 
     const proj = (wx: number, wz: number) => projectHeadingUp(wx, wz, a.playerX, a.playerZ, a.fwdX, a.fwdZ, scale, cx, cy);
 
-    // Subtle elevation rings near Summit & Pine Ridge.
+    // Subtle elevation rings near Summit, Pine Ridge & Firewatch Peak.
     c.strokeStyle = "rgba(74, 98, 66, 0.16)";
     c.lineWidth = 1;
-    for (const [rx, rz, rr] of [[84, -94, 22], [-92, -48, 20]] as const) {
+    for (const [rx, rz, rr] of [[118, -96, 26], [-126, -42, 24], [-16, -178, 30], [146, 38, 22]] as const) {
       const p = proj(rx, rz);
       c.beginPath();
       c.arc(p.x, p.y, rr * scale, 0, Math.PI * 2);
@@ -146,9 +148,12 @@ export class MiniMap {
         c.lineWidth = 2.6;
         c.stroke();
       } else {
-        c.strokeStyle = rt.tier === "risky" ? "rgba(201, 106, 36, 0.65)" : "rgba(61, 111, 68, 0.68)";
-        c.lineWidth = rt.tier === "risky" ? 2.0 : 2.3;
-        c.setLineDash(rt.tier === "risky" ? [3.5, 3] : []);
+        c.strokeStyle =
+          rt.tier === "express" ? "rgba(44, 122, 204, 0.72)" :
+          rt.tier === "shortcut" ? "rgba(182, 54, 102, 0.58)" :
+          rt.tier === "risky" ? "rgba(201, 106, 36, 0.65)" : "rgba(61, 111, 68, 0.68)";
+        c.lineWidth = rt.tier === "shortcut" ? 1.8 : rt.tier === "risky" ? 2.0 : 2.3;
+        c.setLineDash(rt.tier === "shortcut" ? [2.2, 3.2] : rt.tier === "express" ? [4.5, 3.0] : rt.tier === "risky" ? [3.5, 3] : []);
         c.stroke();
       }
     }

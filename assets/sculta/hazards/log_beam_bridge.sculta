@@ -1,0 +1,65 @@
+# Pinefall Valley — Fun Pass 2A.2: Log-Beam Ravine Crossing
+# Sculta axes (Z-up, meters): Centered at X=0, span along Y (glTF Z), grounded at Z=0
+# Target envelope: ~3.40 m wide x ~10.00 m long x ~0.90 m tall
+# DECK TOP SURFACE: deck_top_z = 0.76 m (glTF deck_top_y = 0.76 m)
+
+def mat_log(m)      = m | mat("debarked_log",  color=(0.64, 0.44, 0.25), metallic=0.0,  roughness=0.84)
+def mat_log_dark(m) = m | mat("log_heartwood", color=(0.48, 0.31, 0.17), metallic=0.0,  roughness=0.86)
+def mat_sleeper(m)  = m | mat("sleeper_plank", color=(0.71, 0.52, 0.32), metallic=0.0,  roughness=0.82)
+def mat_iron(m)     = m | mat("lash_iron",     color=(0.18, 0.19, 0.22), metallic=0.72, roughness=0.42)
+
+# --- 1. Grounded Timber Abutment Sills at Both Ends (flush at Z = 0.0) ---
+_sill_f = box(3.40, 0.62, 0.26, z0=0.0) | bevel(top_rim, 0.02, segs=1) | move(0, -4.69, 0)
+_sill_b = box(3.40, 0.62, 0.26, z0=0.0) | bevel(top_rim, 0.02, segs=1) | move(0,  4.69, 0)
+_sill_m = box(3.20, 0.46, 0.20, z0=0.0) | move(0, 0, 0)
+
+abutments = union([_sill_f, _sill_b, _sill_m])
+  | mat_log_dark()
+  | flat()
+  | intent("seated")
+  | group("log_beam_bridge")
+
+# --- 2. Twin Thick Parallel Debarked Main Logs (X = ±0.88 m, resting flush at Z = 0.0) ---
+_main_logs = [
+  cyl(0.35, 10.00, segs=12, axis="y") | move(x, 0, 0.35)
+  for x in [-1.22, -0.58, 0.58, 1.22]
+]
+# Raised outer wheel-guide bumper logs (Z top = 0.90 m!)
+_curb_logs = [
+  cyl(0.14, 9.88, segs=10, axis="y") | move(sx * 1.56, 0, 0.76)
+  for sx in [-1, 1]
+]
+main_logs = union(_main_logs + _curb_logs)
+  | mat_log()
+  | smooth(28)
+  | intent("seated")
+  | group("log_beam_bridge")
+
+# --- 3. Flat Timber Cross-Sleepers (driving surface EXACTLY at Z = 0.76 m) ---
+_sleepers = [
+  box(3.04, 0.44, 0.11, z0=0.65) | bevel(top_rim, 0.012, segs=1) | move(0, -4.40 + i * 0.80, 0)
+  for i in range(12)
+]
+cross_sleepers = union(_sleepers)
+  | mat_sleeper()
+  | flat()
+  | intent("seated")
+  | group("log_beam_bridge")
+
+# --- 4. Heavy Dark-Iron Lashing Bands & Corner Bolts ---
+_bands = [
+  box(1.42, 0.16, 0.66, z0=0.06) | bevel(vertical, 0.015, segs=1) | move(sx * 0.90, y, 0)
+  for sx in [-1, 1] for y in [-4.05, -2.02, 0.0, 2.02, 4.05]
+]
+_tie_bars = [
+  box(3.16, 0.10, 0.09) | move(0, y, 0.24)
+  for y in [-4.05, -2.02, 0.0, 2.02, 4.05]
+]
+iron_bands = union(_bands + _tie_bars)
+  | mat_iron()
+  | flat()
+  | intent("seated")
+  | group("log_beam_bridge")
+
+assert grounded(main_logs, z=0.0, tol=0.002), "Main logs must seat flush at Z=0"
+assert grounded(abutments, z=0.0, tol=0.001), "Abutment sills must seat flush at Z=0"

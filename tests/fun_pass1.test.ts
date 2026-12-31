@@ -31,13 +31,17 @@ class MemoryStorage implements StorageLike {
 function makeFakeLighting(): LightingRig {
   const sun = new THREE.DirectionalLight(0xffe7c2, 2.35);
   const hemi = new THREE.HemisphereLight(0xfff2dc, 0x3b5330, 0.62);
+  const bounceFill = new THREE.DirectionalLight(0xc9b48a, 0.34);
   return {
     group: new THREE.Group(),
     sun,
     hemi,
+    bounceFill,
     setMode: () => {},
+    setWeatherEnv: () => {},
     setShadowSize: () => {},
     followTarget: () => {},
+    dispose: () => {},
   };
 }
 
@@ -162,6 +166,7 @@ describe("Fun Pass 1 — Winch, Greedy Over-Stack, Combos, Special Contracts & W
     expect(Math.hypot(getFlareSpotForContract("river_station").x, getFlareSpotForContract("river_station").z)).toBeGreaterThan(20);
     expect(Math.hypot(getFlareSpotForContract("pine_ridge").x, getFlareSpotForContract("pine_ridge").z)).toBeGreaterThan(20);
     expect(Math.hypot(getFlareSpotForContract("summit_camp").x, getFlareSpotForContract("summit_camp").z)).toBeGreaterThan(20);
+    expect(Math.hypot(getFlareSpotForContract("firewatch_peak").x, getFlareSpotForContract("firewatch_peak").z)).toBeGreaterThan(20);
 
     // WeatherSystem grip drops -20% in dusk_storm and restores to 1.0 in sunny.
     const weather = new WeatherSystem(new THREE.Scene(), makeFakeLighting());

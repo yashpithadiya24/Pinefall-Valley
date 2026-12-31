@@ -39,7 +39,7 @@ export class VehicleController {
   private throttleSmoothed = 0; private steerSmoothed = 0; private lastGrounded = 0; private flippedTimer = 0;
   private cargoLoadMult = 1.0; private hazardMudDragExtra = 0; private hazardGripMult = 1.0;
   private mudDragReduction = 0; private wetGripBonus = 1.0; private uphillTorqueMult = 1.0; private topSpeedMult = 1.0;
-  private boostEnergy = 1.0; private boosting = false;
+  private snorkelMudPenaltyMult = 1.0; private boostRechargeMult = 1.0; private boostEnergy = 1.0; private boosting = false;
   private latAccel = 0; private longAccel = 0; private vertAccel = 0; private disposed = false;
 
   constructor(physics: PhysicsWorld, config: VehicleConfig, spawnPos: { x: number; y: number; z: number }, spawnYaw: number, modelRoot: THREE.Group | null = null) {
@@ -100,6 +100,7 @@ export class VehicleController {
     this.hazardMudDragExtra = Math.max(0, Math.min(0.45, mudDragExtra));
     this.hazardGripMult = Math.max(0.5, Math.min(1.0, gripMultiplier));
   }
+  setPerkModifiers(mudPenaltyMult: number, boostRechargeMult: number): void { this.snorkelMudPenaltyMult = mudPenaltyMult; this.boostRechargeMult = boostRechargeMult; }
   setUpgradeLevels(mudTires: number, turboLowGear: number): void {
     const mt = Math.max(0, Math.min(3, Math.round(mudTires))); const tg = Math.max(0, Math.min(3, Math.round(turboLowGear)));
     this.mudDragReduction = 0.15 * mt; this.wetGripBonus = 1 + 0.08 * mt;
@@ -138,14 +139,14 @@ export class VehicleController {
     // 2. Overdrive boost (Shift): 3.5 s burn, 5.0 s recharge, +45% torque & +35% speed cap
     const wantBoost = Boolean(input.boost) && this.throttleSmoothed > 0.1 && !input.handbrake && this.boostEnergy > 0.04;
     this.boosting = wantBoost;
-    this.boostEnergy = wantBoost ? Math.max(0, this.boostEnergy - dt / 3.5) : Math.min(1, this.boostEnergy + dt / 5.0);
+    this.boostEnergy = wantBoost ? Math.max(0, this.boostEnergy - dt / 3.5) : Math.min(1, this.boostEnergy + (dt / 5.0) * this.boostRechargeMult);
     const boostTorque = wantBoost ? 1.45 : 1.0;
     const boostSpeed = wantBoost ? 1.35 : 1.0;
 
     // 3. Full low-gear uphill torque + smooth speed-proportional governor near top speed
     const uphillT = THREE.MathUtils.clamp((pitchDeg - 3.0) / 10.0, 0, 1);
     const rawMud = inMud ? Math.max(0.35, cfg.mudDragMultiplier * (1 - this.hazardMudDragExtra)) : 1.0;
-    const mudDrag = inMud ? Math.min(1.0, 1 - (1 - rawMud) * (1 - this.mudDragReduction)) : 1.0;
+    const mudDrag = inMud ? Math.min(1.0, 1 - (1 - rawMud) * (1 - this.mudDragReduction) * this.snorkelMudPenaltyMult) : 1.0;
     const targetSpeed = THREE.MathUtils.lerp(cfg.maxSpeedMps, cfg.uphillCrawlMps, uphillT * this.cargoLoadMult) * this.topSpeedMult * boostSpeed * mudDrag;
     const wantFwd = this.throttleSmoothed > 0.04; const wantRev = this.throttleSmoothed < -0.04;
     let engine = 0; let brake = 0;

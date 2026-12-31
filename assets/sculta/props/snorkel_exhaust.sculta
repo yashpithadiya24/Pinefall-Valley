@@ -1,0 +1,42 @@
+# Pinefall Valley — Fun Pass 2A.7: Matte-Black Overland Snorkel Intake
+# Sculta axes (Z-up, meters): Intake scoop faces -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~0.18 m wide x ~0.35 m deep x ~1.15 m tall
+
+def mat_body(m)   = m | mat("snorkel_matte", color=(0.13, 0.14, 0.16), metallic=0.14, roughness=0.72)
+def mat_clamp(m)  = m | mat("snorkel_clamp", color=(0.45, 0.47, 0.50), metallic=0.80, roughness=0.35)
+
+# --- 1. Grounded Lower Fender Duct Flange, Swept A-Pillar Tube & Forward Ram-Air Scoop ---
+_base_plate = box(0.11, 0.14, 0.04, z0=0.0) | bevel(top_rim, 0.008, segs=1) | move(0, 0.09, 0)
+_pipe = tube(
+  [(0.0, 0.09, 0.03), (0.0, 0.09, 0.24), (0.0, 0.02, 0.34), (0.0, -0.05, 0.94), (0.0, -0.05, 1.05)],
+  r=0.046, segs=12,
+)
+_scoop_head = box(0.165, 0.20, 0.145, z0=1.005) | bevel(all, 0.022, segs=2) | move(0, -0.075, 0)
+_scoop_lip  = box(0.18, 0.05, 0.135) | bevel(all, 0.01, segs=1) | move(0, -0.15, 1.075)
+_intake_cut = box(0.135, 0.05, 0.095) | move(0, -0.165, 1.075)
+
+snorkel_body = union([_base_plate, _pipe, _scoop_head, _scoop_lip])
+  | cut(_intake_cut)
+  | mat_body()
+  | smooth(32)
+  | intent("seated")
+  | group("snorkel_exhaust")
+
+# --- 2. Grille Slats & Metallic Mounting Clamps ---
+_slats = [
+  box(0.132, 0.016, 0.012) | move(0, -0.152, 1.042 + i * 0.024)
+  for i in range(4)
+]
+_clamps = [
+  pipe(0.056, 0.044, 0.032, segs=12) | move(0, -0.015, 0.56),
+  pipe(0.056, 0.044, 0.032, segs=12) | move(0, -0.044, 0.86),
+  box(0.075, 0.06, 0.022) | move(0.035, -0.015, 0.56),
+  box(0.075, 0.06, 0.022) | move(0.035, -0.044, 0.86),
+]
+hardware = union(_slats + _clamps)
+  | mat_clamp()
+  | smooth(30)
+  | intent("seated")
+  | group("snorkel_exhaust")
+
+assert grounded(snorkel_body, z=0.0, tol=0.001), "Snorkel base flange must sit flush at Z=0"

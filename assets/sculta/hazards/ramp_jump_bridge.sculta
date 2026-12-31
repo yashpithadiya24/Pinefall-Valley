@@ -1,0 +1,109 @@
+# Pinefall Valley — Fun Pass 2A.3: Collapsed Wooden Trestle Jump Ramp
+# Sculta axes (Z-up, meters): Entry lip grounded at +Y (glTF -Z), launch tip rises to -Y (glTF +Z)
+# Target envelope: ~4.60 m wide x ~7.00 m long x ~1.80 m tall, ~16 deg launch slope
+
+# --- Warm Toy-Craft PBR Palette ---
+def mat_plank_a(m)  = m | mat("ramp_plank_a",   color=(0.68, 0.48, 0.28), metallic=0.0,  roughness=0.84)
+def mat_plank_b(m)  = m | mat("ramp_plank_b",   color=(0.56, 0.38, 0.22), metallic=0.0,  roughness=0.86)
+def mat_trestle(m)  = m | mat("ramp_trestle",   color=(0.42, 0.28, 0.16), metallic=0.0,  roughness=0.86)
+def mat_amber(m)    = m | mat("hazard_amber",   color=(0.95, 0.68, 0.10), metallic=0.05, roughness=0.40)
+def mat_black(m)    = m | mat("hazard_charcoal",color=(0.15, 0.16, 0.18), metallic=0.18, roughness=0.58)
+def mat_iron(m)     = m | mat("ramp_iron",      color=(0.24, 0.25, 0.28), metallic=0.70, roughness=0.42)
+
+# Ramp math: entry (y=+3.50, z=0.00) -> lip (y=-2.30, z=1.66) => run=5.80 m, rise=1.66 m (15.97 deg!)
+# Splintered overhang planks extend from y=-2.30 to y=-3.50 (total length = 7.00 m exact).
+
+# --- 1. Grounded Trestle Bents, Mud Sills, X-Braces & Sloped Stringers ---
+_sill_1 = box(4.24, 0.34, 0.18, z0=0.0) | move(0,  1.25, 0)
+_sill_2 = box(4.24, 0.36, 0.20, z0=0.0) | move(0, -0.55, 0)
+_sill_3 = box(4.24, 0.38, 0.22, z0=0.0) | move(0, -2.20, 0)
+_entry_wedge = extrude2d([(3.50, 0.0), (2.95, 0.0), (2.95, 0.16)], -2.18, 2.18, plane="yz")
+
+_posts_b1 = [box(0.20, 0.20, 0.52, z0=0.12) | move(x, 1.25, 0) for x in [-1.72, 0.0, 1.72]]
+_caps_b1  = box(4.18, 0.22, 0.14) | move(0, 1.25, 0.58)
+_posts_b2 = [box(0.22, 0.22, 1.08, z0=0.12) | move(x, -0.55, 0) for x in [-1.72, 0.0, 1.72]]
+_posts_b3 = [box(0.24, 0.24, 1.56, z0=0.12) | move(x, -2.20, 0) for x in [-1.72, 0.0, 1.72]]
+_caps_b2  = box(4.18, 0.24, 0.18) | move(0, -0.55, 1.08)
+_caps_b3  = box(4.18, 0.26, 0.18) | move(0, -2.20, 1.56)
+
+_xb_f = [
+  tube([(-1.72, -2.20, 0.22), (0.0, -2.20, 1.48)], r=0.055, segs=6),
+  tube([( 0.0,  -2.20, 0.22), (-1.72, -2.20, 1.48)], r=0.055, segs=6),
+  tube([( 0.0,  -2.20, 0.22), (1.72, -2.20, 1.48)], r=0.055, segs=6),
+  tube([( 1.72, -2.20, 0.22), (0.0, -2.20, 1.48)], r=0.055, segs=6),
+]
+_xb_s = [
+  tube([(sx * 1.72, -2.20, 0.22), (sx * 1.72, -0.55, 1.02)], r=0.055, segs=6)
+  for sx in [-1, 1]
+] + [
+  tube([(sx * 1.72, -0.55, 0.22), (sx * 1.72, -2.20, 1.44)], r=0.055, segs=6)
+  for sx in [-1, 1]
+]
+# 4 heavy longitudinal sloped stringers hugging beneath the 16-deg deck
+_str_prof = [(3.40, 0.0), (2.75, 0.0), (-2.65, 1.56), (-2.65, 1.76), (3.40, 0.03)]
+_stringers = [
+  extrude2d(_str_prof, x - 0.13, x + 0.13, plane="yz")
+  for x in [-1.72, -0.60, 0.60, 1.72]
+]
+
+trestle_frame = union([_sill_1, _sill_2, _sill_3, _entry_wedge, _caps_b1, _caps_b2, _caps_b3] + _posts_b1 + _posts_b2 + _posts_b3 + _xb_f + _xb_s + _stringers)
+  | intersect(box(5.0, 7.2, 2.2, z0=0.0))
+  | mat_trestle()
+  | flat()
+  | intent("seated")
+  | group("ramp_jump_bridge")
+
+# --- 2. Angled Timber Deck Planks + Splintered Overhang Launch Tips ---
+_deck_a = [
+  box(4.24, 0.48, 0.09) | bevel(top_rim, 0.01, segs=1) | rot(-16.0, 0, 0) | move(0, 3.12 - i * 0.56, 0.10 + i * 0.16)
+  for i in range(10) if i % 2 == 0
+]
+_deck_b = [
+  box(4.24, 0.48, 0.09) | bevel(top_rim, 0.01, segs=1) | rot(-16.0, 0, 0) | move(0, 3.12 - i * 0.56, 0.10 + i * 0.16)
+  for i in range(10) if i % 2 == 1
+]
+# Jagged splintered broken plank tips jutting to Y = -3.50 m
+_spl_a = [
+  box(0.58, 1.15, 0.075) | rot(-16.0, 0, 4)  | move(-1.60, -2.72, 1.67),
+  box(0.62, 0.88, 0.075) | rot(-16.0, 0, -5) | move(-0.32, -2.62, 1.65),
+  box(0.56, 1.24, 0.075) | rot(-16.0, 0, 3)  | move( 0.88, -2.76, 1.68),
+]
+_spl_b = [
+  box(0.54, 0.96, 0.075) | rot(-16.0, 0, -6) | move(-0.96, -2.64, 1.65),
+  box(0.52, 0.72, 0.075) | rot(-16.0, 0, 6)  | move( 0.28, -2.54, 1.62),
+  box(0.56, 1.12, 0.075) | rot(-16.0, 0, -4) | move( 1.54, -2.70, 1.67),
+]
+deck_planks_a = union(_deck_a + _spl_a)
+  | intersect(box(5.0, 7.00, 2.2, z0=0.0))
+  | mat_plank_a()
+  | flat()
+  | intent("seated")
+  | group("ramp_jump_bridge")
+
+deck_planks_b = union(_deck_b + _spl_b)
+  | intersect(box(5.0, 7.00, 2.2, z0=0.0))
+  | mat_plank_b()
+  | flat()
+  | intent("seated")
+  | group("ramp_jump_bridge")
+
+# --- 3. Raised Amber-and-Black Hazard-Striped Side Curbs (outer width = 4.60 m exact!) ---
+_curb_amber = [
+  box(0.24, 0.52, 0.16) | bevel(top_rim, 0.012, segs=1) | rot(-16.0, 0, 0) | move(sx * 2.18, 3.04 - i * 0.55, 0.21 + i * 0.158)
+  for sx in [-1, 1] for i in range(10) if i % 2 == 0
+]
+_curb_black = [
+  box(0.24, 0.52, 0.16) | bevel(top_rim, 0.012, segs=1) | rot(-16.0, 0, 0) | move(sx * 2.18, 3.04 - i * 0.55, 0.21 + i * 0.158)
+  for sx in [-1, 1] for i in range(10) if i % 2 == 1
+]
+hazard_amber = union(_curb_amber) | mat_amber() | flat() | intent("seated") | group("ramp_jump_bridge")
+hazard_black = union(_curb_black) | mat_black() | flat() | intent("seated") | group("ramp_jump_bridge")
+
+# Small iron tie plates on outer trestle faces
+_plates = [
+  box(0.06, 0.28, 0.22) | move(sx * 1.84, y, z)
+  for sx in [-1, 1] for (y, z) in [(-0.55, 1.08), (-2.20, 1.56)]
+]
+iron_plates = union(_plates) | mat_iron() | flat() | intent("seated") | group("ramp_jump_bridge")
+
+assert grounded(trestle_frame, z=0.0, tol=0.002), "Ramp trestle must sit flush at Z=0"

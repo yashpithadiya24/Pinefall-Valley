@@ -148,18 +148,20 @@ describe("DeliveryLoop out-and-back state machine & salvage bonus", () => {
     expect(loop.getPhase()).toBe("OUTBOUND");
     expect(loop.getTargetId()).toBe("river_station");
 
+    const river = layout.outposts.find((o) => o.id === "river_station")!;
+    const camp = layout.outposts.find((o) => o.id === "basecamp")!;
     // Halfway approach does not trigger arrival yet.
-    expect(loop.update(10, 8, 65, 3.0)).toBeNull();
+    expect(loop.update(10, (river.x + camp.x) * 0.5, (river.z + camp.z) * 0.5, 3.0)).toBeNull();
     expect(loop.getSnapshot().progressPct).toBeGreaterThan(25);
 
-    // Slow arrival at River Station (16, 18) triggers UNLOAD_CHOICE.
-    expect(loop.update(10, 16, 18, 1.5)).toBe("UNLOAD_CHOICE");
+    // Slow arrival at River Station triggers UNLOAD_CHOICE.
+    expect(loop.update(10, river.x, river.z, 1.5)).toBe("UNLOAD_CHOICE");
     loop.chooseReturn(true, 2);
     expect(loop.getPhase()).toBe("RETURN");
     expect(loop.getTargetId()).toBe("basecamp");
 
-    // Slow return to Basecamp (0, 116) completes with +40% salvage payout at 100% integrity.
-    expect(loop.update(15, 0, 116, 1.0)).toBe("SUMMARY");
+    // Slow return to Basecamp completes with +40% salvage payout at 100% integrity.
+    expect(loop.update(15, camp.x, camp.z, 1.0)).toBe("SUMMARY");
     const summary = loop.getLastSummary()!;
     const base = DELIVERY_CONTRACTS.river_station;
     expect(summary.coinsEarned).toBe(Math.round(base.rewardCoins * SALVAGE_BONUS_MULTIPLIER));

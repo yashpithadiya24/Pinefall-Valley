@@ -12,6 +12,7 @@ export const DRIVE_HUD_HTML = `
   <div class="floating-base-pills" id="basecamp-pills">
     <button class="pill-btn" id="btn-open-contracts" type="button">${ICON_LIST}<span>Contracts</span></button>
     <button class="pill-btn" id="btn-open-garage" type="button">${ICON_WRENCH}<span>Garage</span></button>
+    <button class="pill-btn pill-rebuild" id="btn-open-rebuild" type="button"><span>🏗 Rebuild</span></button>
   </div>
 
   <div class="hud-panel delivery-top-center hidden" id="delivery-bar">
@@ -83,6 +84,7 @@ export const DRIVE_HUD_HTML = `
         <button class="btn choice-btn" id="btn-pause-viewer" type="button"><strong>Map Viewer</strong><span>Inspect the 3D valley</span></button>
         <button class="btn choice-btn" id="btn-reset-save" type="button"><strong>Reset Save</strong><span>Clear Coins, Timber, unlocks &amp; paint</span></button>
       </div>
+      <button class="btn choice-btn" id="btn-engine-audio" type="button"><strong>Engine: Soft</strong><span>Cycle Soft / Low / Off purr</span></button>
       <label class="pause-fps-toggle"><input type="checkbox" id="chk-show-fps" /> Show FPS &amp; Draw Calls</label>
     </div>
   </div>

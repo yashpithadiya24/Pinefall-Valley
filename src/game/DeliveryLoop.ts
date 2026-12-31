@@ -42,6 +42,7 @@ export class DeliveryLoop {
   private cargoTotal = 0;
   private comboBonusCoins = 0;
   private flareBonusCoins = 0;
+  private payoutBonusMult = 1.0;
   private wallet: WalletBalance = { coins: 0, timber: 0 };
   private lastSummary: DeliverySummary | null = null;
 
@@ -78,6 +79,7 @@ export class DeliveryLoop {
     this.addBonusCoins(amount);
   }
   setRunComboBonus(amount: number): void { this.comboBonusCoins = Math.max(0, Math.round(amount)); }
+  setPayoutMultiplier(mult: number): void { this.payoutBonusMult = Math.max(1.0, mult); }
 
   spend(coins: number, timber = 0): boolean {
     const c = Math.max(0, Math.round(coins)); const t = Math.max(0, Math.round(timber));
@@ -122,14 +124,14 @@ export class DeliveryLoop {
     return Math.max(0, DELIVERY_CONTRACTS[this.contractId].rushLimitSec - this.elapsedSec);
   }
 
-  update(dt: number, x: number, z: number, speedMps: number): DeliveryPhase | null {
+  update(dt: number, x: number, z: number, speedMps: number, allowArrival = true): DeliveryPhase | null {
     if (this.phase !== "OUTBOUND" && this.phase !== "RETURN") return null;
     this.elapsedSec += dt;
     const target = this.getTargetOutpost();
     if (!target) return null;
     const dist = Math.hypot(x - target.x, z - target.z);
     this.progressPct = Math.max(0, Math.min(100, Math.round((1 - dist / this.legStartDist) * 100)));
-    if (dist <= ARRIVAL_RADIUS_M && Math.abs(speedMps) <= ARRIVAL_MAX_SPEED_MPS) {
+    if (allowArrival && dist <= ARRIVAL_RADIUS_M && Math.abs(speedMps) <= ARRIVAL_MAX_SPEED_MPS) {
       if (this.phase === "OUTBOUND") {
         this.outboundRatio = this.cargoTotal > 0 ? this.cargoIntact / this.cargoTotal : 1;
         this.phase = "UNLOAD_CHOICE"; this.progressPct = 100; this.emitState(); return "UNLOAD_CHOICE";
@@ -162,7 +164,7 @@ export class DeliveryLoop {
       this.modifier === "fragile" ? (intactPct >= 100 ? CONTRACT_MODIFIERS.fragile.bonusMult : 1.0) :
       this.modifier === "storm" ? CONTRACT_MODIFIERS.storm.bonusMult : 1.0;
 
-    const totalMult = this.greedTier * integrityFactor * salvageMult * modMult;
+    const totalMult = this.greedTier * integrityFactor * salvageMult * modMult * this.payoutBonusMult;
     const coinsEarned = Math.round(contract.rewardCoins * totalMult) + this.comboBonusCoins;
     const timberEarned = Math.round(contract.rewardTimber * totalMult);
 

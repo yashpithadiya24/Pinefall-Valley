@@ -46,21 +46,21 @@ describe("Step 3A-2 — Paint customization, MiniMap projection & 3D cargo drop-
     expect(reloaded.getVehiclePaint("timber_truck")).toBe("classic");
   });
 
-  it("maps valley world coordinates [-160..160] strictly within MiniMap bounds [0..size]", () => {
+  it("maps valley world coordinates [-240..240] strictly within MiniMap bounds [0..size]", () => {
     const center = worldToMiniMap(0, 0, MINIMAP_SIZE_PX);
     expect(center.px).toBeCloseTo(MINIMAP_SIZE_PX / 2, 5);
     expect(center.py).toBeCloseTo(MINIMAP_SIZE_PX / 2, 5);
 
-    const minCorner = worldToMiniMap(-160, -160, MINIMAP_SIZE_PX);
+    const minCorner = worldToMiniMap(-240, -240, MINIMAP_SIZE_PX);
     expect(minCorner).toEqual({ px: 0, py: 0 });
 
-    const maxCorner = worldToMiniMap(160, 160, MINIMAP_SIZE_PX);
+    const maxCorner = worldToMiniMap(240, 240, MINIMAP_SIZE_PX);
     expect(maxCorner).toEqual({ px: MINIMAP_SIZE_PX, py: MINIMAP_SIZE_PX });
 
     // Out-of-bounds positions clamp strictly inside canvas bounds.
     const clampedLo = worldToMiniMap(-999, -450, MINIMAP_SIZE_PX);
     expect(clampedLo).toEqual({ px: 0, py: 0 });
-    const clampedHi = worldToMiniMap(999, 320, MINIMAP_SIZE_PX);
+    const clampedHi = worldToMiniMap(999, 480, MINIMAP_SIZE_PX);
     expect(clampedHi).toEqual({ px: MINIMAP_SIZE_PX, py: MINIMAP_SIZE_PX });
   });
 

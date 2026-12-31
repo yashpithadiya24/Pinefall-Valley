@@ -46,12 +46,14 @@ describe("Step 3A-3 — GPS radar, multi-mode orbit camera & showroom unlock gua
     expect(chase.isShowroom()).toBe(false);
   });
 
-  it("exposes all 4 named outposts and rotates radar coordinates heading-up accurately", () => {
+  it("exposes all 6 named outposts (incl. FIREWATCH & TIMBER MILL) and rotates radar coordinates heading-up accurately", () => {
     expect(OUTPOST_SHORT_LABELS).toEqual({
       basecamp: "BASECAMP",
       river_station: "RIVER STN",
       pine_ridge: "PINE RIDGE",
       summit_camp: "SUMMIT",
+      firewatch_peak: "FIREWATCH",
+      timber_mill: "TIMBER MILL",
     });
 
     // At Basecamp facing -Z (fwd = (0, -1)), ahead (-Z) maps UP (y < cy) and driver's right (+X) maps RIGHT (x > cx).

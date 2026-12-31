@@ -8,6 +8,8 @@ export interface CraneRig {
   id: string;
   x: number;
   z: number;
+  y: number;
+  scale: number;
   turret: THREE.Object3D | null;
   hook: THREE.Object3D | null;
   baseTurretY: number;
@@ -70,12 +72,14 @@ export function buildLiveCrane(
   const boomSrc = children.find((c) => c.name === "crane_boom");
   const hookSrc = children.find((c) => c.name === "crane_hook");
 
+  const sc = p.scale ?? 1.0;
   if (base) {
     const bw = new THREE.Group();
     base.position.set(0, 0, 0);
     bw.add(base);
     bw.position.set(p.x, p.y, p.z);
     bw.rotation.set(0, p.rotY, 0);
+    bw.scale.setScalar(sc);
     staticRaw.add(bw);
   }
 
@@ -83,6 +87,7 @@ export function buildLiveCrane(
   root.name = `live_${p.id}`;
   root.position.set(p.x, p.y, p.z);
   root.rotation.set(0, p.rotY, 0);
+  root.scale.setScalar(sc);
 
   const turretPivot = new THREE.Group();
   turretPivot.position.copy(turretSrc?.position ?? new THREE.Vector3(0, 1.18, 0));
@@ -105,7 +110,7 @@ export function buildLiveCrane(
     turretPivot.add(hookPivot);
   }
   root.add(turretPivot);
-  return { id: p.id, x: p.x, z: p.z, turret: turretPivot, hook: hookPivot, baseTurretY: turretPivot.rotation.y, baseHookY: hookPivot?.position.y ?? 0 };
+  return { id: p.id, x: p.x, z: p.z, y: p.y, scale: sc, turret: turretPivot, hook: hookPivot, baseTurretY: turretPivot.rotation.y, baseHookY: hookPivot?.position.y ?? 0 };
 }
 
 // Which planks mutate per bridge segment (4 live planks per bridge = 8 total across both bridges).
@@ -223,24 +228,12 @@ export function buildLiveWildlife(proto: THREE.Object3D, p: ModelPlacement): Liv
 
   let headPivot: THREE.Object3D | null = null;
   if (headSrc) {
-    headPivot = new THREE.Group();
-    headPivot.position.copy(headSrc.position);
-    headSrc.position.set(0, 0, 0);
-    const hw = new THREE.Group();
-    hw.add(headSrc);
+    headPivot = new THREE.Group(); headPivot.position.copy(headSrc.position); headSrc.position.set(0, 0, 0);
+    const hw = new THREE.Group(); hw.add(headSrc);
     const hBatched = batchStaticWorld(hw, `${p.id}_head`);
     hBatched.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = false; });
-    headPivot.add(hBatched);
-    group.add(headPivot);
+    headPivot.add(hBatched); group.add(headPivot);
   }
   const trotOffset = p.id === "grizzly_bank" ? new THREE.Vector3(-8, 0, -5) : new THREE.Vector3(-9, 0, -4);
-  return {
-    id: p.id as WildlifeId,
-    group,
-    head: headPivot,
-    basePos: new THREE.Vector3(p.x, p.y, p.z),
-    baseYaw: p.rotY,
-    trotOffset,
-    trotProgress: 0,
-  };
+  return { id: p.id as WildlifeId, group, head: headPivot, basePos: new THREE.Vector3(p.x, p.y, p.z), baseYaw: p.rotY, trotOffset, trotProgress: 0 };
 }

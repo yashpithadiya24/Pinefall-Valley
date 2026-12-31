@@ -27,6 +27,7 @@ export class ChaseCamera {
   private readonly _desiredPos = new THREE.Vector3();
   private readonly _desiredLook = new THREE.Vector3();
   private readonly _smoothLook = new THREE.Vector3();
+  private readonly _camVel = new THREE.Vector3();
   private readonly _euler = new THREE.Euler(0, 0, 0, "YXZ");
   private smoothedYaw = Math.PI;
   private mode: CameraMode = "CHASE";
@@ -116,6 +117,7 @@ export class ChaseCamera {
     this.computeGoal(target, cfg);
     this.camera.position.copy(this._desiredPos);
     this._smoothLook.copy(this._desiredLook);
+    this._camVel.set(0, 0, 0);
     this.camera.lookAt(this._smoothLook);
     this.camera.fov = this.mode === "INTERIOR" ? 58 : BASE_FOV;
     this.camera.updateProjectionMatrix();
@@ -145,8 +147,22 @@ export class ChaseCamera {
     }
 
     this.computeGoal(target, cfg);
-    const posRate = !this.showroomMode && this.mode !== "CHASE" ? 1 : 1 - Math.exp(-dt * (this.showroomMode ? 5.2 : 7.0));
-    this.camera.position.lerp(this._desiredPos, posRate);
+    if (!this.showroomMode && this.mode !== "CHASE") {
+      this.camera.position.copy(this._desiredPos);
+      this._camVel.set(0, 0, 0);
+    } else {
+      // Critically-damped spring follow for smooth lag & recovery over jumps and sharp turns
+      const omega = this.showroomMode ? 5.6 : 7.8;
+      const damp = Math.exp(-omega * dt);
+      const dx = this.camera.position.x - this._desiredPos.x;
+      const dy = this.camera.position.y - this._desiredPos.y;
+      const dz = this.camera.position.z - this._desiredPos.z;
+      const tx = (this._camVel.x + omega * dx) * dt;
+      const ty = (this._camVel.y + omega * dy) * dt;
+      const tz = (this._camVel.z + omega * dz) * dt;
+      this._camVel.set((this._camVel.x - omega * tx) * damp, (this._camVel.y - omega * ty) * damp, (this._camVel.z - omega * tz) * damp);
+      this.camera.position.set(this._desiredPos.x + (dx + tx) * damp, this._desiredPos.y + (dy + ty) * damp, this._desiredPos.z + (dz + tz) * damp);
+    }
     if (this.mode === "CHASE" || this.showroomMode) {
       const minPosY = this.groundSampler(this.camera.position.x, this.camera.position.z) + MIN_TERRAIN_CLEARANCE;
       if (this.camera.position.y < minPosY) this.camera.position.y = minPosY;

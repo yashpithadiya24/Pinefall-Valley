@@ -1,0 +1,57 @@
+# Pinefall Valley — Fun Pass 2A.6: Roof Off-Road Chrome Lightbar Accessory
+# Sculta axes (Z-up, meters): Front lamps face -Y (glTF +Z), grounded at Z=0
+# Target envelope: ~1.20 m wide x ~0.22 m deep x ~0.22 m tall
+
+def mat_chrome(m) = m | mat("lightbar_chrome", color=(0.86, 0.88, 0.90), metallic=0.92, roughness=0.16)
+def mat_black(m)  = m | mat("lightbar_mount",  color=(0.14, 0.15, 0.17), metallic=0.35, roughness=0.52)
+def mat_lens(m)   = m | mat("offroad_lens",    color=(1.00, 0.96, 0.84), metallic=0.04, roughness=0.10, emissive=(0.95, 0.86, 0.56))
+
+# --- 1. Matte-Black Roof Mounting Feet & L-Brackets (flush at Z = 0.0) ---
+_feet = [
+  box(0.08, 0.18, 0.022, z0=0.0) | bevel(top_rim, 0.004, segs=1) | move(sx * 0.55, 0.02, 0)
+  for sx in [-1, 1]
+]
+_uprights = [
+  box(0.045, 0.08, 0.095, z0=0.015) | move(sx * 0.565, 0.02, 0)
+  for sx in [-1, 1]
+]
+_bezels = [
+  pipe(0.086, 0.068, 0.06, segs=16) | rot(90, 0, 0) | move(x, -0.078, 0.134)
+  for x in [-0.41, -0.14, 0.14, 0.41]
+]
+_stems = [
+  cyl(0.018, 0.045, segs=8, z0=0.06) | move(x, -0.01, 0)
+  for x in [-0.41, -0.14, 0.14, 0.41]
+]
+mounts = union(_feet + _uprights + _bezels + _stems)
+  | mat_black()
+  | smooth(35)
+  | intent("seated")
+  | group("roof_lightbar")
+
+# --- 2. Polished Chrome Crossbar & 4 Round Spotlight Housings ---
+_bar = cyl(0.026, 1.20, segs=12, axis="x") | move(0, 0.02, 0.06)
+_pods = [
+  revolve([(0.0, 0.0), (0.048, 0.0), (0.082, 0.036), (0.086, 0.125), (0.068, 0.125)], segs=16)
+    | rot(90, 0, 0)
+    | move(x, 0.065, 0.134)
+  for x in [-0.41, -0.14, 0.14, 0.41]
+]
+chrome_body = union([_bar] + _pods)
+  | mat_chrome()
+  | smooth(45)
+  | intent("seated")
+  | group("roof_lightbar")
+
+# --- 3. Four Warm-White Emissive Off-Road Spotlight Lenses ---
+_lenses = [
+  cyl(0.068, 0.028, segs=16, axis="y") | move(x, -0.082, 0.134)
+  for x in [-0.41, -0.14, 0.14, 0.41]
+]
+lamp_lenses = union(_lenses)
+  | mat_lens()
+  | smooth(45)
+  | intent("seated")
+  | group("roof_lightbar")
+
+assert grounded(mounts, z=0.0, tol=0.001), "Lightbar mounting feet must sit flush at Z=0"

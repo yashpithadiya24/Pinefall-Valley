@@ -36,8 +36,8 @@ export const GREED_TIERS: Record<GreedTier, { label: string; mult: number; swayM
 export interface DeliveryContract {
   id: ContractId;
   label: string;
-  lengthLabel: "Short" | "Medium" | "Long";
-  difficulty: "Beginner" | "Intermediate" | "Challenging";
+  lengthLabel: "Short" | "Medium" | "Long" | "Epic";
+  difficulty: "Beginner" | "Intermediate" | "Challenging" | "Extreme";
   routesSummary: string;
   riskTag: string;
   safeTag: string;
@@ -51,7 +51,9 @@ export interface DeliveryContract {
 export const CONTRACT_ORDER: readonly ContractId[] = [
   "river_station",
   "pine_ridge",
+  "timber_mill",
   "summit_camp",
+  "firewatch_peak",
 ];
 
 export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
@@ -96,6 +98,34 @@ export const DELIVERY_CONTRACTS: Record<ContractId, DeliveryContract> = {
     estimatedDistM: 375,
     rushLimitSec: 210,
     routeIds: ["leg3_safe", "leg3_risky"],
+  },
+  timber_mill: {
+    id: "timber_mill",
+    label: "Timber Mill",
+    lengthLabel: "Medium",
+    difficulty: "Intermediate",
+    routesSummary: "Canyon Jump vs. East Meadow Bypass",
+    riskTag: "Canyon Jump",
+    safeTag: "East Bypass",
+    rewardCoins: 300,
+    rewardTimber: 45,
+    estimatedDistM: 215,
+    rushLimitSec: 175,
+    routeIds: ["leg5_safe", "leg5_risky"],
+  },
+  firewatch_peak: {
+    id: "firewatch_peak",
+    label: "Firewatch Peak",
+    lengthLabel: "Epic",
+    difficulty: "Extreme",
+    routesSummary: "Peak Hairpins vs. North Ridge Ascent",
+    riskTag: "North Ridge",
+    safeTag: "Peak Hairpins",
+    rewardCoins: 600,
+    rewardTimber: 80,
+    estimatedDistM: 560,
+    rushLimitSec: 260,
+    routeIds: ["leg4_safe", "leg4_risky"],
   },
 };
 

@@ -10,6 +10,7 @@ export class EngineAudio {
   private engineGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private riverGain: GainNode | null = null;
+  private externalAmbience = false;
   private muted = false;
   private paused = false;
   private unlocked = false;
@@ -99,6 +100,7 @@ export class EngineAudio {
     }
   }
 
+  setExternalAmbience(enabled: boolean): void { this.externalAmbience = enabled; }
   setMuted(muted: boolean): void {
     this.muted = muted;
     this.syncMaster();
@@ -143,10 +145,10 @@ export class EngineAudio {
     this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
     this.engineGain.gain.setTargetAtTime(gain, now, 0.08);
 
-    if (this.windGain) this.windGain.gain.setTargetAtTime(0.032 + speedFactor * 0.03, now, 0.2);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(this.externalAmbience ? 0 : 0.032 + speedFactor * 0.03, now, 0.2);
     if (this.riverGain) {
       const riverMix = Math.max(0, 1 - riverDistM / 46);
-      this.riverGain.gain.setTargetAtTime(riverMix * riverMix * 0.085, now, 0.2);
+      this.riverGain.gain.setTargetAtTime(this.externalAmbience ? 0 : riverMix * riverMix * 0.085, now, 0.2);
     }
   }
 
