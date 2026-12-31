@@ -1,0 +1,124 @@
+# Pinefall Mountain Trail — Player Vehicle 2: Mountain Jeep (Himalayan 4x4 Utility)
+# Sculta axes (Z-up, meters): Front = -Y (glTF +Z), Left = +X, Up = +Z (glTF +Y)
+# Target: ~1.80 m wide x ~3.90 m long x ~1.98 m tall, Y_min = 0.0
+
+wb_f = -1.24
+wb_r =  1.10
+r_w  =  0.40
+w_w  =  0.24
+x_w  =  0.76
+bed_z = 0.78
+
+def mat_olive(m)     = m | mat("jeep_olive",    color=(0.30, 0.42, 0.28), metallic=0.08, roughness=0.48)
+def mat_canvas(m)    = m | mat("jeep_canvas",   color=(0.76, 0.68, 0.50), metallic=0.0,  roughness=0.88)
+def mat_charcoal(m)  = m | mat("jeep_charcoal", color=(0.16, 0.17, 0.19), metallic=0.28, roughness=0.58)
+def mat_steel(m)     = m | mat("jeep_steel",    color=(0.66, 0.69, 0.72), metallic=0.82, roughness=0.32)
+def mat_rubber(m)    = m | mat("tire_rubber",   color=(0.13, 0.13, 0.14), metallic=0.0,  roughness=0.88)
+def mat_rim(m)       = m | mat("wheel_rim",     color=(0.74, 0.75, 0.72), metallic=0.72, roughness=0.32)
+def mat_glass(m)     = m | mat("window_glass",  color=(0.20, 0.34, 0.44), metallic=0.18, roughness=0.10)
+def mat_red(m)       = m | mat("tow_red",       color=(0.86, 0.18, 0.14), metallic=0.18, roughness=0.42)
+def mat_headlight(m) = m | mat("headlight",     color=(1.00, 0.95, 0.80), metallic=0.04, roughness=0.12, emissive=(0.68, 0.58, 0.30))
+def mat_amber(m)     = m | mat("amber_light",   color=(0.96, 0.56, 0.10), metallic=0.04, roughness=0.22, emissive=(0.35, 0.16, 0.02))
+def mat_tail(m)      = m | mat("tail_light",    color=(0.86, 0.16, 0.14), metallic=0.04, roughness=0.22, emissive=(0.32, 0.03, 0.03))
+
+def _lug_r(i, rb, ro) = ro if (i % 4 == 1 or i % 4 == 2) else rb
+def _lug_f(i) = 0.0 if i % 4 == 0 else (0.10 if i % 4 == 1 else (0.48 if i % 4 == 2 else 0.58))
+def _lug_a(i, n) = 2 * pi * ((i // 4) + _lug_f(i)) / n
+def tread_ring(n, rb, ro) = [(_lug_r(i, rb, ro) * cos(_lug_a(i, n)), _lug_r(i, rb, ro) * sin(_lug_a(i, n))) for i in range(n * 4)]
+
+def make_wheel(side_sign) = (
+  extrude2d(tread_ring(10, 0.370, r_w), -0.102, 0.102, holes=[circle2d(0.225, segs=12)])
+    | mat_rubber() | smooth(45)
+    | add(pipe(0.375, 0.200, w_w, segs=12) | mat_rubber() | smooth(45))
+    | add(pipe(0.220, 0.175, 0.204, segs=12) | move(0, 0, 0.012 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.205, 0.068, segs=12) | move(0, 0, -0.026 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.075, 0.090, segs=8) | move(0, 0, 0.028 * side_sign) | mat_charcoal() | smooth(36))
+    | add([cyl(0.016, 0.040, segs=6) | move(0.130 * cos(2 * pi * i / 5), 0.130 * sin(2 * pi * i / 5), 0.018 * side_sign) | mat_steel() for i in range(5)])
+    | rot(0, 90, 0)
+)
+
+wheel_fl = make_wheel( 1) | move( x_w, wb_f, r_w) | pivot("center") | group("mountain_jeep")
+wheel_fr = make_wheel(-1) | move(-x_w, wb_f, r_w) | pivot("center") | group("mountain_jeep")
+wheel_rl = make_wheel( 1) | move( x_w, wb_r, r_w) | pivot("center") | group("mountain_jeep")
+wheel_rr = make_wheel(-1) | move(-x_w, wb_r, r_w) | pivot("center") | group("mountain_jeep")
+
+# Cosmetic rear tailgate spare tire (NO wheel_ prefix!)
+spare_tire = make_wheel(1) | scale(0.84, 0.84, 0.84) | rot(0, 0, 90) | move(0, 1.84, 1.04) | pivot("center") | group("mountain_jeep")
+
+# --- Chassis, Axles & Leaf Packs ---
+_rails = [box(0.12, 3.52, 0.16) | move(sx * 0.40, 0.0, 0.54) for sx in [-1, 1]]
+_axles = [cyl(0.052, 1.38, segs=8, axis="x") | move(0, y, r_w) for y in [wb_f, wb_r]]
+_diffs = [sphere(0.095, segs=8, rings=6) | move(0.08 if y < 0 else 0.0, y, r_w) for y in [wb_f, wb_r]]
+_cross = [box(0.92, 0.16, 0.12) | move(0, y, 0.52) for y in [wb_f, 0.0, wb_r]]
+_skid  = box(0.82, 0.48, 0.05) | rot(-26, 0, 0) | move(0, -1.68, 0.48)
+chassis = union(_rails + _axles + _diffs + _cross + [_skid])
+  | mat_charcoal() | smooth(32) | intent("seated") | group("mountain_jeep")
+
+# --- Classic Boxy 4x4 Body & Rear Cargo Tub ---
+_hood = box(1.24, 1.06, 0.52, z0=0.68) | bevel(top_rim, 0.04, segs=2) | move(0, -1.24, 0)
+_cowl = box(1.56, 0.92, 0.56, z0=0.62) | bevel(all, 0.03, segs=1) | move(0, -0.30, 0)
+_tub_outer = box(1.56, 1.62, 0.56, z0=0.62) | bevel(all, 0.03, segs=1) | move(0, 0.92, 0)
+_tub_cut   = box(1.28, 1.44, 0.48, z0=bed_z) | move(0, 0.92, 0)
+_well_rl   = cyl(0.47, 0.24, segs=16, axis="x") | move( 0.78, wb_r, r_w)
+_well_rr   = cyl(0.47, 0.24, segs=16, axis="x") | move(-0.78, wb_r, r_w)
+_fend_fl   = box(0.28, 0.92, 0.09) | bevel(all, 0.02, segs=1) | move( 0.74, wb_f, 1.00)
+_fend_fr   = box(0.28, 0.92, 0.09) | bevel(all, 0.02, segs=1) | move(-0.74, wb_f, 1.00)
+_ws_frame  = box(1.52, 0.12, 0.62) | rot(-12, 0, 0) | move(0, -0.68, 1.49)
+_ws_hole   = box(1.28, 0.28, 0.42) | rot(-12, 0, 0) | move(0, -0.68, 1.50)
+_grille_bg = box(1.20, 0.10, 0.48) | bevel(all, 0.02, segs=1) | move(0, -1.75, 0.92)
+_g_slots   = [box(0.065, 0.18, 0.30) | move(-0.36 + i * 0.12, -1.75, 0.91) for i in range(7)]
+
+body_olive = _hood
+  | add(union([_cowl, _tub_outer, _fend_fl, _fend_fr, _ws_frame, _grille_bg]))
+  | cut(_tub_cut) | cut(_well_rl) | cut(_well_rr) | cut(_ws_hole)
+  | cut(union(_g_slots))
+  | mat_olive() | smooth(34) | intent("seated") | group("mountain_jeep")
+
+windshield = box(1.26, 0.05, 0.40) | rot(-12, 0, 0) | move(0, -0.68, 1.50)
+  | mat_glass() | smooth(30) | intent("seated") | group("mountain_jeep")
+
+# --- Rolled Canvas Half-Canopy Over Front Cab ---
+_canopy_top = box(1.54, 1.04, 0.16, z0=1.74) | bevel(all, 0.06, segs=2) | move(0, -0.18, 0)
+_canopy_l   = box(0.09, 0.88, 0.42) | move( 0.72, -0.14, 1.56)
+_canopy_r   = box(0.09, 0.88, 0.42) | move(-0.72, -0.14, 1.56)
+_roll_flap  = cyl(0.11, 1.54, segs=12, axis="x") | move(0, 0.34, 1.74)
+canvas_top = union([_canopy_top, _canopy_l, _canopy_r, _roll_flap])
+  | mat_canvas() | smooth(42) | intent("seated") | group("mountain_jeep")
+
+# --- Steel Winch Bumper, Roll Hoops, Flare Trim & Mirrors ---
+_bumper_f = box(1.78, 0.22, 0.18) | bevel(all, 0.025, segs=1) | move(0, -1.84, 0.62)
+_winch_box = box(0.46, 0.22, 0.18) | bevel(all, 0.02, segs=1) | move(0, -1.82, 0.78)
+_winch_drum = cyl(0.075, 0.28, segs=12, axis="x") | move(0, -1.84, 0.78)
+_bull_bar = tube([(0.48, -1.88, 0.68), (0.42, -1.91, 1.08), (-0.42, -1.91, 1.08), (-0.48, -1.88, 0.68)], r=0.032, segs=6)
+_bumper_r = box(1.72, 0.16, 0.16) | bevel(all, 0.02, segs=1) | move(0, 1.72, 0.60)
+_steps    = [box(0.18, 1.04, 0.05) | move(sx * 0.80, -0.10, 0.50) for sx in [-1, 1]]
+_hoop_r   = tube([(0.68, 1.56, 1.16), (0.66, 1.56, 1.66), (-0.66, 1.56, 1.66), (-0.68, 1.56, 1.16)], r=0.028, segs=6)
+_hoop_b   = tube([(0.68, 0.30, 1.16), (0.66, 0.30, 1.74), (-0.66, 0.30, 1.74), (-0.68, 0.30, 1.16)], r=0.028, segs=6)
+_mir_arms = [box(0.14, 0.03, 0.03) | move(sx * 0.79, -0.68, 1.38) for sx in [-1, 1]]
+_mir_hds  = [box(0.09, 0.07, 0.16) | bevel(all, 0.014, segs=1) | move(sx * 0.855, -0.68, 1.40) for sx in [-1, 1]]
+_flares_r = [pipe(0.49, 0.43, 0.10, segs=18) | intersect(box(0.58, 1.06, 0.18) | move(-0.29, 0, 0)) | rot(0, 90, 0) | move(sx * 0.80, wb_r, r_w) for sx in [-1, 1]]
+
+dark_hardware = union([_bumper_f, _winch_box, _winch_drum, _bull_bar, _bumper_r, _hoop_r, _hoop_b] + _steps + _mir_arms + _mir_hds + _flares_r)
+  | mat_charcoal() | smooth(32) | intent("seated") | group("mountain_jeep")
+
+# Red front tow shackles & bed liner floor
+_tow = [box(0.06, 0.09, 0.11) | move(sx * 0.56, -1.94, 0.58) for sx in [-1, 1]]
+tow_shackles = union(_tow) | mat_red() | flat() | intent("seated") | group("mountain_jeep")
+
+bed_liner = box(1.26, 1.42, 0.03, z0=bed_z - 0.015) | move(0, 0.92, 0)
+  | mat_charcoal() | flat() | intent("seated") | group("mountain_jeep")
+
+# --- Lights ---
+_hl_bez = [cyl(0.115, 0.05, segs=12, axis="y") | move(sx * 0.46, -1.78, 0.94) for sx in [-1, 1]]
+headlight_bezels = union(_hl_bez) | mat_steel() | smooth(36) | intent("seated") | group("mountain_jeep")
+_hl = [cyl(0.092, 0.05, segs=12, axis="y") | move(sx * 0.46, -1.80, 0.94) for sx in [-1, 1]]
+headlights = union(_hl) | mat_headlight() | smooth(36) | intent("seated") | group("mountain_jeep")
+_ts = [cyl(0.048, 0.045, segs=10, axis="y") | move(sx * 0.56, -1.78, 0.77) for sx in [-1, 1]]
+amber_lights = union(_ts) | mat_amber() | smooth(30) | intent("seated") | group("mountain_jeep")
+_tl = [box(0.14, 0.05, 0.12) | move(sx * 0.62, 1.75, 0.88) for sx in [-1, 1]]
+taillights = union(_tl) | mat_tail() | smooth(30) | intent("seated") | group("mountain_jeep")
+
+assert grounded(wheel_fl, z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr, z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl, z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr, z=0.0, tol=0.002), "wheel_rr must touch z=0"

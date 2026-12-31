@@ -1,0 +1,63 @@
+# Pinefall Mountain Trail — Signature Architecture 2: Guoliang Rock Window Gallery Tunnel
+# Sculta axes (Z-up, meters): Road runs along Y, inner mountain +X, outer abyss windows on -X, Y_min = 0.0
+# Clear tunnel bore: width ~5.3 m (x in [-2.65, +2.65]), headroom >= 4.45 m
+
+def mat_rock(m)      = m | mat("gallery_rock",    color=(0.46, 0.43, 0.39), metallic=0.0, roughness=0.92)
+def mat_slate(m)     = m | mat("gallery_slate",   color=(0.33, 0.32, 0.31), metallic=0.0, roughness=0.90)
+def mat_trim(m)      = m | mat("gallery_trim",    color=(0.60, 0.50, 0.38), metallic=0.0, roughness=0.88)
+def mat_iron(m)      = m | mat("lantern_iron",    color=(0.18, 0.19, 0.21), metallic=0.72, roughness=0.45)
+def mat_glow(m)      = m | mat("lantern_glow",    color=(1.00, 0.84, 0.46), metallic=0.02, roughness=0.16, emissive=(0.95, 0.62, 0.16))
+
+# Solid stone cliff block around arched tunnel bore (14.0 m long along Y, 8.2 m wide, 6.4 m tall)
+_outer_block = box(8.20, 14.0, 6.40, z0=0.0) | move(0.10, 0.0, 0.0)
+
+# Tunnel bore cutout (flat roadway floor z0=-0.20, arched ceiling reaching Z = 4.60 m)
+_bore_rect = box(5.20, 15.0, 3.60, z0=-0.20)
+_bore_arch = cyl(2.60, 15.0, segs=18, axis="y") | scale(1.0, 1.0, 0.52) | move(0, 0, 3.30)
+
+# 3 dramatic Guoliang open arched rock windows cutting straight through the -X abyss wall!
+def make_window(y_pos) = (
+  box(4.20, 2.85, 2.15, z0=1.05) | move(-3.40, y_pos, 0)
+    | add(cyl(1.42, 4.20, segs=12, axis="x") | scale(1.0, 1.0, 0.62) | move(-3.40, y_pos, 3.10))
+)
+
+_win1 = make_window(-4.15)
+_win2 = make_window( 0.00)
+_win3 = make_window( 4.15)
+
+_gallery_shell = _outer_block
+  | cut(_bore_rect) | cut(_bore_arch)
+  | cut(_win1) | cut(_win2) | cut(_win3)
+
+# Rugged chiselled brow stones along portal tops and stepped roof slab
+_brow_f = box(8.3, 0.85, 0.90) | move(0.1, -6.70, 6.20)
+_brow_b = box(8.3, 0.85, 0.90) | move(0.1,  6.70, 6.20)
+_cap    = box(7.8, 12.6, 0.55) | move(0.3,  0.00, 6.50)
+gallery_rock = _gallery_shell | add(union([_brow_f, _brow_b, _cap]))
+  | mat_rock() | flat() | intent("seated") | group("rock_gallery_tunnel")
+
+# Darker slate lower dado & outer rock parapet sill lip along windows
+_sill = box(1.62, 14.0, 0.32, z0=0.88) | bevel(top_rim, 0.06, segs=1) | move(-3.26, 0.0, 0)
+_pier_caps = [box(1.66, 1.30, 0.44) | move(-3.24, y, 4.42) for y in [-6.25, -2.08, 2.08, 6.25]]
+gallery_slate = union([_sill] + _pier_caps)
+  | mat_slate() | flat() | intent("seated") | group("rock_gallery_tunnel")
+
+# Warm ochre stone portal keystone accents
+_portal_l = [box(0.50, 0.50, 0.50) | move(0.0, y, 4.72) for y in [-6.95, 6.95]]
+portal_stones = union(_portal_l)
+  | mat_trim() | flat() | intent("seated") | group("rock_gallery_tunnel")
+
+# 2 warm hanging iron tunnel lanterns mounted just below the arched vault center
+def make_lantern_mount(y_pos) = (
+  cyl(0.032, 0.55, segs=6) | move(0, y_pos, 4.38)
+    | add(cyl(0.24, 0.08, segs=8) | move(0, y_pos, 4.10))
+    | add(cyl(0.16, 0.06, segs=8) | move(0, y_pos, 3.74))
+)
+lantern_iron = union([make_lantern_mount(-2.05), make_lantern_mount(2.05)])
+  | mat_iron() | smooth(30) | intent("seated") | group("rock_gallery_tunnel")
+
+_glows = [cyl(0.13, 0.30, segs=10) | move(0, y, 3.92) for y in [-2.05, 2.05]]
+lantern_glow = union(_glows)
+  | mat_glow() | smooth(32) | intent("seated") | group("rock_gallery_tunnel")
+
+assert grounded(gallery_rock, z=0.0, tol=0.002), "rock_gallery_tunnel must sit flush at z=0"

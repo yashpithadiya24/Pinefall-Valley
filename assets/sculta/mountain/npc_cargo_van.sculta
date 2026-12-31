@@ -1,0 +1,87 @@
+# Pinefall Mountain Trail — NPC Traffic 2: Compact Mountain Supply Van
+# Sculta axes (Z-up, meters): Front = -Y (glTF +Z), Left = +X, Up = +Z (glTF +Y)
+# Target: ~1.75 m wide x ~4.00 m long x ~2.10 m tall, Y_min = 0.0
+
+wb_f = -1.32
+wb_r =  1.18
+r_w  =  0.36
+x_w  =  0.74
+
+def mat_coral(m)     = m | mat("van_coral",     color=(0.82, 0.30, 0.22), metallic=0.08, roughness=0.40)
+def mat_ivory(m)     = m | mat("van_ivory",     color=(0.94, 0.91, 0.84), metallic=0.04, roughness=0.44)
+def mat_tarp(m)      = m | mat("van_tarp",      color=(0.44, 0.48, 0.34), metallic=0.0,  roughness=0.88)
+def mat_charcoal(m)  = m | mat("van_charcoal",  color=(0.17, 0.18, 0.20), metallic=0.26, roughness=0.60)
+def mat_rubber(m)    = m | mat("tire_rubber",   color=(0.13, 0.13, 0.14), metallic=0.0,  roughness=0.88)
+def mat_rim(m)       = m | mat("wheel_rim",     color=(0.78, 0.80, 0.82), metallic=0.72, roughness=0.30)
+def mat_glass(m)     = m | mat("window_glass",  color=(0.20, 0.33, 0.45), metallic=0.18, roughness=0.10)
+def mat_headlight(m) = m | mat("headlight_on",  color=(1.00, 0.96, 0.82), metallic=0.02, roughness=0.10, emissive=(1.00, 0.88, 0.52))
+def mat_amber(m)     = m | mat("amber_marker",  color=(0.98, 0.58, 0.10), metallic=0.02, roughness=0.20, emissive=(0.55, 0.28, 0.04))
+def mat_tail(m)      = m | mat("tail_light",    color=(0.88, 0.16, 0.14), metallic=0.02, roughness=0.20, emissive=(0.42, 0.04, 0.04))
+
+def make_wheel(side_sign) = (
+  pipe(r_w, 0.195, 0.200, segs=12) | mat_rubber() | smooth(45)
+    | add(pipe(0.196, 0.155, 0.175, segs=12) | move(0, 0, 0.010 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.182, 0.060, segs=12) | move(0, 0, -0.020 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.068, 0.078, segs=8) | move(0, 0, 0.024 * side_sign) | mat_charcoal() | smooth(36))
+    | rot(0, 90, 0)
+)
+
+wheel_fl = make_wheel( 1) | move( x_w, wb_f, r_w) | pivot("center") | group("npc_cargo_van")
+wheel_fr = make_wheel(-1) | move(-x_w, wb_f, r_w) | pivot("center") | group("npc_cargo_van")
+wheel_rl = make_wheel( 1) | move( x_w, wb_r, r_w) | pivot("center") | group("npc_cargo_van")
+wheel_rr = make_wheel(-1) | move(-x_w, wb_r, r_w) | pivot("center") | group("npc_cargo_van")
+
+# --- Chassis & Bumpers ---
+_under   = box(1.38, 3.68, 0.16, z0=0.44) | move(0, 0.0, 0)
+_axles   = [cyl(0.048, 1.32, segs=8, axis="x") | move(0, y, r_w) for y in [wb_f, wb_r]]
+_bump_f  = box(1.72, 0.20, 0.18) | bevel(all, 0.025, segs=1) | move(0, -1.94, 0.54)
+_bump_r  = box(1.72, 0.18, 0.18) | bevel(all, 0.025, segs=1) | move(0,  1.94, 0.54)
+_grille  = box(0.92, 0.06, 0.26) | move(0, -1.97, 0.80)
+_mir_arm = [box(0.12, 0.03, 0.03) | move(sx * 0.82, -1.16, 1.36) for sx in [-1, 1]]
+_mir_hd  = [box(0.06, 0.07, 0.22) | bevel(all, 0.012, segs=1) | move(sx * 0.845, -1.16, 1.36) for sx in [-1, 1]]
+chassis = union([_under, _bump_f, _bump_r, _grille] + _axles + _mir_arm + _mir_hd)
+  | mat_charcoal() | smooth(32) | intent("seated") | group("npc_cargo_van")
+
+# --- Lower Coral Body & Ivory Cab Greenhouse ---
+_well_f = cyl(0.43, 1.98, segs=16, axis="x") | move(0, wb_f, r_w)
+_well_r = cyl(0.43, 1.98, segs=16, axis="x") | move(0, wb_r, r_w)
+_lower_raw = extrude2d(fillet2d([
+  (-1.96, 0.52, 0.05), (-1.94, 1.06, 0.08), (-1.20, 1.14, 0.06), (1.96, 1.14, 0.05), (1.96, 0.52, 0.04)
+], segs=2), -0.80, 0.80, plane="yz")
+van_lower = _lower_raw | cut(_well_f) | cut(_well_r)
+  | mat_coral() | smooth(36) | intent("seated") | group("npc_cargo_van")
+
+_cab_raw = box(1.56, 1.24, 0.84, z0=1.08) | bevel(all, 0.07, segs=2) | move(0, -0.78, 0)
+_ws_cut  = box(1.30, 0.28, 0.48) | rot(-20, 0, 0) | move(0, -1.32, 1.48)
+_sw_cut  = box(1.70, 0.72, 0.46) | move(0, -0.76, 1.48)
+cab_ivory = _cab_raw | cut(_ws_cut) | cut(_sw_cut)
+  | mat_ivory() | smooth(36) | intent("seated") | group("npc_cargo_van")
+
+_ws_gl = box(1.28, 0.06, 0.46) | rot(-20, 0, 0) | move(0, -1.27, 1.48)
+_sw_gl = [box(0.05, 0.70, 0.44) | move(sx * 0.73, -0.76, 1.48) for sx in [-1, 1]]
+windows = union([_ws_gl] + _sw_gl) | mat_glass() | smooth(30) | intent("seated") | group("npc_cargo_van")
+
+# --- Arched Tarped Rear Cargo Canopy (Apex Z = 2.10 m) ---
+_tarp_prof = fillet2d([
+  (-0.76, 1.10, 0.03), (-0.78, 1.88, 0.16), (-0.52, 2.10, 0.18),
+  ( 0.52, 2.10, 0.18), ( 0.78, 1.88, 0.16), ( 0.76, 1.10, 0.03)
+], segs=3)
+_tarp_main = extrude2d(_tarp_prof, -0.14, 1.94, plane="xz")
+_ribs = [box(1.58, 0.09, 0.08) | move(0, y, 1.98) for y in [0.16, 0.88, 1.62]]
+tarp_canopy = _tarp_main | add(union(_ribs))
+  | mat_tarp() | smooth(42) | intent("seated") | group("npc_cargo_van")
+
+# --- Bright Twin Headlights, Amber Signals & Taillights ---
+_hl = [box(0.24, 0.06, 0.16) | bevel(all, 0.02, segs=1) | move(sx * 0.56, -1.96, 0.86) for sx in [-1, 1]]
+headlights = union(_hl) | mat_headlight() | smooth(36) | intent("seated") | group("npc_cargo_van")
+
+_ts = [box(0.16, 0.05, 0.07) | move(sx * 0.56, -1.96, 0.70) for sx in [-1, 1]]
+amber_lights = union(_ts) | mat_amber() | smooth(30) | intent("seated") | group("npc_cargo_van")
+
+_tl = [box(0.14, 0.05, 0.22) | move(sx * 0.68, 1.96, 0.84) for sx in [-1, 1]]
+taillights = union(_tl) | mat_tail() | smooth(30) | intent("seated") | group("npc_cargo_van")
+
+assert grounded(wheel_fl, z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr, z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl, z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr, z=0.0, tol=0.002), "wheel_rr must touch z=0"

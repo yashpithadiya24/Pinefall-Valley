@@ -3,9 +3,9 @@ import "./viewer/viewer.css";
 import "./game/drive.css";
 import "./game/delivery.css";
 import { EventBus, type AppMode } from "./core/EventBus.ts";
-import { DriveApp } from "./game/DriveApp.ts";
 import { LoadingOverlay } from "./game/LoadingOverlay.ts";
 import { ValleySceneLoader } from "./viewer/ValleySceneLoader.ts";
+import { MountainApp } from "./world/MountainApp.ts";
 
 const canvas = document.getElementById("viewer-canvas") as HTMLCanvasElement | null;
 const hudRoot = document.getElementById("hud-root");
@@ -55,14 +55,24 @@ async function mountMode(mode: AppMode): Promise<void> {
     });
   } else {
     splash = new LoadingOverlay(document.body);
-    activeApp = new DriveApp(hudRoot!, {
-      renderer,
-      loader,
-      bus,
-      onLoadProgress: (pct, msg) => splash?.setProgress(pct, msg),
-      onLoadReady: () => dismissSplash(),
-      onLoadError: (msg) => splash?.setError(msg),
-    });
+    const valleyFlag = new URLSearchParams(window.location.search).get("mode") === "valley";
+    if (valleyFlag) {
+      const { DriveApp } = await import("./game/DriveApp.ts");
+      if (seq !== mountSeq) return;
+      activeApp = new DriveApp(hudRoot!, {
+        renderer, loader, bus,
+        onLoadProgress: (pct, msg) => splash?.setProgress(pct, msg),
+        onLoadReady: () => dismissSplash(),
+        onLoadError: (msg) => splash?.setError(msg),
+      });
+    } else {
+      activeApp = new MountainApp(hudRoot!, {
+        renderer, loader, bus,
+        onLoadProgress: (pct, msg) => splash?.setProgress(pct, msg),
+        onLoadReady: () => dismissSplash(),
+        onLoadError: (msg) => splash?.setError(msg),
+      });
+    }
   }
 }
 

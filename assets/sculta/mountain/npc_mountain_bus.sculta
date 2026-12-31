@@ -1,0 +1,100 @@
+# Pinefall Mountain Trail — NPC Traffic 1: Hill-Station Coach Bus
+# Sculta axes (Z-up, meters): Front = -Y (glTF +Z), Left = +X, Up = +Z (glTF +Y)
+# Target: ~2.00 m wide x ~5.60 m long x ~2.76 m tall, Y_min = 0.0
+
+wb_f = -1.78
+wb_r =  1.64
+r_w  =  0.42
+x_w  =  0.82
+
+def mat_teal(m)      = m | mat("bus_teal",      color=(0.12, 0.48, 0.54), metallic=0.08, roughness=0.40)
+def mat_amber_b(m)   = m | mat("bus_amber",     color=(0.94, 0.60, 0.12), metallic=0.08, roughness=0.42)
+def mat_cream(m)     = m | mat("bus_cream",     color=(0.95, 0.92, 0.84), metallic=0.04, roughness=0.44)
+def mat_charcoal(m)  = m | mat("bus_charcoal",  color=(0.16, 0.17, 0.19), metallic=0.26, roughness=0.60)
+def mat_rubber(m)    = m | mat("tire_rubber",   color=(0.13, 0.13, 0.14), metallic=0.0,  roughness=0.88)
+def mat_rim(m)       = m | mat("wheel_rim",     color=(0.78, 0.80, 0.82), metallic=0.72, roughness=0.30)
+def mat_steel(m)     = m | mat("bus_steel",     color=(0.66, 0.69, 0.72), metallic=0.80, roughness=0.32)
+def mat_glass(m)     = m | mat("window_glass",  color=(0.18, 0.30, 0.42), metallic=0.20, roughness=0.10)
+def mat_bag_a(m)     = m | mat("luggage_rust",  color=(0.66, 0.28, 0.20), metallic=0.0,  roughness=0.82)
+def mat_bag_b(m)     = m | mat("luggage_olive", color=(0.38, 0.46, 0.28), metallic=0.0,  roughness=0.84)
+def mat_headlight(m) = m | mat("headlight_on",  color=(1.00, 0.96, 0.82), metallic=0.02, roughness=0.10, emissive=(1.00, 0.88, 0.52))
+def mat_marker(m)    = m | mat("amber_marker",  color=(0.98, 0.58, 0.10), metallic=0.02, roughness=0.20, emissive=(0.60, 0.30, 0.04))
+def mat_tail(m)      = m | mat("tail_light",    color=(0.88, 0.16, 0.14), metallic=0.02, roughness=0.20, emissive=(0.45, 0.05, 0.04))
+
+def make_wheel(side_sign) = (
+  pipe(r_w, 0.220, 0.230, segs=14) | mat_rubber() | smooth(45)
+    | add(pipe(0.222, 0.175, 0.200, segs=14) | move(0, 0, 0.010 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.208, 0.068, segs=12) | move(0, 0, -0.022 * side_sign) | mat_rim() | smooth(45))
+    | add(cyl(0.082, 0.092, segs=8) | move(0, 0, 0.026 * side_sign) | mat_charcoal() | smooth(36))
+    | rot(0, 90, 0)
+)
+
+wheel_fl = make_wheel( 1) | move( x_w, wb_f, r_w) | pivot("center") | group("npc_mountain_bus")
+wheel_fr = make_wheel(-1) | move(-x_w, wb_f, r_w) | pivot("center") | group("npc_mountain_bus")
+wheel_rl = make_wheel( 1) | move( x_w, wb_r, r_w) | pivot("center") | group("npc_mountain_bus")
+wheel_rr = make_wheel(-1) | move(-x_w, wb_r, r_w) | pivot("center") | group("npc_mountain_bus")
+
+# --- Chassis Underframe & Bumpers ---
+_under   = box(1.60, 5.20, 0.18, z0=0.46) | move(0, 0.0, 0)
+_axles   = [cyl(0.055, 1.48, segs=8, axis="x") | move(0, y, r_w) for y in [wb_f, wb_r]]
+_bump_f  = box(1.96, 0.22, 0.22) | bevel(all, 0.03, segs=1) | move(0, -2.74, 0.56)
+_bump_r  = box(1.96, 0.22, 0.22) | bevel(all, 0.03, segs=1) | move(0,  2.74, 0.56)
+_grille  = box(1.06, 0.08, 0.30) | move(0, -2.76, 0.84)
+_mir_arm = [box(0.14, 0.035, 0.035) | move(sx * 0.94, -2.52, 1.72) for sx in [-1, 1]]
+_mir_hd  = [box(0.06, 0.08, 0.30) | bevel(all, 0.012, segs=1) | move(sx * 0.97, -2.52, 1.72) for sx in [-1, 1]]
+chassis = union([_under, _bump_f, _bump_r, _grille] + _axles + _mir_arm + _mir_hd)
+  | mat_charcoal() | smooth(32) | intent("seated") | group("npc_mountain_bus")
+
+# --- Lower Teal Coach Body (with wheel arch cutouts) ---
+_well_f = cyl(0.50, 2.20, segs=16, axis="x") | move(0, wb_f, r_w)
+_well_r = cyl(0.50, 2.20, segs=16, axis="x") | move(0, wb_r, r_w)
+_lower_raw = box(1.92, 5.44, 0.82, z0=0.52) | bevel(all, 0.06, segs=2)
+bus_lower = _lower_raw | cut(_well_f) | cut(_well_r)
+  | mat_teal() | smooth(36) | intent("seated") | group("npc_mountain_bus")
+
+# Amber belt stripe
+bus_stripe = box(1.95, 5.48, 0.18, z0=1.28) | bevel(all, 0.03, segs=1)
+  | mat_amber_b() | smooth(32) | intent("seated") | group("npc_mountain_bus")
+
+# Upper cream window greenhouse & rounded roof cap
+_upper_raw = box(1.88, 5.38, 1.02, z0=1.44) | bevel(all, 0.08, segs=2)
+_ws_cut    = box(1.56, 0.24, 0.66) | move(0, -2.62, 1.88)
+_rw_cut    = box(1.42, 0.24, 0.54) | move(0,  2.62, 1.92)
+_sw_cuts   = [box(2.04, 0.92, 0.60) | move(0, -1.70 + i * 1.12, 1.90) for i in range(4)]
+bus_upper = _upper_raw | cut(_ws_cut) | cut(_rw_cut) | cut(union(_sw_cuts))
+  | mat_cream() | smooth(36) | intent("seated") | group("npc_mountain_bus")
+
+# Recessed tinted panoramic glass
+_ws_gl = box(1.54, 0.06, 0.64) | move(0, -2.56, 1.88)
+_rw_gl = box(1.40, 0.06, 0.52) | move(0,  2.56, 1.92)
+_sw_gl = [box(0.06, 0.90, 0.58) | move(sx * 0.88, -1.70 + i * 1.12, 1.90) for sx in [-1, 1] for i in range(4)]
+windows = union([_ws_gl, _rw_gl] + _sw_gl)
+  | mat_glass() | smooth(30) | intent("seated") | group("npc_mountain_bus")
+
+# --- Roof Luggage Rack & Bundled Bags (Apex Z = 2.76 m) ---
+_r_posts = [box(0.045, 0.045, 0.22, z0=2.40) | move(sx * 0.72, -2.0 + i * 1.0, 0) for sx in [-1, 1] for i in range(5)]
+_r_rails = [box(0.045, 4.10, 0.045) | move(sx * 0.72, 0.0, 2.60) for sx in [-1, 1]]
+_r_ends  = [box(1.48, 0.045, 0.045) | move(0, y, 2.60) for y in [-2.02, 2.02]]
+roof_rack = union(_r_posts + _r_rails + _r_ends)
+  | mat_steel() | smooth(32) | intent("seated") | group("npc_mountain_bus")
+
+_bag1 = box(0.86, 1.10, 0.30, z0=2.44) | bevel(all, 0.06, segs=1) | move(-0.18, -0.90, 0)
+_bag2 = box(0.92, 0.92, 0.32, z0=2.44) | bevel(all, 0.06, segs=1) | move( 0.16,  0.55, 0)
+luggage_a = union([_bag1, _bag2]) | mat_bag_a() | smooth(36) | intent("seated") | group("npc_mountain_bus")
+_bag3 = box(0.64, 0.84, 0.26, z0=2.44) | bevel(all, 0.05, segs=1) | move(0.24, 1.48, 0)
+luggage_b = _bag3 | mat_bag_b() | smooth(36) | intent("seated") | group("npc_mountain_bus")
+
+# --- Bright Twin Emissive Headlights, Roof Clearance Lamps & Taillights ---
+_hl = [cyl(0.135, 0.06, segs=14, axis="y") | move(sx * 0.66, -2.75, 0.86) for sx in [-1, 1]]
+headlights = union(_hl) | mat_headlight() | smooth(36) | intent("seated") | group("npc_mountain_bus")
+
+_mks = [sphere(0.055, segs=8, rings=6) | move(sx * 0.62, -2.68, 2.38) for sx in [-1, 1]]
+markers = union(_mks) | mat_marker() | smooth(30) | intent("seated") | group("npc_mountain_bus")
+
+_tl = [box(0.18, 0.05, 0.24) | move(sx * 0.72, 2.74, 0.88) for sx in [-1, 1]]
+taillights = union(_tl) | mat_tail() | smooth(30) | intent("seated") | group("npc_mountain_bus")
+
+assert grounded(wheel_fl, z=0.0, tol=0.002), "wheel_fl must touch z=0"
+assert grounded(wheel_fr, z=0.0, tol=0.002), "wheel_fr must touch z=0"
+assert grounded(wheel_rl, z=0.0, tol=0.002), "wheel_rl must touch z=0"
+assert grounded(wheel_rr, z=0.0, tol=0.002), "wheel_rr must touch z=0"

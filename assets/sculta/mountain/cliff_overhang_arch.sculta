@@ -1,0 +1,65 @@
+# Pinefall Mountain Trail — Signature Architecture 1: Cliff Overhang Arch (Killar-Kishtwar Style)
+# Sculta axes (Z-up, meters): Road runs along Y, inner cliff wall on +X, abyss on -X, Y_min = 0.0
+# Clear lane headroom under overhang: Z >= 4.65 m over x in [-2.6, +2.6]
+
+def mat_granite(m)   = m | mat("cliff_granite",   color=(0.48, 0.45, 0.42), metallic=0.0, roughness=0.92)
+def mat_slate(m)     = m | mat("cliff_slate",     color=(0.35, 0.34, 0.33), metallic=0.0, roughness=0.90)
+def mat_sandstone(m) = m | mat("cliff_ochre",     color=(0.60, 0.48, 0.36), metallic=0.0, roughness=0.90)
+def mat_moss(m)      = m | mat("cliff_moss",      color=(0.30, 0.40, 0.24), metallic=0.0, roughness=0.94)
+def mat_warn_y(m)    = m | mat("chevron_yellow",  color=(0.95, 0.72, 0.14), metallic=0.06, roughness=0.45)
+def mat_warn_k(m)    = m | mat("chevron_black",   color=(0.14, 0.15, 0.16), metallic=0.08, roughness=0.58)
+
+# Main cantilevered rock profile in XZ plane (extruded along road Y in [-5.0, +5.0])
+_arch_prof = [
+  ( 4.10, 0.00),
+  ( 4.10, 7.60),
+  ( 1.20, 7.90),
+  (-1.80, 7.20),
+  (-3.35, 6.20),
+  (-3.45, 5.10),
+  (-2.20, 4.95),
+  (-0.55, 5.05),
+  ( 1.35, 4.85),
+  ( 2.35, 4.00),
+  ( 2.65, 2.30),
+  ( 2.60, 0.00)
+]
+_core_rock = extrude2d(_arch_prof, -5.0, 5.0, plane="xz")
+
+# Sculpted jagged overhang ledges & chiselled underside ribs
+_rib1 = box(4.6, 2.4, 1.3) | rot(4, 10, 8)   | move(-0.2, -3.4, 5.75)
+_rib2 = box(5.0, 2.8, 1.5) | rot(-5, -6, -5) | move(-0.5,  0.1, 6.00)
+_rib3 = box(4.3, 2.5, 1.2) | rot(6, 8, -7)   | move(-0.1,  3.4, 5.65)
+_butt1 = box(1.8, 2.6, 4.6, z0=0.0) | rot(0, -6, 4)  | move(3.3, -3.1, 0)
+_butt2 = box(2.0, 2.8, 5.0, z0=0.0) | rot(0, -4, -3) | move(3.4,  2.9, 0)
+
+cliff_main = union([_core_rock, _rib1, _rib2, _rib3, _butt1, _butt2])
+  | cut(box(14.0, 14.0, 2.0, z0=-2.0))
+  | mat_granite() | flat() | intent("seated") | group("cliff_overhang_arch")
+
+# Layered slate strata bands & chisel scars
+_strata1 = box(1.2, 10.2, 0.85) | rot(2, -4, 0) | move(2.85, 0.0, 3.20)
+_strata2 = box(2.6,  3.4, 0.90) | rot(3,  8, 6) | move(-1.45, -1.6, 5.45)
+_strata3 = box(2.2,  3.0, 0.85) | rot(-4, 6, -5) | move(-1.60, 2.2, 5.60)
+cliff_strata = union([_strata1, _strata2, _strata3])
+  | mat_slate() | flat() | intent("seated") | group("cliff_overhang_arch")
+
+# Ochre weathered rock veins on upper brow
+_och1 = box(3.2, 3.8, 0.85) | rot(0, 12, 4)  | move(0.6, -2.4, 6.95)
+_och2 = box(2.8, 3.6, 0.80) | rot(0, -8, -4) | move(-0.2, 2.6, 6.80)
+cliff_ochre = union([_och1, _och2])
+  | mat_sandstone() | flat() | intent("seated") | group("cliff_overhang_arch")
+
+# Alpine moss cushions on upper lip
+_moss1 = box(1.8, 2.4, 0.32) | bevel(top_rim, 0.10, segs=1) | move(-0.3, -2.6, 7.36)
+_moss2 = box(2.2, 2.8, 0.36) | bevel(top_rim, 0.12, segs=1) | move( 0.9,  1.8, 7.72)
+moss_caps = union([_moss1, _moss2])
+  | mat_moss() | flat() | intent("seated") | group("cliff_overhang_arch")
+
+# High-vis hazard chevron stripes painted on inner rock abutment corners for night/fog readability
+_ch_y = [box(0.24, 0.46, 0.38) | move(2.48, y, 1.15 + i * 0.72) for y in [-4.72, 4.72] for i in range(2)]
+_ch_k = [box(0.24, 0.46, 0.36) | move(2.48, y, 1.52 + i * 0.72) for y in [-4.72, 4.72] for i in range(2)]
+warn_yellow = union(_ch_y) | mat_warn_y() | flat() | intent("seated") | group("cliff_overhang_arch")
+warn_black  = union(_ch_k) | mat_warn_k() | flat() | intent("seated") | group("cliff_overhang_arch")
+
+assert grounded(cliff_main, z=0.0, tol=0.002), "cliff_overhang_arch must sit flush at z=0"

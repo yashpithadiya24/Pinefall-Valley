@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { VEHICLE_WORLD_SCALE, type VehicleConfig } from "./VehicleConfigs.ts";
 
-export type CameraMode = "CHASE" | "HOOD" | "INTERIOR";
-export const CAMERA_MODE_ORDER: readonly CameraMode[] = ["CHASE", "HOOD", "INTERIOR"];
+export type CameraMode = "CHASE" | "HOOD" | "INTERIOR" | "CLIFF-EDGE";
+export const CAMERA_MODE_ORDER: readonly CameraMode[] = ["CHASE", "HOOD", "INTERIOR", "CLIFF-EDGE"];
 
 export interface ChaseCameraTarget {
   position: THREE.Vector3;
@@ -193,6 +193,17 @@ export class ChaseCamera {
 
   private computeGoal(target: ChaseCameraTarget, cfg: VehicleConfig): void {
     const sc = VEHICLE_WORLD_SCALE;
+    const revAssist = !this.showroomMode && this.mode === "CHASE" && target.speedMps < -0.85;
+    if (!this.showroomMode && (this.mode === "CLIFF-EDGE" || revAssist)) {
+      const side = revAssist ? 0.95 : -1.55; // right-side outer tire view on CLIFF-EDGE, shoulder peek on reverse
+      const back = revAssist ? -4.8 : -2.6;
+      const lift = revAssist ? 2.85 : 2.35;
+      this._localOff.set(side * sc, lift * sc, back * sc).applyQuaternion(target.quaternion);
+      this._desiredPos.copy(target.position).add(this._localOff);
+      this._lookLocal.set((revAssist ? -0.2 : -0.85) * sc, 0.25, (revAssist ? 1.8 : 4.2) * sc).applyQuaternion(target.quaternion);
+      this._desiredLook.copy(target.position).add(this._lookLocal);
+      return;
+    }
     if (!this.showroomMode && (this.mode === "HOOD" || this.mode === "INTERIOR")) {
       const off = this.mode === "HOOD" ? cfg.hoodCameraOffset : cfg.interiorCameraOffset;
       this._localOff.set(off.x * sc, off.y * sc, off.z * sc).applyQuaternion(target.quaternion);

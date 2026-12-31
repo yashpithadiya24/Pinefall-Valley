@@ -1,0 +1,43 @@
+# Pinefall Mountain Trail — Signature Prop 3: Blind-Corner Convex Mirror & Stone KM Marker
+# Sculta axes (Z-up, meters): Mirror faces -Y (glTF +Z), grounded flush at Z = 0.0
+
+def mat_yellow(m)    = m | mat("bollard_yellow", color=(0.96, 0.72, 0.12), metallic=0.10, roughness=0.40)
+def mat_black(m)     = m | mat("bollard_black",  color=(0.14, 0.15, 0.16), metallic=0.18, roughness=0.56)
+def mat_orange(m)    = m | mat("mirror_hood",    color=(0.94, 0.34, 0.10), metallic=0.08, roughness=0.42)
+def mat_mirror(m)    = m | mat("convex_mirror",  color=(0.82, 0.90, 0.96), metallic=0.96, roughness=0.06)
+def mat_concrete(m)  = m | mat("footing_stone",  color=(0.60, 0.59, 0.56), metallic=0.0,  roughness=0.90)
+def mat_km_white(m)  = m | mat("km_white",       color=(0.94, 0.92, 0.87), metallic=0.0,  roughness=0.80)
+def mat_km_yellow(m) = m | mat("km_yellow",      color=(0.95, 0.74, 0.16), metallic=0.0,  roughness=0.78)
+
+# --- 1. Concrete Post Footing & Classic Himalayan Rounded-Top Stone KM Marker ---
+_footing = cyl(0.24, 0.16, segs=12, z0=0.0) | move(-0.26, 0, 0)
+footing = _footing | mat_concrete() | flat() | intent("seated") | group("passing_bay_sign")
+
+_km_base = box(0.42, 0.22, 0.42, z0=0.0) | bevel(vertical, 0.025, segs=1) | move(0.36, 0.04, 0)
+km_white = _km_base | mat_km_white() | flat() | intent("seated") | group("passing_bay_sign")
+
+_km_mid = box(0.42, 0.22, 0.18, z0=0.42) | bevel(vertical, 0.025, segs=1) | move(0.36, 0.04, 0)
+_km_top = cyl(0.21, 0.22, segs=14, axis="y") | move(0.36, 0.04, 0.60)
+km_yellow = union([_km_mid, _km_top]) | mat_km_yellow() | smooth(32) | intent("seated") | group("passing_bay_sign")
+
+# --- 2. Yellow-and-Black Striped Mountain Bollard Post ---
+_post_y = [cyl(0.056, 0.34, segs=12, z0=0.14 + i * 0.68) | move(-0.26, 0, 0) for i in range(3)]
+_post_y_top = cyl(0.056, 0.32, segs=12, z0=1.84) | move(-0.26, 0, 0)
+_post_k = [cyl(0.057, 0.34, segs=12, z0=0.48 + i * 0.68) | move(-0.26, 0, 0) for i in range(2)]
+_bracket = box(0.14, 0.22, 0.14) | move(-0.26, -0.06, 2.08)
+
+post_yellow = union(_post_y + [_post_y_top]) | mat_yellow() | smooth(32) | intent("seated") | group("passing_bay_sign")
+post_black  = union(_post_k + [_bracket])    | mat_black()  | smooth(32) | intent("seated") | group("passing_bay_sign")
+
+# --- 3. Circular Convex Blind-Corner Mirror Housing & Hood Visor ---
+_dish_back = cyl(0.42, 0.10, segs=22, axis="y") | bevel(all, 0.025, segs=1) | move(-0.26, -0.14, 2.08)
+_hood_rim  = pipe(0.45, 0.41, 0.22, segs=22) | intersect(box(1.0, 0.60, 0.40) | move(0, 0.26, 0)) | rot(90, 0, 0) | move(-0.26, -0.22, 2.08)
+mirror_hood = union([_dish_back, _hood_rim])
+  | mat_orange() | smooth(40) | intent("seated") | group("passing_bay_sign")
+
+# Convex mirror face (scaled flattened sphere facing -Y)
+mirror_face = sphere(0.39, segs=22, rings=12) | scale(1.0, 0.22, 1.0) | move(-0.26, -0.18, 2.08)
+  | mat_mirror() | smooth(60) | intent("seated") | group("passing_bay_sign")
+
+assert grounded(footing, z=0.0, tol=0.002), "Mirror footing must touch z=0"
+assert grounded(km_white, z=0.0, tol=0.002), "KM marker must touch z=0"

@@ -32,6 +32,7 @@ describe("Step 3A-3 — GPS radar, multi-mode orbit camera & showroom unlock gua
     expect(chase.getOrbitPitch()).toBeLessThanOrEqual(0.38);
     chase.onOrbitDrag(0, -9999);
     expect(chase.getOrbitPitch()).toBeGreaterThanOrEqual(-0.38);
+    expect(chase.cycleCameraMode()).toBe("CLIFF-EDGE");
     expect(chase.cycleCameraMode()).toBe("CHASE");
     expect(cam.near).toBeCloseTo(0.4, 4);
     chase.onOrbitDrag(0, 9999);

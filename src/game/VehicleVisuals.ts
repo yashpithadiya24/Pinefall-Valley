@@ -6,7 +6,14 @@ import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import { PAINT_SWATCHES, type PaintId } from "./PaintSwatches.ts";
 
-const PRIMARY_PAINT_MATERIALS = new Set(["mustard_yellow", "olive_green", "barn_red"]);
+const PRIMARY_PAINT_MATERIALS = new Set([
+  "mustard_yellow",
+  "olive_green",
+  "barn_red",
+  "kei_cream",
+  "jeep_olive",
+  "lorry_turq",
+]);
 
 function extractPaintMeshes(node: THREE.Object3D, out: THREE.Mesh[]): boolean {
   if (!(node instanceof THREE.Mesh)) return false;
