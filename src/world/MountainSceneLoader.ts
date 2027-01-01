@@ -86,11 +86,18 @@ export async function loadMountainWorld(
   ]);
 
   const roadTex = getRoadTextures();
-  const rockMap = prepRepeat(graniteTex, 1.0, 0.35, true);
-  const valleyMap = prepRepeat(floorTex, 18, 18, true);
+  // Rotate road wheel-rut maps 90° so exact UVs (arcLength / 7.0, lateral / 5.0) align ruts along the climb!
+  for (const rt of [roadTex.map, roadTex.bumpMap, roadTex.roughnessMap]) {
+    rt.center.set(0.5, 0.5);
+    rt.rotation = Math.PI * 0.5;
+    rt.repeat.set(1, 1);
+    rt.needsUpdate = true;
+  }
+  const rockMap = prepRepeat(graniteTex, 1.0, 1.0, true);
+  const valleyMap = prepRepeat(floorTex, 22, 22, true);
   const rockNormal = prepRepeat(
     buildProceduralNormalMap(128, (u, v) => Math.sin(u * 25.13) * 0.42 + Math.cos(v * 31.4) * 0.36 + Math.sin((u + v) * 50.2) * 0.22, 2.2),
-    1.5, 0.5, false,
+    1.0, 1.0, false,
   );
 
   const group = new THREE.Group();
@@ -119,7 +126,7 @@ export async function loadMountainWorld(
       });
       o.receiveShadow = true; o.castShadow = true;
     }
-    if (["road_surface", "cliff_walls", "retaining_walls", "snow_banks"].includes(o.name)) {
+    if (["road_surface", "cliff_walls", "retaining_walls", "snow_banks", "mountain_core"].includes(o.name)) {
       const tm = extractTrimesh(o, o.name, o.name === "road_surface" ? 0.95 : 0.72);
       if (tm) trimeshes.push(tm);
     }

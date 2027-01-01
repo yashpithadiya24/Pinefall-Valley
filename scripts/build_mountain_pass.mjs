@@ -46,7 +46,7 @@ async function main() {
   const { samples, totalLengthM } = generateMountainSpline(2.0);
   const features = locateFeatureIndices(samples);
   const widths = computeRoadWidths(samples, features);
-  const meshes = buildMountainMeshes(samples, widths);
+  const { meshes, grid } = buildMountainMeshes(samples, widths);
 
   fs.mkdirSync(path.dirname(OUT_GLB), { recursive: true });
   fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
@@ -149,6 +149,17 @@ async function main() {
     totalLengthM: Number(totalLengthM.toFixed(1)),
     elevationGainM: 220,
     cloudSeaY: CLOUD_SEA_Y,
+    surfaceGrid: {
+      minX: grid.minX,
+      maxX: grid.maxX,
+      minZ: grid.minZ,
+      maxZ: grid.maxZ,
+      nx: grid.nx,
+      nz: grid.nz,
+      dx: Number(grid.dx.toFixed(4)),
+      dz: Number(grid.dz.toFixed(4)),
+      heights: Array.from(grid.heights, (v) => Number(v.toFixed(2))),
+    },
     assetManifest: [
       "public/assets/models/mountain/kei_climber.glb",
       "public/assets/models/mountain/mountain_jeep.glb",

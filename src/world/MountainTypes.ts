@@ -75,12 +75,25 @@ export interface MountainHairpinSign {
   turnRight: boolean;
 }
 
+export interface MountainSurfaceGrid {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  nx: number;
+  nz: number;
+  dx: number;
+  dz: number;
+  heights: number[];
+}
+
 export interface MountainLayout {
   version: number;
   worldModel: string;
   totalLengthM: number;
   elevationGainM: number;
   cloudSeaY: number;
+  surfaceGrid?: MountainSurfaceGrid;
   assetManifest: string[];
   checkpoints: MountainCheckpoint[];
   passingBays: MountainPassingBay[];
@@ -177,4 +190,35 @@ export function sampleSplineAtS(spline: readonly MountainSplineSample[], s: numb
     slick: t < 0.5 ? a.slick : b.slick,
     bay: t < 0.5 ? a.bay : b.bay,
   };
+}
+
+/** Exact analytical valley floor height matching MountainSceneryBuilder's gorge floor mesh. */
+export function sampleValleyFloorY(x: number, z: number): number {
+  const riverZ = 215 + Math.sin(x * 0.014) * 58;
+  const distR = Math.abs(z - riverZ);
+  const bankLift = Math.min(28, Math.max(0, (distR - 22) * 0.24));
+  return -45 + bankLift + Math.sin(x * 0.04) * Math.cos(z * 0.035) * 5;
+}
+
+/** Samples exact solid mountain_surface height inside grid bounds, or valley floor outside. */
+export function sampleMountainSurfaceY(layout: MountainLayout, x: number, z: number): number {
+  const g = layout.surfaceGrid;
+  if (!g || x < g.minX || x > g.maxX || z < g.minZ || z > g.maxZ) return sampleValleyFloorY(x, z);
+  const fx = Math.max(0, Math.min(g.nx - 1.0001, (x - g.minX) / g.dx));
+  const fz = Math.max(0, Math.min(g.nz - 1.0001, (z - g.minZ) / g.dz));
+  const x0 = Math.floor(fx), z0 = Math.floor(fz);
+  const tx = fx - x0, tz = fz - z0;
+  const i00 = g.heights[z0 * g.nx + x0];
+  const i10 = g.heights[z0 * g.nx + x0 + 1];
+  const i01 = g.heights[(z0 + 1) * g.nx + x0];
+  const i11 = g.heights[(z0 + 1) * g.nx + x0 + 1];
+  return (i00 * (1 - tx) + i10 * tx) * (1 - tz) + (i01 * (1 - tx) + i11 * tx) * tz;
+}
+
+/** Computes local terrain slope angle in degrees using central finite differences. */
+export function sampleMountainSlopeDeg(layout: MountainLayout, x: number, z: number, eps = 1.5): number {
+  const hx = (sampleMountainSurfaceY(layout, x + eps, z) - sampleMountainSurfaceY(layout, x - eps, z)) / (2 * eps);
+  const hz = (sampleMountainSurfaceY(layout, x, z + eps) - sampleMountainSurfaceY(layout, x, z - eps)) / (2 * eps);
+  const ny = 1 / Math.sqrt(1 + hx * hx + hz * hz);
+  return Math.acos(Math.max(-1, Math.min(1, ny))) * (180 / Math.PI);
 }
