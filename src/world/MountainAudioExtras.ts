@@ -88,6 +88,28 @@ export class MountainAudioExtras {
     src.stop(t0 + 0.30);
   }
 
+  /** Fading doppler horn tumble when an NPC plunges off the sheer mountain cliff! */
+  playCliffFallHorn(kind: "bus" | "van"): void {
+    if (this.muted || !this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const startFreq = kind === "bus" ? 260 : 380;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.16, t0 + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+    g.connect(ctx.destination);
+    for (const mult of [1.0, 1.24]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(startFreq * mult, t0);
+      osc.frequency.exponentialRampToValueAtTime(startFreq * mult * 0.42, t0 + 1.5);
+      osc.connect(g);
+      osc.start(t0);
+      osc.stop(t0 + 1.65);
+    }
+  }
+
   /** Crisp celebratory arpeggio chime on near-miss Mirror Scrape! */
   playMirrorScrapeCheer(): void {
     if (this.muted || !this.ctx) return;

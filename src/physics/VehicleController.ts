@@ -158,7 +158,7 @@ export class VehicleController {
       engine = cfg.maxEngineForce * this.throttleSmoothed * gov * lowGearBoost * boostTorque * (inMud ? Math.max(0.72, mudDrag) : 1.0);
     } else if (wantRev) {
       engine = cfg.reverseEngineForce * this.throttleSmoothed * Math.max(0, Math.min(1, (cfg.maxReverseSpeedMps + speed) / 1.4));
-    } else brake = absSpeed < 1.1 ? 48 : 8.0; // Slope-hold when stopped, gentle engine drag coasting.
+    } else brake = absSpeed < 0.8 ? 42 : 2.8; // Subtle downhill momentum + slope hold at rest.
 
     const wet = inMud || this.hazardGripMult < 0.999;
     const slip = cfg.frictionSlip * (inMud ? cfg.mudGripMultiplier : 1) * this.hazardGripMult * (wet ? this.wetGripBonus : 1);
@@ -184,7 +184,7 @@ export class VehicleController {
       const av = this.chassis.angvel();
       const rollRate = av.x * this._fwd.x + av.y * this._fwd.y + av.z * this._fwd.z;
       this._euler.setFromQuaternion(this._quat, "YXZ");
-      const rollCorr = (-this._euler.z * 4.2 - rollRate * 1.0) * cfg.massKg * dt;
+      const rollCorr = (-this._euler.z * 2.5 - rollRate * 0.72) * cfg.massKg * dt;
       this.chassis.applyTorqueImpulse({ x: this._fwd.x * rollCorr, y: this._fwd.y * rollCorr, z: this._fwd.z * rollCorr }, true);
     }
     const dvx = (afterLv.x - this._prevVel.x) / dt;

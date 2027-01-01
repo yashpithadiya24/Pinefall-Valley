@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import { toPublicUrl } from "../viewer/CameraPresets.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
+import { MountainPropDistributor, type PropKind } from "./MountainPropPlacement.ts";
 import { buildRoadsideDangerProps } from "./MountainRoadsideProps.ts";
-import { sampleMountainSlopeDeg, sampleMountainSurfaceY, sampleValleyFloorY, type MountainLayout } from "./MountainTypes.ts";
+import { sampleValleyFloorY, type MountainLayout } from "./MountainTypes.ts";
+
+export { MountainPropDistributor } from "./MountainPropPlacement.ts";
 
 export interface MountainSceneryRig {
   group: THREE.Group;
@@ -22,7 +25,7 @@ function rngFactory(seed: number): () => number {
   };
 }
 
-/** Pure grounded prop candidate generator shared with Vitest to verify zero floating trees/boulders. */
+/** Wrapper kept for unit tests: generates strictly spaced props across one kind. */
 export function generateGroundedPropPlacements(
   layout: MountainLayout,
   count: number,
@@ -31,42 +34,9 @@ export function generateGroundedPropPlacements(
   maxY: number,
   scaleMin: number,
   scaleMax: number,
-): Array<{ x: number; y: number; groundY: number; z: number; rotY: number; scale: number }> {
-  const rng = rngFactory(seed);
-  const out: Array<{ x: number; y: number; groundY: number; z: number; rotY: number; scale: number }> = [];
-  const nearCorridor = (x: number, z: number): boolean => {
-    for (let i = 0; i < layout.spline.length; i++) {
-      const s = layout.spline[i];
-      const halfW = Math.max(s.inW, s.outW);
-      if (Math.hypot(x - s.x, z - s.z) < halfW + 2.2) return true;
-    }
-    for (const bay of layout.passingBays) if (Math.hypot(x - bay.x, z - bay.z) < 9.8) return true;
-    for (const cp of layout.checkpoints) if (Math.hypot(x - cp.x, z - cp.z) < 12.5) return true;
-    return false;
-  };
-
-  for (let attempt = 0; attempt < count * 14 && out.length < count; attempt++) {
-    const onMountain = rng() < 0.44;
-    const x = onMountain ? (rng() - 0.5) * 365 : (rng() - 0.5) * 620;
-    const z = onMountain ? -198 + rng() * 340 : 155 + rng() * 240;
-    if (!onMountain) {
-      const riverZ = 215 + Math.sin(x * 0.014) * 58;
-      if (Math.abs(z - riverZ) < 31) continue;
-    }
-    if (nearCorridor(x, z)) continue;
-    const groundY = sampleMountainSurfaceY(layout, x, z);
-    if (groundY < minY || groundY > maxY) continue;
-    if (sampleMountainSlopeDeg(layout, x, z) > 48) continue;
-    out.push({
-      x,
-      groundY,
-      y: groundY - 0.4, // sunk -0.4 m into solid terrain so roots/undersides never float!
-      z,
-      rotY: rng() * Math.PI * 2,
-      scale: scaleMin + rng() * (scaleMax - scaleMin),
-    });
-  }
-  return out;
+  kind: PropKind = "pine",
+) {
+  return new MountainPropDistributor(layout).populate(kind, count, seed, minY, maxY, scaleMin, scaleMax);
 }
 
 /** Multi-layered 360° snow-capped alpine ridge ring (pine-green lower flanks -> granite -> snow crest). */
@@ -181,12 +151,17 @@ export async function buildMountainScenery(
   cInst.instanceMatrix.needsUpdate = true; cloudGroup.add(cInst); group.add(cloudGroup);
   geos.push(cGeo); mats.push(cMat);
 
-  // 4. Exact ground-snapped, slope-filtered foliage & scree rocks (0 floating props!)
-  const scatter = async (pathStr: string, count: number, seed: number, minY: number, maxY: number, sMin: number, sMax: number) => {
+  // 4. Strictly spaced, non-overlapping ground-snapped foliage & scree rocks (shared Poisson spatial hash!)
+  const dist = new MountainPropDistributor(layout);
+  const pineAPts = dist.populate("pine", 420, 101, -46, 130, 0.95, 1.85);
+  const pineBPts = dist.populate("pine", 260, 202, -46, 126, 0.90, 1.65);
+  const rockPts = dist.populate("rock", 200, 303, -44, 215, 0.85, 2.05);
+  const bushPts = dist.populate("bush", 160, 404, -46, 152, 0.90, 1.65);
+
+  const mountBatch = async (pathStr: string, pts: typeof pineAPts) => {
     const g = await loader.loadGltf(toPublicUrl(pathStr));
     const meshList: THREE.Mesh[] = [];
     g.scene.traverse((o) => { if (o instanceof THREE.Mesh) meshList.push(o); });
-    const pts = generateGroundedPropPlacements(layout, count, seed, minY, maxY, sMin, sMax);
     for (const src of meshList) {
       const m = (src.material as THREE.MeshStandardMaterial).clone();
       m.roughness = Math.max(0.92, m.roughness); m.metalness = 0.0; m.envMapIntensity = 0.12;
@@ -200,10 +175,10 @@ export async function buildMountainScenery(
     }
   };
   await Promise.all([
-    scatter("public/models/pine_tree_a.glb", 620, 101, -46, 130, 0.95, 1.85),
-    scatter("public/models/pine_tree_b.glb", 340, 202, -46, 126, 0.90, 1.65),
-    scatter("public/models/cliff_rock.glb", 220, 303, -44, 215, 0.85, 2.15),
-    scatter("public/models/bush_cluster.glb", 160, 404, -46, 152, 0.90, 1.70),
+    mountBatch("public/models/pine_tree_a.glb", pineAPts),
+    mountBatch("public/models/pine_tree_b.glb", pineBPts),
+    mountBatch("public/models/cliff_rock.glb", rockPts),
+    mountBatch("public/models/bush_cluster.glb", bushPts),
   ]);
 
   const flagMeshes = buildRoadsideDangerProps(layout, group, geos, mats, texs);

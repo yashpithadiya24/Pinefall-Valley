@@ -35,7 +35,7 @@ export class DriveHud {
   readonly touchContainer: HTMLDivElement; readonly miniMapSlot: HTMLDivElement;
   private readonly basecampPills: HTMLDivElement; private readonly speedEl: HTMLSpanElement; private readonly routeEl: HTMLSpanElement;
   private readonly hornBtn: HTMLButtonElement; private readonly winchBtn: HTMLButtonElement; private readonly boostFillEl: HTMLDivElement;
-  private readonly comboMultEl: HTMLDivElement; private readonly comboLayerEl: HTMLDivElement;
+  private readonly comboMultEl: HTMLDivElement;
   private readonly camBtn: HTMLButtonElement; private readonly perfBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement; private readonly pauseOverlay: HTMLDivElement; private readonly fpsBadge: HTMLDivElement;
   private readonly progPanel: HTMLDivElement; private readonly progTitleEl: HTMLSpanElement; private readonly progTimerEl: HTMLSpanElement;
@@ -43,12 +43,8 @@ export class DriveHud {
   private readonly compassPillEl: HTMLDivElement; private readonly compassArrowEl: HTMLSpanElement; private readonly compassTextEl: HTMLSpanElement;
   private readonly coinsEl: HTMLSpanElement; private readonly timberEl: HTMLSpanElement;
   private readonly fpsEl: HTMLSpanElement; private readonly callsEl: HTMLSpanElement; private readonly trisEl: HTMLSpanElement;
-  private readonly loadingEl: HTMLDivElement; private readonly signEl: HTMLDivElement;
-  private readonly signIconEl: HTMLSpanElement; private readonly signTextEl: HTMLSpanElement; private readonly mistEl: HTMLDivElement;
-  private liteMode = false; private hornTimeout = 0; private signTimeout = 0; private wobbleTimeout = 0;
-  private transientSign: { kind: SignKind; word: string } | null = null;
-  private liveWildlife: string | null = null; private liveBay: string | null = null; private liveWobble = false; private liveSpray = false; private liveMud = false;
-  private currentSignKey = "";
+  private readonly loadingEl: HTMLDivElement; private readonly mistEl: HTMLDivElement;
+  private liteMode = false; private hornTimeout = 0; private wobbleTimeout = 0;
 
   constructor(root: HTMLElement, cb: DriveHudCallbacks) {
     root.innerHTML = DRIVE_HUD_HTML;
@@ -56,7 +52,7 @@ export class DriveHud {
     this.basecampPills = root.querySelector("#basecamp-pills")!; this.speedEl = root.querySelector("#d-speed")!; this.routeEl = root.querySelector("#d-route")!;
     this.hornBtn = root.querySelector("#btn-horn")!; this.winchBtn = root.querySelector("#btn-winch")!;
     this.boostFillEl = root.querySelector("#boost-fill")!; this.comboMultEl = root.querySelector("#combo-mult")!;
-    this.comboLayerEl = root.querySelector("#combo-popup-layer")!; this.camBtn = root.querySelector("#btn-camera")!;
+    this.camBtn = root.querySelector("#btn-camera")!;
     this.perfBtn = root.querySelector("#btn-perf-lite")!; this.muteBtn = root.querySelector("#btn-mute")!;
     this.pauseOverlay = root.querySelector("#pause-overlay")!; this.fpsBadge = root.querySelector("#fps-badge")!;
     this.progPanel = root.querySelector("#delivery-bar")!; this.progTitleEl = root.querySelector("#prog-title")!;
@@ -65,8 +61,7 @@ export class DriveHud {
     this.compassPillEl = root.querySelector("#compass-pill")!; this.compassArrowEl = root.querySelector("#compass-arrow")!;
     this.compassTextEl = root.querySelector("#compass-text")!; this.coinsEl = root.querySelector("#w-coins")!; this.timberEl = root.querySelector("#w-timber")!;
     this.fpsEl = root.querySelector("#d-fps")!; this.callsEl = root.querySelector("#d-calls")!; this.trisEl = root.querySelector("#d-tris")!;
-    this.loadingEl = root.querySelector("#d-loading")!; this.signEl = root.querySelector("#sign-banner")!;
-    this.signIconEl = root.querySelector("#sign-icon")!; this.signTextEl = root.querySelector("#sign-text")!; this.mistEl = root.querySelector("#mist-overlay")!;
+    this.loadingEl = root.querySelector("#d-loading")!; this.mistEl = root.querySelector("#mist-overlay")!;
 
     root.querySelector("#btn-open-contracts")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenContracts(); });
     root.querySelector("#btn-open-garage")!.addEventListener("click", () => { uiAudio.playClick(); cb.onOpenGarage(); });
@@ -150,59 +145,15 @@ export class DriveHud {
     this.cargoBoxEl.innerHTML = pips.length > 0 ? pips.join("") : "";
   }
 
-  showSign(kind: SignKind, word: string, durationMs = 1700): void {
-    window.clearTimeout(this.signTimeout);
-    this.transientSign = { kind, word: word.toUpperCase() };
-    this.refreshSign();
-    this.signTimeout = window.setTimeout(() => { this.transientSign = null; this.refreshSign(); }, durationMs);
-  }
-
-  private readonly showMaps: Array<[RegExp, SignKind, string]> = [
-    [/BASECAMP|CAMP/, "ok", "CAMP"], [/LOAD|SALVAGE/, "ok", "LOADED"], [/UNLOCK/, "ok", "UNLOCKED"],
-    [/SAFE|RESET|EQUIP/, "ok", "SAFE"], [/ROCK/, "danger", "ROCKFALL"], [/BRIDGE/, "warn", "BRIDGE"],
-    [/MUD/, "warn", "MUD"], [/SPRAY/, "info", "SPRAY"], [/SHIFT|FLIP|WOBBLE/, "warn", "WOBBLE"],
-    [/LOCKED|NEED/, "warn", "LOCKED"], [/LITE/, "info", "LITE"], [/HIGH/, "info", "HIGH"],
-  ];
-
-  showToast(message: string, durationMs = 1600): void {
-    const m = message.toUpperCase();
-    for (const [re, kind, word] of this.showMaps) if (re.test(m)) { this.showSign(kind, word, durationMs); return; }
-    this.showSign("ok", m.split(/\s+/)[0] || "OK", durationMs);
-  }
-
-  showTrailToast(token: string, durationMs = 2400): void {
-    const t = token.toUpperCase();
-    for (const [re, kind, word] of this.showMaps) if (re.test(t)) { this.showSign(kind, word, durationMs); return; }
-    this.showSign("warn", t, durationMs);
-  }
-
-  private refreshSign(): void {
-    const pick =
-      this.transientSign ??
-      (this.liveBay ? { kind: this.liveBay === "STOP" ? "warn" as SignKind : this.liveBay === "PARK" ? "info" as SignKind : "ok" as SignKind, word: this.liveBay } :
-      this.liveWobble ? { kind: "warn" as SignKind, word: "WOBBLE" } :
-      this.liveWildlife ? { kind: "warn" as SignKind, word: this.liveWildlife } :
-      this.liveSpray ? { kind: "info" as SignKind, word: "SPRAY" } :
-      this.liveMud ? { kind: "warn" as SignKind, word: "MUD" } : null);
-    if (!pick) { this.signEl.classList.add("hidden"); this.currentSignKey = ""; return; }
-    const key = `${pick.kind}:${pick.word}`;
-    this.signEl.className = `hazard-sign ${pick.kind}`;
-    this.signIconEl.textContent = pick.kind === "ok" ? "✓" : pick.kind === "info" ? "◆" : "⚠";
-    this.signTextEl.textContent = pick.word;
-    if (key !== this.currentSignKey) {
-      this.currentSignKey = key;
-      this.signEl.classList.remove("pop");
-      void this.signEl.offsetWidth;
-      this.signEl.classList.add("pop");
-    }
-  }
+  // Zero floating HUD warning badges — players read hazards purely from the 3D world, horns, particles & minimap.
+  showSign(_kind: SignKind, _word: string, _durationMs = 0): void {}
+  showToast(_message: string, _durationMs = 0): void {}
+  showTrailToast(_token: string, _durationMs = 0): void {}
 
   pulseWobble(): void {
     window.clearTimeout(this.wobbleTimeout);
     this.cargoBoxEl.classList.add("wobble");
-    this.liveWobble = true;
-    this.refreshSign();
-    this.wobbleTimeout = window.setTimeout(() => { this.cargoBoxEl.classList.remove("wobble"); this.liveWobble = false; this.refreshSign(); }, 340);
+    this.wobbleTimeout = window.setTimeout(() => this.cargoBoxEl.classList.remove("wobble"), 340);
   }
 
   pulseHorn(): void {
@@ -216,30 +167,20 @@ export class DriveHud {
     this.boostFillEl.classList.toggle("active", boosting);
   }
   setWinchActive(active: boolean): void { this.winchBtn.classList.toggle("active", active); }
-  setComboMultiplier(mult: number): void {
-    this.comboMultEl.classList.toggle("hidden", mult <= 1.01);
-    this.comboMultEl.textContent = `×${mult.toFixed(2).replace(/\.00$/, ".0")}`;
-  }
-  showComboPopup(ev: ComboPopupEvent): void {
-    const el = document.createElement("div");
-    el.className = "combo-popup";
-    el.textContent = `${ev.label} +${ev.awardedCoins}c`;
-    this.comboLayerEl.appendChild(el);
-    window.setTimeout(() => el.remove(), 1150);
-  }
-  setBayBadge(word: string | null): void { if (this.liveBay !== word) { this.liveBay = word; this.refreshSign(); } }
-  setWildlifePrompt(text: string | null): void { this.liveWildlife = text; this.refreshSign(); }
-  setWaterfallMist(active: boolean): void { this.mistEl.classList.toggle("hidden", !active); this.liveSpray = active; this.refreshSign(); }
+  setComboMultiplier(_mult: number): void { this.comboMultEl.classList.add("hidden"); }
+  showComboPopup(_ev: ComboPopupEvent): void {}
+  setBayBadge(_word: string | null): void {}
+  setWildlifePrompt(_text: string | null): void {}
+  setWaterfallMist(active: boolean): void { this.mistEl.classList.toggle("hidden", !active); }
   setLoading(msg: string | null): void { this.loadingEl.classList.toggle("hidden", !msg); if (msg) this.loadingEl.textContent = msg; }
   updateTelemetry(speedKmh: number, locationLabel: string, inMud: boolean): void {
     this.speedEl.textContent = String(speedKmh);
     this.routeEl.textContent = inMud ? `${locationLabel} · Mud` : locationLabel;
-    if (this.liveMud !== inMud) { this.liveMud = inMud; this.refreshSign(); }
   }
   updatePerf(stats: DrivePerfStats): void {
     this.fpsEl.textContent = String(Math.round(stats.fps));
     this.callsEl.textContent = String(stats.drawCalls);
     this.trisEl.textContent = stats.triangles >= 1000 ? `${(stats.triangles / 1000).toFixed(1)}k` : String(stats.triangles);
   }
-  dispose(): void { window.clearTimeout(this.hornTimeout); window.clearTimeout(this.signTimeout); window.clearTimeout(this.wobbleTimeout); }
+  dispose(): void { window.clearTimeout(this.hornTimeout); window.clearTimeout(this.wobbleTimeout); }
 }

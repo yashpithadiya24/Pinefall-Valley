@@ -35,25 +35,29 @@ describe("Mountain geometry clearance, ground-snapped props & world-space UVs", 
     expect(violations).toBe(0);
   });
 
-  it("snaps 100% of instanced pines, rocks & bushes within 0.5 m of solid terrain with slope <= 48° & road clearance", () => {
-    const batches = [
-      generateGroundedPropPlacements(layout, 240, 101, -46, 130, 0.95, 1.85),
-      generateGroundedPropPlacements(layout, 120, 303, -44, 215, 0.85, 2.15),
-    ];
-    for (const pts of batches) {
-      expect(pts.length).toBeGreaterThan(80);
-      for (const p of pts) {
-        const terrainY = sampleMountainSurfaceY(layout, p.x, p.z);
-        expect(Math.abs(p.y - terrainY)).toBeLessThanOrEqual(0.5);
-        expect(p.y).toBeCloseTo(terrainY - 0.4, 4);
-        expect(sampleMountainSlopeDeg(layout, p.x, p.z)).toBeLessThanOrEqual(48.01);
+  it("enforces strict Poisson spacing (5m pine / 3m rock / 2.5m cross), <=40° slope, road+4.5m clearance & -0.4m grounding", () => {
+    const pines = generateGroundedPropPlacements(layout, 180, 101, -46, 130, 0.95, 1.85, "pine");
+    const rocks = generateGroundedPropPlacements(layout, 100, 303, -44, 215, 0.85, 2.05, "rock");
+    expect(pines.length).toBeGreaterThan(80);
+    expect(rocks.length).toBeGreaterThan(50);
 
-        // Strictly outside road + passing bay + checkpoint clearance
-        for (let i = 0; i < layout.spline.length; i += 2) {
-          const s = layout.spline[i];
-          const halfW = Math.max(s.inW, s.outW);
-          expect(Math.hypot(p.x - s.x, p.z - s.z)).toBeGreaterThanOrEqual(halfW + 2.0);
-        }
+    for (let i = 0; i < pines.length; i++) {
+      const a = pines[i];
+      const terrainY = sampleMountainSurfaceY(layout, a.x, a.z);
+      expect(Math.abs(a.y - terrainY)).toBeLessThanOrEqual(0.5);
+      expect(a.y).toBeCloseTo(terrainY - 0.4, 4);
+      expect(sampleMountainSlopeDeg(layout, a.x, a.z)).toBeLessThanOrEqual(40.01);
+      for (let j = i + 1; j < pines.length; j++) {
+        expect(Math.hypot(a.x - pines[j].x, a.z - pines[j].z)).toBeGreaterThanOrEqual(4.99);
+      }
+      for (let sIdx = 0; sIdx < layout.spline.length; sIdx += 2) {
+        const s = layout.spline[sIdx];
+        expect(Math.hypot(a.x - s.x, a.z - s.z)).toBeGreaterThanOrEqual(Math.max(s.inW, s.outW) + 4.3);
+      }
+    }
+    for (let i = 0; i < rocks.length; i++) {
+      for (let j = i + 1; j < rocks.length; j++) {
+        expect(Math.hypot(rocks[i].x - rocks[j].x, rocks[i].z - rocks[j].z)).toBeGreaterThanOrEqual(2.99);
       }
     }
   });

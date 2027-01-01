@@ -1,32 +1,21 @@
+import type RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import type { MountainAudioExtras } from "./MountainAudioExtras.ts";
 import { MountainTrafficLogic, type NpcKind, type NpcTrafficUnit } from "./MountainTrafficLogic.ts";
 import type { MountainArchProp, MountainSplineSample } from "./MountainTypes.ts";
+import { NpcPhysicsVehicle } from "./NpcPhysicsVehicle.ts";
 
-interface NpcVisual {
-  root: THREE.Group;
-  wheels: THREE.Object3D[];
-  beams: THREE.Group;
-  beamMat: THREE.MeshBasicMaterial;
-  hazardMat: THREE.MeshStandardMaterial;
-}
-
-/** Headlight cone strictly aligned forward along +Z (apex at lens, widening outward along driving axis). */
+/** Headlight cone strictly aligned forward along +Z (apex at lens, hidden in clear daylight). */
 function buildHeadlightCone(kind: NpcKind): { group: THREE.Group; mat: THREE.MeshBasicMaterial } {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xfff0c2,
-    transparent: true,
-    opacity: 0.065,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+    color: 0xfff0c2, transparent: true, opacity: 0.065,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   });
   const len = kind === "bus" ? 10.5 : 8.5;
   const rad = kind === "bus" ? 1.35 : 1.05;
   const coneGeo = new THREE.ConeGeometry(rad, len, 14, 1, true);
-  // Tip sits at +Y, base at -Y -> rotateX(-PI/2) puts tip at -Z and base at +Z (widening forward along +Z!).
   coneGeo.rotateX(-Math.PI * 0.5);
   coneGeo.translate(0, 0, len * 0.5);
   const group = new THREE.Group();
@@ -37,15 +26,17 @@ function buildHeadlightCone(kind: NpcKind): { group: THREE.Group; mat: THREE.Mes
     c.position.set(sx, 0.86, lensZ);
     group.add(c);
   }
-  group.visible = false; // hidden during clear daytime!
+  group.visible = false;
   return { group, mat };
 }
 
-/** Three.js + audio runtime wrapper around pure MountainTrafficLogic. */
+/** Manages real Rapier Dynamic NPC vehicles, 4-wheel suspension stepping & cliff-fall ragdoll cleanup. */
 export class MountainTrafficManager {
   readonly logic: MountainTrafficLogic;
   readonly group = new THREE.Group();
-  private readonly visuals = new Map<number, NpcVisual>();
+  private readonly rigs = new Map<number, NpcPhysicsVehicle>();
+  private readonly world: RAPIER.World;
+  private readonly spline: readonly MountainSplineSample[];
   private readonly loader: ValleySceneLoader;
   private readonly audio: MountainAudioExtras;
   private readonly archRanges: Array<{ minS: number; maxS: number }>;
@@ -54,11 +45,14 @@ export class MountainTrafficManager {
   private blinkTime = 0;
 
   constructor(
+    world: RAPIER.World,
     spline: readonly MountainSplineSample[],
     archProps: readonly MountainArchProp[],
     loader: ValleySceneLoader,
     audio: MountainAudioExtras,
   ) {
+    this.world = world;
+    this.spline = spline;
     this.logic = new MountainTrafficLogic(spline);
     this.archRanges = archProps.map((a) => ({ minS: a.s - 9, maxS: a.s + 9 }));
     this.loader = loader;
@@ -77,8 +71,8 @@ export class MountainTrafficManager {
 
   reset(): void {
     this.logic.reset();
-    for (const v of this.visuals.values()) v.root.removeFromParent();
-    this.visuals.clear();
+    for (const rig of this.rigs.values()) rig.dispose();
+    this.rigs.clear();
   }
 
   onPlayerHorn(playerS: number): number {
@@ -91,6 +85,11 @@ export class MountainTrafficManager {
     return this.logic.units;
   }
 
+  /** Must be called inside Rapier fixed-dt substeps so NPC suspension stays silky solid. */
+  fixedUpdate(subDt: number): void {
+    for (const rig of this.rigs.values()) rig.fixedUpdate(subDt);
+  }
+
   update(
     dt: number,
     playerS: number,
@@ -99,62 +98,52 @@ export class MountainTrafficManager {
     playerLengthM: number,
     allowSpawn: boolean,
     duskStorm = false,
-  ): { oncomingWarning: boolean; oncomingDistM: number | null; mirrorScrapes: number; hitPlayer: boolean } {
+  ): { oncomingWarning: boolean; mirrorScrapes: number; hitPlayer: boolean; cliffFalls: number } {
     this.blinkTime += dt;
     const ev = this.logic.step(dt, playerS, playerLateralLeft, playerWidthM, playerLengthM, allowSpawn);
     for (const h of ev.npcHorns) this.audio.playMountainHorn(h.kind, h.distM, h.echo);
+    for (const f of ev.cliffFalls) this.audio.playCliffFallHorn(f.kind);
 
     const aliveIds = new Set<number>();
     const blinkOn = Math.sin(this.blinkTime * 11) > 0;
-
     for (const u of this.logic.units) {
       aliveIds.add(u.id);
-      let vis = this.visuals.get(u.id);
-      if (!vis) {
-        vis = this.spawnVisual(u);
-        this.visuals.set(u.id, vis);
+      let rig = this.rigs.get(u.id);
+      if (!rig) {
+        rig = this.spawnRig(u);
+        this.rigs.set(u.id, rig);
       }
-      vis.root.position.set(u.x, u.y + 0.035, u.z);
-      vis.root.rotation.order = "YXZ";
-      vis.root.rotation.set(u.pitchRad, u.yaw, 0);
-      for (const w of vis.wheels) w.rotation.x = u.wheelSpin;
-
       const inShadowArch = this.archRanges.some((r) => u.s >= r.minS && u.s <= r.maxS);
-      vis.beams.visible = inShadowArch || duskStorm;
-      vis.beamMat.opacity = u.flashHeadlights ? (blinkOn ? 0.08 : 0.025) : 0.065;
-      vis.hazardMat.emissiveIntensity = u.hazardBlink && blinkOn ? 2.4 : 0.25;
+      rig.syncVisuals(blinkOn, inShadowArch || duskStorm);
     }
 
-    for (const [id, vis] of this.visuals) {
+    for (const [id, rig] of this.rigs) {
       if (!aliveIds.has(id)) {
-        vis.root.removeFromParent();
-        this.visuals.delete(id);
+        rig.dispose();
+        this.rigs.delete(id);
       }
     }
 
     return {
       oncomingWarning: ev.oncomingWarning,
-      oncomingDistM: ev.oncomingDistM,
       mirrorScrapes: ev.mirrorScrapes,
       hitPlayer: ev.collisions.length > 0,
+      cliffFalls: ev.cliffFalls.length,
     };
   }
 
-  private spawnVisual(u: NpcTrafficUnit): NpcVisual {
+  private spawnRig(u: NpcTrafficUnit): NpcPhysicsVehicle {
     const proto = u.kind === "bus" ? this.busProto : this.vanProto;
     const root = new THREE.Group();
     const wheels: THREE.Object3D[] = [];
     if (proto) {
       const clone = proto.clone(true);
       enhanceModelMaterials(clone);
-      clone.traverse((o) => {
-        if (o.name.startsWith("wheel_")) wheels.push(o);
-      });
+      clone.traverse((o) => { if (o.name.startsWith("wheel_")) wheels.push(o); });
       root.add(clone);
     }
     const { group: beams, mat: beamMat } = buildHeadlightCone(u.kind);
     root.add(beams);
-
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0xffaa18, emissive: 0xff8800, emissiveIntensity: 0.25 });
     const hGeo = new THREE.SphereGeometry(0.11, 8, 6);
     const hz = u.kind === "bus" ? 2.75 : 1.98;
@@ -165,7 +154,7 @@ export class MountainTrafficManager {
       root.add(h);
     }
     this.group.add(root);
-    return { root, wheels, beams, beamMat, hazardMat };
+    return new NpcPhysicsVehicle(this.world, this.spline, u, root, wheels, beams, beamMat, hazardMat);
   }
 
   dispose(): void {

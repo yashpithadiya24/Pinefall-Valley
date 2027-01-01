@@ -89,19 +89,24 @@ export function buildMountainSurfaceGrid(samples, widths) {
         h = h * (1 - blend) + (ySum / wSum) * blend;
       }
 
-      // Strict road-corridor clearance carve: never protrude above roadDeckY - 0.22 m!
-      // Check against ALL spline samples within 16 m (handles stacked tiers cleanly!).
+      // Strict road-corridor + sheer outer cliff carve:
+      // NEVER leave a wide flat shallow outer shoulder beside the road!
       for (let i = 0; i < samples.length; i++) {
         const s = samples[i];
         const d = Math.hypot(x - s.x, z - s.z);
-        const carveR = Math.max(widths.innerW[i], widths.outerW[i]) + 1.5;
-        if (d < carveR) {
-          h = Math.min(h, s.y - 0.28);
-        } else if (d < carveR + 6.5) {
-          const t = (d - carveR) / 6.5;
-          // Smoothly cap near-road vertices so triangles bridging from outside never poke up through the deck!
-          const maxAllow = s.y - 0.24 + t * t * 3.8;
-          if (h > maxAllow && z >= s.z - 5.5) h = maxAllow;
+        const halfW = Math.max(widths.innerW[i], widths.outerW[i]);
+        const isDownhillSide = z > s.z + halfW * 0.6;
+        if (d < halfW + 1.5) {
+          h = Math.min(h, s.y - 0.65);
+        } else if (isDownhillSide && d < halfW + 10.5) {
+          // Carve steep recess beneath the 82-deg outer retaining drop so nothing catches falling wheels!
+          const t = (d - (halfW + 1.5)) / 9.0;
+          const recess = s.y - 16.0 + t * 2.5;
+          if (h > recess && z >= s.z + halfW * 0.6) h = Math.min(h, Math.max(-46, recess));
+        } else if (d < halfW + 6.5) {
+          const t = (d - (halfW + 1.5)) / 5.0;
+          const maxAllow = s.y - 0.45 + t * t * 3.4;
+          if (h > maxAllow && z >= s.z - 4.5) h = maxAllow;
         }
       }
 

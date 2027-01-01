@@ -171,17 +171,17 @@ export function computeRoadWidths(samples, features) {
 
   for (let i = 0; i < n; i++) {
     const p = samples[i];
-    const baseHalf = p.y > 170 ? 2.3 : p.y > 108 ? 2.4 : 2.5; // 4.6-5.0 m narrow mountain ledges!
+    const baseHalf = p.y > 170 ? 1.9 : p.y > 108 ? 2.0 : 2.1; // 3.8-4.2 m narrow cliff road!
     let inW = baseHalf;
     let outW = baseHalf;
     let guarded = false;
 
-    if (p.isHairpin) { inW = Math.max(inW, 4.3); outW = Math.max(outW, 4.3); guarded = true; }
+    if (p.isHairpin) { inW = Math.max(inW, 3.6); outW = Math.max(outW, 3.6); guarded = true; } // 7.2 m hairpin aprons
     for (const bay of features.passingBays) {
       const ds = Math.abs(p.s - bay.s);
       if (ds < 14) {
         const w = Math.cos((ds / 14) * Math.PI * 0.5);
-        inW = Math.max(inW, baseHalf + 2.8 * w * w); // widens cleanly to 7.6 m on inner cliff side
+        inW = Math.max(inW, baseHalf + 2.3 * w * w); // widens cleanly to 6.4 m total on inner cliff side
         if (ds < 8.5) isPassingBay[i] = 1;
         guarded = true;
       }

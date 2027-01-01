@@ -14,6 +14,7 @@ import { ensureRapierInit, type PhysicsWorld } from "../physics/PhysicsWorld.ts"
 import { VehicleController } from "../physics/VehicleController.ts";
 import { createLightingRig, type LightingRig } from "../viewer/LightingRig.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
+import { DynamicDebrisCrates } from "./DynamicDebrisCrates.ts";
 import { createDefaultMountainStore, LEGACY_TO_MOUNTAIN_ID, syncMountainAccessories } from "./MountainAppHelpers.ts";
 import { MountainAscentLoop, computeAscentPayout } from "./MountainAscentLoop.ts";
 import { MountainAudioExtras } from "./MountainAudioExtras.ts";
@@ -39,17 +40,16 @@ export class MountainApp {
   private readonly camera: THREE.PerspectiveCamera; private readonly lighting: LightingRig;
   private readonly hud: DriveHud; private readonly cargo: CargoManager; private readonly input: InputManager;
   private readonly audio = new MountainAudioExtras(); private readonly modals: MountainModals; private readonly garage: MountainGarageModal;
-  private readonly meta = createDefaultMountainStore();
+  private readonly meta = createDefaultMountainStore(); private readonly unsubs: Array<() => void> = [];
   private readonly handleResize = () => this.onResize();
   private readonly _iPos = new THREE.Vector3(); private readonly _iQuat = new THREE.Quaternion(); private readonly _fwd = new THREE.Vector3();
   private world: LoadedMountainWorld | null = null; private physics: MountainPhysicsWorld | null = null;
   private vehicle: VehicleController | null = null; private contactShadow: THREE.Mesh | null = null;
   private chaseCam: ChaseCamera | null = null; private traffic: MountainTrafficManager | null = null;
-  private ascent: MountainAscentLoop | null = null; private miniMap: MountainMiniMap | null = null;
-  private fx: MountainVisualPipeline | null = null; private juice: DriveJuice | null = null;
+  private debris: DynamicDebrisCrates | null = null; private ascent: MountainAscentLoop | null = null;
+  private miniMap: MountainMiniMap | null = null; private fx: MountainVisualPipeline | null = null; private juice: DriveJuice | null = null;
   private activeVeh: MountainVehicleId = "kei_climber"; private lastSafeS = 16; private muted = false; private paused = false; private disposed = false;
-  private lastTime = performance.now(); private lastEdgeWarn = 0; private lastOncomingWarn = 0; private lastTimeScale = 1.0;
-  private fpsAccum = 0; private fpsFrames = 0; private hudAccum = 0; private recoverCd = 0;
+  private lastTime = performance.now(); private lastTimeScale = 1.0; private fpsAccum = 0; private fpsFrames = 0; private hudAccum = 0; private recoverCd = 0;
 
   constructor(hudRoot: HTMLElement, opts: MountainAppOptions) {
     this.opts = opts; this.renderer = opts.renderer; this.loader = opts.loader; this.bus = opts.bus;
@@ -68,7 +68,7 @@ export class MountainApp {
     this.modals = new MountainModals(hudRoot, {
       onStartAscent: (vid, greed) => void this.startRun(vid, greed), onOpenGarage: () => this.openGarage(),
       onBankAndDeliver: () => this.finishBankedRun(), onNextRun: () => this.returnToFoothill(),
-      onPushHigher: () => { const nxt = this.ascent?.pushHigher(); if (nxt) this.hud.showSign("ok", nxt.label, 1600); },
+      onPushHigher: () => { this.ascent?.pushHigher(); },
     });
     this.garage = new MountainGarageModal(hudRoot, {
       onPreview: (id) => void this.spawnVehicle(id, this.getSpawnPose(), false),
@@ -96,27 +96,34 @@ export class MountainApp {
     });
     this.input.mountTouchControls(this.hud.touchContainer);
     this.input.mountCameraDrag(this.renderer.domElement, { onDrag: (dx, dy) => this.chaseCam?.onOrbitDrag(dx, dy), onEnd: () => this.chaseCam?.onOrbitEnd() });
+    this.unsubs.push(this.bus.on("cargo:damaged", () => {
+      if (!this.vehicle || !this.debris) return;
+      const t = this.vehicle.chassis.translation(); const lv = this.vehicle.chassis.linvel();
+      this.debris.spawnTumblingCrate(t, lv, (Math.random() < 0.5 ? -1 : 1) * 2.2, (Math.random() - 0.5) * 1.5);
+    }));
     window.addEventListener("resize", this.handleResize);
     void this.bootstrap();
     this.renderer.setAnimationLoop(() => this.tick());
   }
 
   private gState(): MountainGarageState { return { ...this.meta, equipped: this.activeVeh }; }
-  private getSpawnPose() { const cp = this.world?.layout.checkpoints[0]; return { x: cp?.x ?? 185, y: (cp?.y ?? 0) + 0.35, z: cp?.z ?? 0, yaw: cp?.yaw ?? 0 }; }
+  private getSpawnPose() { const cp = this.world?.layout.checkpoints[0]; return { x: cp?.x ?? -98, y: (cp?.y ?? 0) + 0.35, z: cp?.z ?? 118, yaw: cp?.yaw ?? 1.57 }; }
   private openDispatch(): void { if (this.world) this.modals.showDispatch(this.activeVeh, this.meta.coins, this.meta.unlocked, this.meta.sandboxAll); }
   private openGarage(): void { this.chaseCam?.setShowroomMode(true); this.garage.show(this.gState()); }
   private toggleMute(): void { this.muted = !this.muted; this.audio.setMuted(this.muted); uiAudio.setMuted(this.muted); this.hud.setMuted(this.muted); }
   private togglePause(): void { if (this.modals.isOpen() || this.garage.isOpen()) return; this.paused = !this.paused; this.hud.setPaused(this.paused); }
-  private cycleCamera(): void { if (!this.chaseCam) return; const m = this.chaseCam.cycleCameraMode(); this.hud.setCameraModeLabel(m); this.hud.showSign("info", m === "INTERIOR" ? "CAB" : m, 900); }
+  private cycleCamera(): void { if (!this.chaseCam) return; this.hud.setCameraModeLabel(this.chaseCam.cycleCameraMode()); }
 
   private async bootstrap(): Promise<void> {
     try {
       this.opts.onLoadProgress?.(20, "Loading Physics Engine…"); await ensureRapierInit(); if (this.disposed) return;
-      this.opts.onLoadProgress?.(46, "Carving Spiral Mountain Pass…");
+      this.opts.onLoadProgress?.(46, "Carving Mountain Cliffs…");
       const loaded = await loadMountainWorld(this.loader, (msg) => this.opts.onLoadProgress?.(68, msg)); if (this.disposed) return;
       this.world = loaded; this.scene.add(loaded.group);
       this.physics = new MountainPhysicsWorld(loaded.layout, loaded.trimeshes);
-      this.traffic = new MountainTrafficManager(loaded.layout.spline, loaded.layout.archProps, this.loader, this.audio); await this.traffic.init(); this.scene.add(this.traffic.group);
+      this.traffic = new MountainTrafficManager(this.physics.world, loaded.layout.spline, loaded.layout.archProps, this.loader, this.audio);
+      await this.traffic.init(); this.scene.add(this.traffic.group);
+      this.debris = new DynamicDebrisCrates(this.physics.world); await this.debris.init(this.loader); this.scene.add(this.debris.group);
       this.ascent = new MountainAscentLoop(loaded.layout.checkpoints);
       this.miniMap = new MountainMiniMap(this.hud.miniMapSlot, loaded.layout);
       this.juice = new DriveJuice(this.scene);
@@ -145,13 +152,12 @@ export class MountainApp {
   }
 
   private async startRun(id: MountainVehicleId, greed: 1 | 2 | 3): Promise<void> {
-    this.traffic?.reset(); this.ascent?.startAscent(greed); this.lastSafeS = this.world?.layout.checkpoints[0]?.s ?? 16;
+    this.traffic?.reset(); this.debris?.clear(); this.ascent?.startAscent(greed); this.lastSafeS = this.world?.layout.checkpoints[0]?.s ?? 16;
     await this.spawnVehicle(id, this.getSpawnPose(), true, greed);
-    this.hud.showSign("ok", "CLIMB!", 1400);
   }
 
   private returnToFoothill(): void {
-    this.modals.hide(true); this.traffic?.reset(); this.ascent?.resetToDispatch(); this.lastSafeS = this.world?.layout.checkpoints[0]?.s ?? 16;
+    this.modals.hide(true); this.traffic?.reset(); this.debris?.clear(); this.ascent?.resetToDispatch(); this.lastSafeS = this.world?.layout.checkpoints[0]?.s ?? 16;
     if (this.vehicle) { const p = this.getSpawnPose(); this.vehicle.recover(p, p.yaw, 0.2); this.chaseCam?.snap(this.vehicle.getTelemetry(), this.vehicle.config); }
     this.openDispatch();
   }
@@ -168,7 +174,7 @@ export class MountainApp {
     this.audio.unlock(); this.audio.playMountainHorn("player", 0, false); this.hud.pulseHorn();
     const t = this.vehicle.getTelemetry();
     const hit = findNearestSplineSample(this.world.layout.spline, t.position.x, t.position.z, t.position.y, this.lastSafeS);
-    if ((this.traffic?.onPlayerHorn(hit.sample.s) ?? 0) > 0) this.hud.showSign("warn", "ONCOMING!", 1800);
+    this.traffic?.onPlayerHorn(hit.sample.s);
   }
 
   private triggerRecover(reason: RecoveryReason): void {
@@ -176,11 +182,10 @@ export class MountainApp {
     const safe = findLastSafeBayOrCheckpoint(this.world.layout, this.lastSafeS);
     this.vehicle.recover(safe, safe.yaw, 0.55); this.chaseCam?.snap(this.vehicle.getTelemetry(), this.vehicle.config);
     if (reason !== "manual") {
-      this.ascent?.recordFallRecovery();
-      this.cargo.sim.damageCooldown = 0;
+      this.ascent?.recordFallRecovery(); this.cargo.sim.damageCooldown = 0;
       this.cargo.sim.step(0.016, { lateralAccel: 0, longAccel: 0, verticalAccel: 0, rollDeg: 0, isFlipped: true });
     }
-    this.recoverCd = 1.2; this.hud.showSign("ok", safe.label, 1400);
+    this.recoverCd = 1.2;
   }
 
   private tick(): void {
@@ -191,10 +196,10 @@ export class MountainApp {
       const hold = this.modals.isOpen() || this.garage.isOpen();
       const inp = hold ? { throttle: 0, steer: 0, handbrake: true } : this.input.sample();
       this.physics.step(dt * this.lastTimeScale, (fdt) => {
-        this.vehicle?.capturePrevPose(); this.vehicle?.fixedUpdate(fdt, inp);
+        this.vehicle?.capturePrevPose(); this.vehicle?.fixedUpdate(fdt, inp); this.traffic?.fixedUpdate(fdt);
         if (!hold && this.vehicle) this.cargo.update(fdt, this.vehicle.getTelemetry());
       });
-      this.vehicle.syncVisuals(this.physics.getInterpolationAlpha());
+      this.vehicle.syncVisuals(this.physics.getInterpolationAlpha()); this.debris?.update(dt);
       const tel = this.vehicle.getTelemetry();
       this.vehicle.getInterpolatedPose(this.physics.getInterpolationAlpha(), this._iPos, this._iQuat);
       this._fwd.set(0, 0, 1).applyQuaternion(this._iQuat);
@@ -206,18 +211,12 @@ export class MountainApp {
       const edge = evaluateRoadEdge(this.world.layout, tel.position.x, tel.position.y, tel.position.z, this.vehicle.config.lowerCollider.halfX * VEHICLE_WORLD_SCALE, this.lastSafeS);
       if (!edge.hasFallenOff && tel.groundedWheels >= 2) this.lastSafeS = hit.sample.s;
       this.vehicle.setHazardModifiers(0, edge.gripMultiplier);
-      if (!hold && edge.onEdge) {
-        if (now - this.lastEdgeWarn > 900) { this.lastEdgeWarn = now; this.hud.showSign("warn", "EDGE!", 750); }
-        this.audio.playEdgeCrumble(); this.juice?.spawnBurst(tel.position.x, tel.position.y - 0.1, tel.position.z, 2, "dirt");
-      }
+      if (!hold && edge.onEdge) { this.audio.playEdgeCrumble(); this.juice?.spawnBurst(tel.position.x, tel.position.y - 0.1, tel.position.z, 2, "dirt"); }
       if (!hold && this.recoverCd <= 0 && (edge.hasFallenOff || tel.isFlipped)) this.triggerRecover("water");
 
       const tr = this.traffic?.update(dt, hit.sample.s, hit.lateralLeft, this.vehicle.config.lowerCollider.halfX * 2 * VEHICLE_WORLD_SCALE, this.vehicle.config.lowerCollider.halfZ * 2 * VEHICLE_WORLD_SCALE, this.ascent.phase === "CLIMBING" && !hold);
-      if (tr) {
-        if (tr.oncomingWarning && tr.oncomingDistM !== null && now - this.lastOncomingWarn > 2200) { this.lastOncomingWarn = now; this.hud.showSign("warn", "ONCOMING!", 1200); }
-        if (tr.mirrorScrapes > 0) { this.ascent.recordMirrorScrape(tr.mirrorScrapes); this.audio.playMirrorScrapeCheer(); this.fx?.triggerImpact(0.045, -1.0); this.hud.showToast("MIRROR SCRAPE! +80 c", 1800); }
-        if (tr.hitPlayer) { this.chaseCam?.addShake(0.24); this.fx?.triggerImpact(0.045, -1.5); }
-      }
+      if (tr && tr.mirrorScrapes > 0) { this.ascent.recordMirrorScrape(tr.mirrorScrapes); this.audio.playMirrorScrapeCheer(); this.fx?.triggerImpact(0.045, -1.0); }
+      if (tr && tr.hitPlayer) { this.chaseCam?.addShake(0.24); this.fx?.triggerImpact(0.045, -1.5); }
 
       this.ascent.tick(dt); const target = this.ascent.getCurrentTarget();
       if (!hold && this.ascent.phase === "CLIMBING" && target && Math.hypot(tel.position.x - target.x, tel.position.z - target.z) < 6.5 && Math.abs(tel.position.y - target.y) < 3.5 && Math.abs(tel.speedMps) < 1.8) {
@@ -241,8 +240,9 @@ export class MountainApp {
   private onResize(): void { this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix(); this.renderer.setSize(window.innerWidth, window.innerHeight); this.fx?.resize(window.innerWidth, window.innerHeight); }
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.renderer.setAnimationLoop(null);
-    window.removeEventListener("resize", this.handleResize); this.input.dispose(); this.hud.dispose(); this.modals.dispose(); this.garage.dispose();
-    this.miniMap?.dispose(); this.traffic?.dispose(); this.fx?.dispose(); this.juice?.dispose(); this.audio.dispose(); this.lighting.dispose();
+    window.removeEventListener("resize", this.handleResize); for (const u of this.unsubs) u();
+    this.input.dispose(); this.hud.dispose(); this.modals.dispose(); this.garage.dispose();
+    this.miniMap?.dispose(); this.traffic?.dispose(); this.debris?.dispose(); this.fx?.dispose(); this.juice?.dispose(); this.audio.dispose(); this.lighting.dispose();
     this.world?.scenery.dispose(); this.cargo.clear(); this.vehicle?.dispose(); this.physics?.dispose();
   }
 }

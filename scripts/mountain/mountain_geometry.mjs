@@ -102,19 +102,29 @@ export function buildMountainMeshes(samples, widths) {
     const rightIsValley = smoothstep(-0.28, 0.28, -p.lz);
     const isHairpin = p.isHairpin;
 
-    // Retaining wall skirts drop straight down beneath BOTH sides (anchoring the road solidly into terrain!)
+    // Tiny 0.25 m bevelled outer lip -> IMMEDIATE near-vertical ~82-deg sheer drop (18 m down, 2.4 m out)!
     const stoneL = isHairpin ? [0.58, 0.54, 0.48] : zoneColor(p.y, "wall", rNoise);
-    const dropL = 4.5 + leftIsValley * 4.5;
-    const [lu0, lv0] = rockUV(lX, p.y - 0.06, lZ);
-    const [lu1, lv1] = rockUV(lX + p.lx * 0.85, p.y - dropL, lZ + p.lz * 0.85);
-    addV(wall, lX, p.y - 0.06, lZ, stoneL, lu0, lv0);
-    addV(wall, lX + p.lx * 0.85, p.y - dropL, lZ + p.lz * 0.85, [stoneL[0] * 0.72, stoneL[1] * 0.70, stoneL[2] * 0.68], lu1, lv1);
+    const dropL = 6.0 + leftIsValley * 14.0;
+    const outL = 0.25 + leftIsValley * 2.15;
+    const lLipX = lX + p.lx * 0.25, lLipZ = lZ + p.lz * 0.25;
+    const lBotX = lX + p.lx * outL, lBotZ = lZ + p.lz * outL;
+    const [lu0, lv0] = rockUV(lX, p.y - 0.04, lZ);
+    const [luM, lvM] = rockUV(lLipX, p.y - 0.14, lLipZ);
+    const [lu1, lv1] = rockUV(lBotX, p.y - dropL, lBotZ);
+    addV(wall, lX, p.y - 0.04, lZ, stoneL, lu0, lv0);
+    addV(wall, lLipX, p.y - 0.14, lLipZ, [stoneL[0] * 0.90, stoneL[1] * 0.88, stoneL[2] * 0.86], luM, lvM);
+    addV(wall, lBotX, p.y - dropL, lBotZ, [stoneL[0] * 0.62, stoneL[1] * 0.60, stoneL[2] * 0.58], lu1, lv1);
 
-    const dropR = 4.5 + rightIsValley * 4.5;
-    const [ru0, rv0] = rockUV(rX, p.y - 0.06, rZ);
-    const [ru1, rv1] = rockUV(rX - p.lx * 0.85, p.y - dropR, rZ - p.lz * 0.85);
-    addV(wall, rX, p.y - 0.06, rZ, stoneL, ru0, rv0);
-    addV(wall, rX - p.lx * 0.85, p.y - dropR, rZ - p.lz * 0.85, [stoneL[0] * 0.72, stoneL[1] * 0.70, stoneL[2] * 0.68], ru1, rv1);
+    const dropR = 6.0 + rightIsValley * 14.0;
+    const outR = 0.25 + rightIsValley * 2.15;
+    const rLipX = rX - p.lx * 0.25, rLipZ = rZ - p.lz * 0.25;
+    const rBotX = rX - p.lx * outR, rBotZ = rZ - p.lz * outR;
+    const [ru0, rv0] = rockUV(rX, p.y - 0.04, rZ);
+    const [ruM, rvM] = rockUV(rLipX, p.y - 0.14, rLipZ);
+    const [ru1, rv1] = rockUV(rBotX, p.y - dropR, rBotZ);
+    addV(wall, rX, p.y - 0.04, rZ, stoneL, ru0, rv0);
+    addV(wall, rLipX, p.y - 0.14, rLipZ, [stoneL[0] * 0.90, stoneL[1] * 0.88, stoneL[2] * 0.86], ruM, rvM);
+    addV(wall, rBotX, p.y - dropR, rBotZ, [stoneL[0] * 0.62, stoneL[1] * 0.60, stoneL[2] * 0.58], ru1, rv1);
 
     // Compact rock-cut inner cliff bank STRICTLY on the uphill (-Z) side, capped at <= 6.2 m so it NEVER pierces upper tiers!
     const bankH_L = p.tag === "tunnel" ? 6.5 : (1 - leftIsValley) * (4.2 + Math.abs(Math.sin(p.s * 0.14)) * 2.0);
@@ -150,9 +160,11 @@ export function buildMountainMeshes(samples, widths) {
       pushQuad(road.idx, pr + 0, pr + 1, iM, iL);
       pushQuad(road.idx, pr + 1, pr + 2, iR, iM);
 
-      const wb = i * 4, wp0 = (i - 1) * 4;
+      const wb = i * 6, wp0 = (i - 1) * 6;
       pushQuad(wall.idx, wb + 0, wp0 + 0, wp0 + 1, wb + 1);
-      pushQuad(wall.idx, wp0 + 2, wb + 2, wb + 3, wp0 + 3);
+      pushQuad(wall.idx, wb + 1, wp0 + 1, wp0 + 2, wb + 2);
+      pushQuad(wall.idx, wp0 + 3, wb + 3, wb + 4, wp0 + 4);
+      pushQuad(wall.idx, wp0 + 4, wb + 4, wb + 5, wp0 + 5);
 
       const cb = i * 4, cp0 = (i - 1) * 4;
       pushQuad(cliff.idx, cp0 + 0, cb + 0, cb + 1, cp0 + 1);

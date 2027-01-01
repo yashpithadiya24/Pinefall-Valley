@@ -90,8 +90,6 @@ export const DRIVE_HUD_HTML = `
   </div>
 
   <div class="mist-overlay hidden" id="mist-overlay"></div>
-  <div class="combo-popup-layer" id="combo-popup-layer"></div>
-  <div class="hazard-sign hidden" id="sign-banner"><span class="sign-icon" id="sign-icon">⚠</span><span id="sign-text">MUD</span></div>
   <div class="touch-layer" id="touch-layer"></div>
   <div class="loading-banner" id="d-loading">Initializing physics...</div>
 `;
