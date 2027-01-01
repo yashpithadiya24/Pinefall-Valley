@@ -63,32 +63,32 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
   scene.environment = sunnyEnv;
   scene.environmentIntensity = 0.88; // matte materials clamp envMapIntensity = 0.12
 
-  const skyFallback = new THREE.Color(0x9bd0ee);
+  const skyFallback = new THREE.Color(0x78b6ea);
   const galleryBg = new THREE.Color(0xedf1f5);
-  const valleyFog = new THREE.FogExp2(0xcde0e4, 0.00155);
+  const valleyFog = new THREE.Fog(0xbfd8ee, 140, 520);
 
   scene.background = skyFallback;
   scene.fog = valleyFog;
 
-  // Tuned sky-to-forest-floor HemisphereLight bounce (subtle GI approximation)
-  const hemi = new THREE.HemisphereLight(0xfff1d8, 0x3b5630, 0.68);
+  // Deep cobalt-sky / warm-rock HemisphereLight for rich 3D cliff facets & contrast
+  const hemi = new THREE.HemisphereLight(0x5b9bd5, 0x7c5a3c, 0.62);
   hemi.position.set(0, 120, 0);
   group.add(hemi);
 
-  // Subtle upward warm ground-bounce fill illuminating vehicle undersides & checkpost eaves
-  const bounceFill = new THREE.DirectionalLight(0xc9b48a, 0.34);
+  // Subtle upward warm ground-bounce fill illuminating vehicle undersides & rock overhangs
+  const bounceFill = new THREE.DirectionalLight(0xc8a478, 0.28);
   bounceFill.position.set(-42, -38, 60);
   bounceFill.castShadow = false;
   group.add(bounceFill);
 
-  // Texel-snapped PCFSoftShadowMap directional sun
-  const sun = new THREE.DirectionalLight(0xffe7c2, 2.35);
-  sun.position.set(92, 108, 72);
+  // Crisp golden sunlit directional key light casting sharp-edged soft shadows
+  const sun = new THREE.DirectionalLight(0xffdfad, 2.75);
+  sun.position.set(110, 125, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.045;
-  sun.shadow.radius = 3.2;
+  sun.shadow.bias = -0.00035;
+  sun.shadow.normalBias = 0.04;
+  sun.shadow.radius = 2.0;
   sun.shadow.camera.near = 20;
   sun.shadow.camera.far = 560;
   const d = 225;
@@ -102,7 +102,7 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
 
   scene.add(group);
 
-  const sunOffset = new THREE.Vector3(92, 108, 72);
+  const sunOffset = new THREE.Vector3(110, 125, 80);
   let activeHalfExtent = d;
   const _right = new THREE.Vector3();
   const _up = new THREE.Vector3();
@@ -147,13 +147,15 @@ export function createLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRende
         if (!stormEnv) stormEnv = buildProceduralEnvMap(renderer, "dusk_storm");
         scene.environment = stormEnv;
         scene.environmentIntensity = 0.68;
+        scene.fog = new THREE.Fog(0x4c5d73, 45, 230);
         bounceFill.color.setHex(0x526b82);
         bounceFill.intensity = 0.26;
       } else {
         scene.environment = sunnyEnv;
         scene.environmentIntensity = 0.88;
-        bounceFill.color.setHex(0xc9b48a);
-        bounceFill.intensity = 0.34;
+        scene.fog = valleyFog;
+        bounceFill.color.setHex(0xc8a478);
+        bounceFill.intensity = 0.28;
       }
     },
     setShadowSize(size) {

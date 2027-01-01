@@ -67,8 +67,8 @@ async function main() {
     // Beside-bay crane sits on the inner mountain side (+left), pallet adjacent along road.
     const bayX = p.x;
     const bayZ = p.z;
-    const craneX = p.x + p.lx * 3.9;
-    const craneZ = p.z + p.lz * 3.9;
+    const craneX = p.x + p.lx * p.innerSign * 3.9;
+    const craneZ = p.z + p.lz * p.innerSign * 3.9;
     const palletX = craneX + p.tx * 3.2;
     const palletZ = craneZ + p.tz * 3.2;
     return {
@@ -100,6 +100,21 @@ async function main() {
     innerOffsetX: Number(b.lx.toFixed(4)),
     innerOffsetZ: Number(b.lz.toFixed(4)),
   }));
+
+  const hairpins = (features.hairpins ?? []).map((hi, idx) => {
+    const p = samples[hi];
+    const ox = -p.lx * p.innerSign;
+    const oz = -p.lz * p.innerSign;
+    return {
+      id: `hairpin_${idx + 1}`,
+      s: Number(p.s.toFixed(1)),
+      x: Number((p.x + ox * 4.4).toFixed(2)),
+      y: Number(p.y.toFixed(2)),
+      z: Number((p.z + oz * 4.4).toFixed(2)),
+      rotY: Number(yawFromTangent(p.tx, p.tz).toFixed(4)),
+      turnRight: p.innerSign > 0,
+    };
+  });
 
   const archProps = [];
   const ov = samples[features.overhangIdx];
@@ -146,6 +161,7 @@ async function main() {
     ],
     checkpoints,
     passingBays,
+    hairpins,
     archProps,
     waterfallPoint: { s: Number(wf.s.toFixed(1)), x: Number(wf.x.toFixed(2)), y: Number(wf.y.toFixed(2)), z: Number(wf.z.toFixed(2)) },
     rockfallZones: features.rockfalls.map((ri, idx) => {
@@ -161,6 +177,7 @@ async function main() {
       tz: Number(p.tz.toFixed(4)),
       lx: Number(p.lx.toFixed(4)),
       lz: Number(p.lz.toFixed(4)),
+      innerSign: p.innerSign,
       inW: Number(widths.innerW[i].toFixed(2)),
       outW: Number(widths.outerW[i].toFixed(2)),
       grade: Number(p.gradeDeg.toFixed(1)),

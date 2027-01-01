@@ -116,14 +116,14 @@ export class MountainApp {
       const loaded = await loadMountainWorld(this.loader, (msg) => this.opts.onLoadProgress?.(68, msg)); if (this.disposed) return;
       this.world = loaded; this.scene.add(loaded.group);
       this.physics = new MountainPhysicsWorld(loaded.layout, loaded.trimeshes);
-      this.traffic = new MountainTrafficManager(loaded.layout.spline, this.loader, this.audio); await this.traffic.init(); this.scene.add(this.traffic.group);
+      this.traffic = new MountainTrafficManager(loaded.layout.spline, loaded.layout.archProps, this.loader, this.audio); await this.traffic.init(); this.scene.add(this.traffic.group);
       this.ascent = new MountainAscentLoop(loaded.layout.checkpoints);
       this.miniMap = new MountainMiniMap(this.hud.miniMapSlot, loaded.layout);
       this.juice = new DriveJuice(this.scene);
       this.fx = new MountainVisualPipeline(this.renderer, this.scene, this.camera, loaded.group);
       this.chaseCam = new ChaseCamera(this.camera, (x, z) => this.physics?.sampleGroundHeight(x, z, this._iPos.y) ?? 0);
       await this.spawnVehicle("kei_climber", this.getSpawnPose(), false);
-      this.opts.onLoadReady?.(); this.openDispatch();
+      this.hud.setLoading(null); this.opts.onLoadReady?.(); this.openDispatch();
     } catch (err) {
       const msg = `Mountain load failed: ${err instanceof Error ? err.message : String(err)}`; console.error(err); this.opts.onLoadError?.(msg);
     }
@@ -231,7 +231,7 @@ export class MountainApp {
       if (this.fx) this.lastTimeScale = this.fx.stepFrame(dt, this.lighting, this.camera, this._iPos, this.vehicle.modelRoot, this._iQuat, tel.speedMps, tel.steerAngle, tel.groundedWheels, edge.onEdge, 0.72, 1.3, Boolean(this.chaseCam?.isShowroom()), (x, z) => this.physics?.sampleGroundHeight(x, z, this._iPos.y) ?? 0);
       this.hudAccum += dt;
       if (this.hudAccum >= 0.08) { this.hud.updateTelemetry(tel.speedKmh, `${this.physics.findNearestLocationLabel(tel.position.x, tel.position.z, tel.position.y)} · ${Math.round(tel.position.y)}m`, edge.wetSlick); this.hudAccum = 0; }
-      this.world.cloudGroup.rotation.y += dt * 0.004;
+      this.world.scenery.update(dt);
     }
     this.renderer.info.reset(); if (this.fx) this.fx.render(); else this.renderer.render(this.scene, this.camera);
     this.fpsAccum += dt; this.fpsFrames += 1;
@@ -243,6 +243,6 @@ export class MountainApp {
     if (this.disposed) return; this.disposed = true; this.renderer.setAnimationLoop(null);
     window.removeEventListener("resize", this.handleResize); this.input.dispose(); this.hud.dispose(); this.modals.dispose(); this.garage.dispose();
     this.miniMap?.dispose(); this.traffic?.dispose(); this.fx?.dispose(); this.juice?.dispose(); this.audio.dispose(); this.lighting.dispose();
-    this.cargo.clear(); this.vehicle?.dispose(); this.physics?.dispose();
+    this.world?.scenery.dispose(); this.cargo.clear(); this.vehicle?.dispose(); this.physics?.dispose();
   }
 }

@@ -29,7 +29,8 @@ export function evaluateRoadEdge(
 ): EdgeStatus {
   const hit = findNearestSplineSample(layout.spline, x, z, y, sHint);
   const s = hit.sample;
-  const lateralOut = -hit.lateralLeft;
+  const innerSign = s.innerSign ?? 1;
+  const lateralOut = -hit.lateralLeft * innerSign; // positive toward the outer cliff drop on BOTH east & west legs!
   const outerTirePos = lateralOut + vehicleHalfWidthM * 0.72;
   const outerEdgeDistM = s.outW - outerTirePos;
   const onEdge = s.edge === 1 && lateralOut > 0 && outerEdgeDistM <= OUTER_CRUMBLE_STRIP_M && outerEdgeDistM >= -1.2;

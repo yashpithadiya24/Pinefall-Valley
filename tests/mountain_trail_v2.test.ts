@@ -25,6 +25,7 @@ describe("Mountain Trail v2 — Spiral pass, oncoming traffic AI, push-your-luck
       "sky_peak",
     ]);
     expect(layout.passingBays.length).toBeGreaterThanOrEqual(8);
+    expect((layout.hairpins ?? []).length).toBeGreaterThanOrEqual(7);
     expect(layout.archProps.some((a) => a.role === "overhang")).toBe(true);
     expect(layout.archProps.filter((a) => a.role === "tunnel").length).toBe(3);
 
@@ -42,19 +43,21 @@ describe("Mountain Trail v2 — Spiral pass, oncoming traffic AI, push-your-luck
     expect(npc).not.toBeNull();
     expect(traffic.onPlayerHorn(200).length).toBe(1);
 
-    // Clear pass: player hugs inner cliff (+2.4 m left) -> NPC yields & blinks hazards
+    // Clear pass: player hugs inner cliff (+2.4 m * innerSign) -> NPC yields & blinks hazards
     const clearUnit = traffic.spawnAhead(400, "van", 18);
     expect(clearUnit).not.toBeNull();
-    const clearEv = traffic.step(0.1, 400, 2.4, 1.65, 3.4, false);
+    const s400 = layout.spline.find((p) => p.s >= 400)!;
+    const clearEv = traffic.step(0.1, 400, 2.4 * (s400.innerSign ?? 1), 1.65, 3.4, false);
     expect(clearUnit!.behavior).toBe("yield_pass");
     expect(clearUnit!.hazardBlink).toBe(true);
     expect(clearEv.oncomingWarning).toBe(true);
 
-    // Blocked lane: player sits dead-center (0.0 m) within 16 m -> NPC halts & flashes headlights
+    // Blocked lane: player sits near the NPC's outer lane within 16 m -> NPC halts & flashes headlights
     traffic.reset();
     const blockUnit = traffic.spawnAhead(300, "bus", 12);
     expect(blockUnit).not.toBeNull();
-    traffic.step(0.1, 300, -0.5, 1.65, 3.4, false);
+    const s300 = layout.spline.find((p) => p.s >= 300)!;
+    traffic.step(0.1, 300, -0.5 * (s300.innerSign ?? 1), 1.65, 3.4, false);
     expect(blockUnit!.behavior).toBe("blocked_wait");
     expect(blockUnit!.flashHeadlights).toBe(true);
 
@@ -96,9 +99,10 @@ describe("Mountain Trail v2 — Spiral pass, oncoming traffic AI, push-your-luck
 
   it("detects outer 0.45 m crumble grip drop, wet ledge slick & recovers to last safe bay", () => {
     const edgeSample = layout.spline.find((s) => s.edge === 1 && s.s > 80)!;
-    const ox = edgeSample.x - edgeSample.lx * (edgeSample.outW - 0.8);
-    const oz = edgeSample.z - edgeSample.lz * (edgeSample.outW - 0.8);
-    const onEdge = evaluateRoadEdge(layout, ox, edgeSample.y, oz, 0.82);
+    const innerSign = edgeSample.innerSign ?? 1;
+    const ox = edgeSample.x - edgeSample.lx * innerSign * (edgeSample.outW - 0.8);
+    const oz = edgeSample.z - edgeSample.lz * innerSign * (edgeSample.outW - 0.8);
+    const onEdge = evaluateRoadEdge(layout, ox, edgeSample.y, oz, 0.82, edgeSample.s);
     expect(onEdge.onEdge).toBe(true);
     expect(onEdge.gripMultiplier).toBeLessThan(0.7);
 
@@ -114,7 +118,7 @@ describe("Mountain Trail v2 — Spiral pass, oncoming traffic AI, push-your-luck
     const safe = findLastSafeBayOrCheckpoint(layout, bay.s + 12);
     expect(safe.y).toBeGreaterThanOrEqual(bay.y);
     const hit = findNearestSplineSample(layout.spline, safe.x, safe.z, safe.y);
-    expect(hit.lateralLeft).toBeGreaterThanOrEqual(-0.1);
+    expect(hit.lateralLeft * (hit.sample.innerSign ?? 1)).toBeGreaterThanOrEqual(-0.1);
   });
 
   it("verifies all 8 mountain Sculta GLBs are grounded at Y=0 with wheel nodes & preview PNGs", async () => {

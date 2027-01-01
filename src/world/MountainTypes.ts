@@ -15,6 +15,7 @@ export interface MountainSplineSample {
   tz: number;
   lx: number;
   lz: number;
+  innerSign?: number; // +1 when LEFT (+lx,+lz) faces mountain (-Z), -1 when RIGHT faces mountain
   inW: number;
   outW: number;
   grade: number;
@@ -64,6 +65,16 @@ export interface MountainArchProp {
   rotY: number;
 }
 
+export interface MountainHairpinSign {
+  id: string;
+  s: number;
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  turnRight: boolean;
+}
+
 export interface MountainLayout {
   version: number;
   worldModel: string;
@@ -73,6 +84,7 @@ export interface MountainLayout {
   assetManifest: string[];
   checkpoints: MountainCheckpoint[];
   passingBays: MountainPassingBay[];
+  hairpins?: MountainHairpinSign[];
   archProps: MountainArchProp[];
   waterfallPoint: { s: number; x: number; y: number; z: number };
   rockfallZones: Array<{ id: string; s: number; x: number; y: number; z: number }>;
@@ -156,6 +168,7 @@ export function sampleSplineAtS(spline: readonly MountainSplineSample[], s: numb
     tz: ntz,
     lx: ntz,
     lz: -ntx,
+    innerSign: -ntx <= 0 ? 1 : -1,
     inW: a.inW + (b.inW - a.inW) * t,
     outW: a.outW + (b.outW - a.outW) * t,
     grade: a.grade + (b.grade - a.grade) * t,

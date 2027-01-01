@@ -16,6 +16,7 @@ export interface NpcTrafficUnit {
   y: number;
   z: number;
   yaw: number;
+  pitchRad: number;
   behavior: NpcBehavior;
   hazardBlink: boolean;
   flashHeadlights: boolean;
@@ -69,7 +70,7 @@ export class MountainTrafficLogic {
     const widthM = chosen === "bus" ? 2.0 : 1.75;
     const lengthM = chosen === "bus" ? 5.6 : 4.0;
     const pt = sampleSplineAtS(this.spline, spawnS);
-    const laneLeft = -Math.max(0.55, pt.outW - widthM * 0.58 - 0.18);
+    const laneLeft = -(pt.innerSign ?? 1) * Math.max(0.55, pt.outW - widthM * 0.58 - 0.18);
     const unit: NpcTrafficUnit = {
       id: this.nextId++,
       kind: chosen,
@@ -83,6 +84,7 @@ export class MountainTrafficLogic {
       y: pt.y,
       z: pt.z + pt.lz * laneLeft,
       yaw: Math.atan2(-pt.tx, -pt.tz), // descending opposite to climb
+      pitchRad: (pt.grade * Math.PI) / 180, // nose pitches downhill as NPC descends
       behavior: "cruise",
       hazardBlink: false,
       flashHeadlights: false,
@@ -134,7 +136,7 @@ export class MountainTrafficLogic {
       const pt = sampleSplineAtS(this.spline, u.s);
       const ds = u.s - playerS; // + = NPC ahead of player
       const cruise = u.kind === "bus" ? CRUISE_SPEED_BUS : CRUISE_SPEED_VAN;
-      const desiredLaneLeft = -Math.max(0.55, pt.outW - u.widthM * 0.56 - 0.14);
+      const desiredLaneLeft = -(pt.innerSign ?? 1) * Math.max(0.55, pt.outW - u.widthM * 0.56 - 0.14);
       u.laneOffsetLeft += (desiredLaneLeft - u.laneOffsetLeft) * Math.min(1, dt * 2.5);
 
       const centerGap = Math.abs(playerLateralLeft - u.laneOffsetLeft);
@@ -186,6 +188,7 @@ export class MountainTrafficLogic {
       u.y = nextPt.y;
       u.z = nextPt.z + nextPt.lz * u.laneOffsetLeft;
       u.yaw = Math.atan2(-nextPt.tx, -nextPt.tz);
+      u.pitchRad = (nextPt.grade * Math.PI) / 180;
 
       if (longitudinalGap < 0.0 && sideClearance < 0.0) {
         u.hadCollision = true;

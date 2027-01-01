@@ -94,23 +94,21 @@ export function renderMountainOverviewPng(outPath, samples, features) {
   }
   drawLine(buf, W, H, 512, 0, 512, H, 1.5, 96, 120, 148, 220);
 
-  // Concentric elevation rings on left top-down panel
-  const mapTop = (p) => ({ x: 256 + p.x * 1.18, y: 256 + p.z * 1.18 });
-  for (const r of [40, 80, 120, 160, 185]) {
-    for (let a = 0; a < 180; a++) {
-      const ang = (a / 180) * Math.PI * 2;
-      blendPx(buf, W, H, 256 + Math.cos(ang) * r * 1.18, 256 + Math.sin(ang) * r * 1.18, 80, 108, 134, 100);
-    }
+  // Left panel: Top-down stacked switchback face (x in [-135..135], z in [-135..135])
+  const mapTop = (p) => ({ x: 256 + p.x * 1.82, y: 256 + p.z * 1.82 });
+  for (let gx = -120; gx <= 120; gx += 40) {
+    drawLine(buf, W, H, 256 + gx * 1.82, 20, 256 + gx * 1.82, 492, 0.5, 58, 82, 106, 95);
+    drawLine(buf, W, H, 20, 256 + gx * 1.82, 492, 256 + gx * 1.82, 0.5, 58, 82, 106, 95);
   }
 
-  // Isometric projection on right panel (0 m -> +220 m climb)
+  // Right panel: Front-South elevation view clearly displaying ALL stacked zig-zag switchbacks!
   const mapIso = (p) => ({
-    x: 768 + (p.x - p.z * 0.55) * 0.85,
-    y: 428 - p.y * 1.38 + (p.z + p.x * 0.35) * 0.28,
+    x: 768 + p.x * 1.72,
+    y: 446 - p.y * 1.56 + p.z * 0.22,
   });
 
-  // Cloud Sea translucent horizon band at Y = 128 m in iso panel
-  const cloudY = Math.round(428 - 128 * 1.38);
+  // Cloud Sea translucent horizon band at Y = 104 m in elevation panel
+  const cloudY = Math.round(446 - 104 * 1.56);
   for (let y = cloudY - 12; y <= cloudY + 12; y++) {
     const alpha = Math.round(70 * (1 - Math.abs(y - cloudY) / 13));
     for (let x = 524; x < W - 12; x++) blendPx(buf, W, H, x, y, 220, 236, 252, alpha);

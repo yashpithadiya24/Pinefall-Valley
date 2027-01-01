@@ -3,33 +3,41 @@ import { enhanceModelMaterials } from "../viewer/MaterialEnhancer.ts";
 import type { ValleySceneLoader } from "../viewer/ValleySceneLoader.ts";
 import type { MountainAudioExtras } from "./MountainAudioExtras.ts";
 import { MountainTrafficLogic, type NpcKind, type NpcTrafficUnit } from "./MountainTrafficLogic.ts";
-import type { MountainSplineSample } from "./MountainTypes.ts";
+import type { MountainArchProp, MountainSplineSample } from "./MountainTypes.ts";
 
 interface NpcVisual {
   root: THREE.Group;
   wheels: THREE.Object3D[];
+  beams: THREE.Group;
   beamMat: THREE.MeshBasicMaterial;
   hazardMat: THREE.MeshStandardMaterial;
 }
 
+/** Headlight cone strictly aligned forward along +Z (apex at lens, widening outward along driving axis). */
 function buildHeadlightCone(kind: NpcKind): { group: THREE.Group; mat: THREE.MeshBasicMaterial } {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xffeeb0,
+    color: 0xfff0c2,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.065,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const coneGeo = new THREE.ConeGeometry(kind === "bus" ? 2.1 : 1.7, 13, 12, 1, true);
-  coneGeo.rotateX(Math.PI * 0.5);
-  coneGeo.translate(0, 0, 6.5);
+  const len = kind === "bus" ? 10.5 : 8.5;
+  const rad = kind === "bus" ? 1.35 : 1.05;
+  const coneGeo = new THREE.ConeGeometry(rad, len, 14, 1, true);
+  // Tip sits at +Y, base at -Y -> rotateX(-PI/2) puts tip at -Z and base at +Z (widening forward along +Z!).
+  coneGeo.rotateX(-Math.PI * 0.5);
+  coneGeo.translate(0, 0, len * 0.5);
   const group = new THREE.Group();
-  for (const sx of [-0.6, 0.6]) {
+  const lensZ = kind === "bus" ? 2.78 : 1.98;
+  const lensX = kind === "bus" ? 0.66 : 0.56;
+  for (const sx of [-lensX, lensX]) {
     const c = new THREE.Mesh(coneGeo, mat);
-    c.position.set(sx, 0.9, kind === "bus" ? 2.7 : 1.9);
+    c.position.set(sx, 0.86, lensZ);
     group.add(c);
   }
+  group.visible = false; // hidden during clear daytime!
   return { group, mat };
 }
 
@@ -40,12 +48,19 @@ export class MountainTrafficManager {
   private readonly visuals = new Map<number, NpcVisual>();
   private readonly loader: ValleySceneLoader;
   private readonly audio: MountainAudioExtras;
+  private readonly archRanges: Array<{ minS: number; maxS: number }>;
   private busProto: THREE.Group | null = null;
   private vanProto: THREE.Group | null = null;
   private blinkTime = 0;
 
-  constructor(spline: readonly MountainSplineSample[], loader: ValleySceneLoader, audio: MountainAudioExtras) {
+  constructor(
+    spline: readonly MountainSplineSample[],
+    archProps: readonly MountainArchProp[],
+    loader: ValleySceneLoader,
+    audio: MountainAudioExtras,
+  ) {
     this.logic = new MountainTrafficLogic(spline);
+    this.archRanges = archProps.map((a) => ({ minS: a.s - 9, maxS: a.s + 9 }));
     this.loader = loader;
     this.audio = audio;
     this.group.name = "mountain_npc_traffic";
@@ -68,9 +83,7 @@ export class MountainTrafficManager {
 
   onPlayerHorn(playerS: number): number {
     const replies = this.logic.onPlayerHorn(playerS);
-    for (const r of replies) {
-      this.audio.playMountainHorn(r.kind, r.distM, true);
-    }
+    for (const r of replies) this.audio.playMountainHorn(r.kind, r.distM, true);
     return replies.length;
   }
 
@@ -85,6 +98,7 @@ export class MountainTrafficManager {
     playerWidthM: number,
     playerLengthM: number,
     allowSpawn: boolean,
+    duskStorm = false,
   ): { oncomingWarning: boolean; oncomingDistM: number | null; mirrorScrapes: number; hitPlayer: boolean } {
     this.blinkTime += dt;
     const ev = this.logic.step(dt, playerS, playerLateralLeft, playerWidthM, playerLengthM, allowSpawn);
@@ -100,10 +114,14 @@ export class MountainTrafficManager {
         vis = this.spawnVisual(u);
         this.visuals.set(u.id, vis);
       }
-      vis.root.position.set(u.x, u.y, u.z);
-      vis.root.rotation.y = u.yaw;
+      vis.root.position.set(u.x, u.y + 0.035, u.z);
+      vis.root.rotation.order = "YXZ";
+      vis.root.rotation.set(u.pitchRad, u.yaw, 0);
       for (const w of vis.wheels) w.rotation.x = u.wheelSpin;
-      vis.beamMat.opacity = u.flashHeadlights ? (blinkOn ? 0.34 : 0.06) : 0.16;
+
+      const inShadowArch = this.archRanges.some((r) => u.s >= r.minS && u.s <= r.maxS);
+      vis.beams.visible = inShadowArch || duskStorm;
+      vis.beamMat.opacity = u.flashHeadlights ? (blinkOn ? 0.08 : 0.025) : 0.065;
       vis.hazardMat.emissiveIntensity = u.hazardBlink && blinkOn ? 2.4 : 0.25;
     }
 
@@ -138,14 +156,16 @@ export class MountainTrafficManager {
     root.add(beams);
 
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0xffaa18, emissive: 0xff8800, emissiveIntensity: 0.25 });
-    const hGeo = new THREE.SphereGeometry(0.14, 8, 6);
-    for (const sx of [-0.82, 0.82]) {
+    const hGeo = new THREE.SphereGeometry(0.11, 8, 6);
+    const hz = u.kind === "bus" ? 2.75 : 1.98;
+    const hx = u.kind === "bus" ? 0.82 : 0.72;
+    for (const sx of [-hx, hx]) {
       const h = new THREE.Mesh(hGeo, hazardMat);
-      h.position.set(sx, 1.32, u.lengthM * 0.5 + 0.02);
+      h.position.set(sx, 1.15, hz);
       root.add(h);
     }
     this.group.add(root);
-    return { root, wheels, beamMat, hazardMat };
+    return { root, wheels, beams, beamMat, hazardMat };
   }
 
   dispose(): void {
