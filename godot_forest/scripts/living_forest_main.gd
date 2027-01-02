@@ -11,6 +11,10 @@ var truck: ForestTruck = null
 var cam: TruckCamera = null
 var hud: CockpitHud = null
 var audio: ForestAudio = null
+var winch: WinchController = null
+var director: ForestDirector = null
+var sun_light: DirectionalLight3D = null
+var world_env: Environment = null
 var bird_launches: int = 0
 
 var _pollen: GPUParticles3D = null
@@ -59,6 +63,26 @@ func _ready() -> void:
 	audio.terrain = terrain
 	add_child(audio)
 
+	winch = WinchController.new()
+	winch.name = "WinchController"
+	winch.truck = truck
+	winch.audio = audio
+	add_child(winch)
+	hud.winch = winch
+
+	director = ForestDirector.new()
+	director.name = "ForestDirector"
+	add_child(director)
+	director.initialize({
+		"terrain": terrain,
+		"scenery": scenery,
+		"truck": truck,
+		"cam": cam,
+		"audio": audio,
+		"sun": sun_light,
+		"env": world_env,
+	})
+
 	truck.horn_triggered.connect(_on_horn_triggered)
 	_build_pollen_motes()
 	_build_ambient_birds()
@@ -86,6 +110,7 @@ func _setup_environment_and_sun() -> void:
 	var we := WorldEnvironment.new()
 	we.name = "ForestEnvironment"
 	we.environment = env
+	world_env = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
@@ -98,6 +123,7 @@ func _setup_environment_and_sun() -> void:
 	sun.shadow_normal_bias = 1.15
 	sun.directional_shadow_max_distance = 72.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun_light = sun
 	add_child(sun)
 	sky_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
 
@@ -158,6 +184,8 @@ func _build_ambient_birds() -> void:
 func _on_horn_triggered(world_pos: Vector3) -> void:
 	if audio != null:
 		audio.play_horn()
+	if director != null:
+		director.notify_horn()
 	bird_launches += 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = bird_launches * 917 + 13

@@ -20,10 +20,11 @@ static func make_noise_tex(res: int, seed_val: int, freq: float, as_normal: bool
 	return tex
 
 
-static func build_creek_waters(parent: Node3D, path: ForestPath) -> void:
+static func build_creek_waters(parent: Node3D, path: ForestPath) -> Dictionary:
 	var water_mat := ShaderMaterial.new()
 	water_mat.shader = load("res://shaders/creek_water.gdshader")
 	water_mat.set_shader_parameter("ripple_normal", make_noise_tex(256, 3313, 0.09, true))
+	var nodes: Dictionary = {}
 
 	var creek_specs: Array[Dictionary] = [
 		{"name": "ShallowCreekWater", "pos": path.creek_pos, "fwd": path.creek_fwd, "y": ForestPath.CREEK_WATER_Y, "w": 44.0, "l": 12.0},
@@ -42,13 +43,15 @@ static func build_creek_waters(parent: Node3D, path: ForestPath) -> void:
 		mi.position = Vector3(sp["pos"].x, sp["y"], sp["pos"].z)
 		mi.rotation.y = atan2(f.x, f.z)
 		parent.add_child(mi)
+		nodes[sp["name"]] = mi
+	return nodes
 
 
-static func build_wooden_bridge(parent: Node3D, path: ForestPath) -> void:
+static func build_wooden_bridge(parent: Node3D, path: ForestPath) -> Dictionary:
 	var scene: PackedScene = load("res://assets/models/bridge_segment.glb")
 	if scene == null:
 		push_error("Missing bridge_segment.glb")
-		return
+		return {}
 	var bridge_root := Node3D.new()
 	bridge_root.name = "MossyWoodenBridge"
 	# Plank top sits at local y=0.96 m; scale.z=1.65 spans 9.9 m cleanly across the creek ravine
@@ -76,3 +79,9 @@ static func build_wooden_bridge(parent: Node3D, path: ForestPath) -> void:
 		sb.add_child(curb)
 	bridge_root.add_child(sb)
 	parent.add_child(bridge_root)
+	var planks: Array[Node3D] = []
+	for p_nm in ["plank_05", "plank_06"]:
+		var pn: Node = vis.find_child(p_nm, true, false)
+		if pn is Node3D:
+			planks.append(pn as Node3D)
+	return {"root": bridge_root, "deck_col": deck, "body": sb, "planks": planks}

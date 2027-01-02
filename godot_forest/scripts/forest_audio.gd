@@ -8,6 +8,8 @@ const MIX_RATE: float = 22050.0
 
 var truck: ForestTruck = null
 var terrain: ForestTerrain = null
+var rain_intensity: float = 0.0
+var sfx: ForestSfx = null
 
 var _players: Array[AudioStreamPlayer] = []
 var _amb_pb: AudioStreamGeneratorPlayback = null
@@ -17,6 +19,7 @@ var _eng_pb: AudioStreamGeneratorPlayback = null
 var _rng := RandomNumberGenerator.new()
 var _wind_lp: float = 0.0
 var _creek_lp: float = 0.0
+var _rain_lp: float = 0.0
 var _gravel_lp: float = 0.0
 var _eng_phase: float = 0.0
 var _horn_t: float = -1.0
@@ -34,6 +37,14 @@ func _ready() -> void:
 	_amb_pb = _make_gen_player("Ambience", -8.0)
 	_fol_pb = _make_gen_player("Foley", -9.0)
 	_eng_pb = _make_gen_player("Engine", -10.0)
+	sfx = ForestSfx.new()
+	sfx.name = "ForestSfx"
+	add_child(sfx)
+
+
+func play_sfx(sfx_name: String, vol_db: float = -2.0, pitch: float = 1.0) -> void:
+	if sfx != null:
+		sfx.play(sfx_name, vol_db, pitch)
 
 
 func _make_gen_player(bus_name: String, vol_db: float) -> AudioStreamGeneratorPlayback:
@@ -105,8 +116,12 @@ func _fill_ambience(creek_gain: float) -> void:
 		_creek_lp = lerpf(_creek_lp, cn, 0.14)
 		var creek_s: float = _creek_lp * 0.28 * creek_gain
 
+		var rn: float = _rng.randf_range(-1.0, 1.0)
+		_rain_lp = lerpf(_rain_lp, rn, 0.34)
+		var rain_s: float = _rain_lp * 0.32 * rain_intensity
+
 		var bird_s: float = 0.0
-		if _bird_t >= 0.0:
+		if _bird_t >= 0.0 and rain_intensity < 0.4:
 			_bird_t += 1.0 / MIX_RATE
 			var env: float = sin(clampf(_bird_t / 0.24, 0.0, 1.0) * PI)
 			var chirp_hz: float = _bird_base_hz + sin(_bird_t * 36.0) * 320.0 - _bird_t * 1400.0
@@ -115,7 +130,7 @@ func _fill_ambience(creek_gain: float) -> void:
 			if _bird_t > 0.26:
 				_bird_t = -1.0
 
-		var out: float = clampf(wind_s + creek_s + bird_s, -0.75, 0.75)
+		var out: float = clampf(wind_s + creek_s + rain_s + bird_s, -0.78, 0.78)
 		_amb_pb.push_frame(Vector2(out, out * 0.94))
 
 

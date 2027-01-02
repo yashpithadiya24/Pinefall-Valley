@@ -8,6 +8,7 @@ class_name ForestScenery
 var counts: Dictionary = {"pines": 0, "ferns": 0, "bushes": 0, "stones": 0, "boulders": 0}
 var min_trunk_dist: float = 999.0
 var trunk_positions: PackedVector3Array = PackedVector3Array()
+var fern_material: ShaderMaterial = null
 
 var _terrain: ForestTerrain = null
 var _rng := RandomNumberGenerator.new()
@@ -121,6 +122,10 @@ func _add_pine(x: float, z: float, road_dist: float, xfs_a: Array[Transform3D], 
 		cs.shape = trunk_shape
 		cs.position = Vector3(x, gy + 3.0, z)
 		trunk_body.add_child(cs)
+		var anchor := Node3D.new()
+		anchor.position = Vector3(x, gy + 1.15, z)
+		anchor.add_to_group("winch_anchor")
+		add_child(anchor)
 
 
 func _populate_ferns_and_undergrowth() -> void:
@@ -132,6 +137,7 @@ func _populate_ferns_and_undergrowth() -> void:
 	fern_mat.set_shader_parameter("wind_speed", 1.8)
 	fern_mat.set_shader_parameter("backlight_amount", 0.38)
 	fern_mat.set_shader_parameter("height_factor", 0.72)
+	fern_material = fern_mat
 
 	var fern_xfs: Array[Transform3D] = []; var fern_cols: Array[Color] = []
 	var bush_xfs: Array[Transform3D] = []; var bush_cols: Array[Color] = []
@@ -153,7 +159,9 @@ func _populate_ferns_and_undergrowth() -> void:
 				var q: Dictionary = _terrain.path.query(p.x, p.z)
 				if q["dist"] < q["half_w"] - 0.05: continue
 				var bl: Vector2 = _terrain.path.get_bridge_local(p.x, p.z)
-				if absf(bl.y) < 5.8 and absf(bl.x) < 3.1: continue
+				var end_a: float = Vector2(bl.x, bl.y - ForestPath.BRIDGE_SPAN_HALF).length()
+				var end_b: float = Vector2(bl.x, bl.y + ForestPath.BRIDGE_SPAN_HALF).length()
+				if (absf(bl.y) < 5.2 and absf(bl.x) < 3.0) or end_a < 2.2 or end_b < 2.2: continue
 				var gy: float = _terrain.get_height(p.x, p.z) - 0.14
 				var sc: float = _rng.randf_range(0.85, 1.55)
 				fern_xfs.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * _rng.randf_range(0.85, 1.2), sc)), Vector3(p.x, gy, p.z)))
@@ -167,6 +175,8 @@ func _populate_ferns_and_undergrowth() -> void:
 					bush_cols.append(Color(0.24, 0.42, 0.24).lightened(_rng.randf_range(0.0, 0.14)))
 			if _rng.randf() < 0.72:
 				var gp: Vector3 = cp + right * (side * (hw + _rng.randf_range(-0.08, 1.85)))
+				var gbl: Vector2 = _terrain.path.get_bridge_local(gp.x, gp.z)
+				if absf(gbl.y) < ForestPath.BRIDGE_SPAN_HALF + 2.2 and absf(gbl.x) < 3.2: continue
 				var gsc: float = _rng.randf_range(0.8, 1.45)
 				grass_xfs.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(gsc, gsc * 1.15, gsc)), Vector3(gp.x, _terrain.get_height(gp.x, gp.z) - 0.10, gp.z)))
 				grass_cols.append(Color(0.24, 0.41, 0.21).lightened(_rng.randf_range(0.0, 0.16)))

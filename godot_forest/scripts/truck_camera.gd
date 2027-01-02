@@ -17,6 +17,12 @@ var _orbit_pitch: float = 0.16
 var _dragging: bool = false
 var _smooth_pos: Vector3 = Vector3.ZERO
 var _initialized: bool = false
+var _shake: float = 0.0
+var _shake_t: float = 0.0
+
+
+func add_shake(amount: float) -> void:
+	_shake = maxf(_shake, clampf(amount, 0.0, 0.65))
 
 
 func _ready() -> void:
@@ -67,6 +73,10 @@ func _physics_process(delta: float) -> void:
 			var tgt_h: Vector3 = truck.to_global(Vector3(0.0, 1.06, 17.0))
 			global_position = eye_h
 			look_at(tgt_h, Vector3.UP)
+	if _shake > 0.004:
+		_shake_t += delta * 42.0
+		global_position += Vector3(sin(_shake_t * 1.3), cos(_shake_t * 1.7), sin(_shake_t * 0.9)) * _shake * 0.35
+		_shake = move_toward(_shake, 0.0, delta * 0.95)
 
 
 func _update_chase(delta: float) -> void:

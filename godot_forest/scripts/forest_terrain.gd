@@ -12,6 +12,8 @@ var path: ForestPath = ForestPath.new()
 var terrain_mesh: ArrayMesh = null
 var terrain_body: StaticBody3D = null
 var spawn_transform: Transform3D = Transform3D.IDENTITY
+var water_nodes: Dictionary = {}
+var bridge_info: Dictionary = {}
 
 var _heights: PackedFloat32Array = PackedFloat32Array()
 var _noise_macro := FastNoiseLite.new()
@@ -22,8 +24,8 @@ func _ready() -> void:
 	_setup_noises()
 	_build_height_field()
 	_build_terrain_mesh_and_collider()
-	ForestBridgeWater.build_creek_waters(self, path)
-	ForestBridgeWater.build_wooden_bridge(self, path)
+	water_nodes = ForestBridgeWater.build_creek_waters(self, path)
+	bridge_info = ForestBridgeWater.build_wooden_bridge(self, path)
 	_compute_spawn()
 
 

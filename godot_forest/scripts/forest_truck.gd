@@ -19,6 +19,9 @@ const BRAKE_FORCE: float = 72.0
 
 var terrain: ForestTerrain = null
 var headlights_on: bool = true
+var weather_friction: float = 2.8
+var mud_friction_cap: float = 9.9
+var mud_extra_damp: float = 0.0
 var crates: Array[RigidBody3D] = []
 var wheels: Array[VehicleWheel3D] = []
 var _cab_nodes: Array[Node3D] = []
@@ -203,6 +206,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_horn_cooldown = maxf(0.0, _horn_cooldown - delta)
+	var eff_fric: float = minf(weather_friction, mud_friction_cap)
+	for w in wheels:
+		w.wheel_friction_slip = eff_fric
+	linear_damp = 0.08 + mud_extra_damp
 	var steer_in: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 	var steer_target: float = steer_in * MAX_STEER_RAD
 	_steer_cur = move_toward(_steer_cur, steer_target, STEER_RATE * delta)
