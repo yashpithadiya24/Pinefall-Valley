@@ -1,9 +1,8 @@
 extends Control
 class_name ContractsMapView
 
-## Interactive forest valley route preview map for the 2-column Contracts Dispatch Board.
-## Highlights the selected contract path with an animated golden glow, start pin,
-## pulsing destination ring, bridge/creek icons, and all 6 named checkposts.
+## Warm Toy-Craft forest valley route preview map showing REAL winding roads
+## computed via TrailRouter Dijkstra pathfinding (never straight diagonal lines!).
 
 var terrain: ForestTerrain = null
 var from_id: String = "basecamp"
@@ -31,62 +30,49 @@ func _world_to_map(wx: float, wz: float) -> Vector2:
 	var pad: float = 28.0
 	var inner_w: float = maxf(size.x - pad * 2.0, 40.0)
 	var inner_h: float = maxf(size.y - pad * 2.0, 40.0)
-	var u: float = clampf((wx + 150.0) / 300.0, 0.0, 1.0)
-	var v: float = clampf((wz + 150.0) / 300.0, 0.0, 1.0)
-	return Vector2(pad + u * inner_w, pad + v * inner_h)
+	return Vector2(pad + clampf((wx + 150.0) / 300.0, 0.0, 1.0) * inner_w, pad + clampf((wz + 150.0) / 300.0, 0.0, 1.0) * inner_h)
 
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
-	draw_rect(rect, Color(0.082, 0.145, 0.106, 1.0))
-	draw_rect(rect.grow(-2.0), Color(0.788, 0.592, 0.298, 0.55), false, 2.0)
-
-	# Stylized subtle topo rings for forest valley relief
+	draw_rect(rect, Color(0.84, 0.87, 0.77, 1.0))
+	draw_rect(rect.grow(-1.5), UiTheme.PANEL_BORDER, false, 2.5)
 	var vc := size * 0.5
 	for i in range(4):
-		draw_arc(vc, 45.0 + float(i) * 44.0, 0.0, TAU, 48, Color(0.20, 0.34, 0.23, 0.32), 1.2)
+		draw_arc(vc, 46.0 + float(i) * 44.0, 0.0, TAU, 48, Color(0.68, 0.73, 0.60, 0.45), 1.2)
 	if terrain == null: return
 
-	# Trail network lines
 	for rt in terrain.path.routes:
 		var rpts: PackedVector3Array = rt["pts"]
 		var line := PackedVector2Array()
-		for i in range(0, rpts.size(), 6):
-			line.append(_world_to_map(rpts[i].x, rpts[i].z))
-		if line.size() >= 2:
-			draw_polyline(line, Color(0.36, 0.32, 0.24, 0.90), 4.0, true)
+		for i in range(0, rpts.size(), 6): line.append(_world_to_map(rpts[i].x, rpts[i].z))
+		if line.size() >= 2: draw_polyline(line, Color(0.68, 0.57, 0.42, 0.92), 4.5, true)
 
-	# Bridge & Creek landmark markers
 	for bp in [terrain.path.bridge_pos, terrain.path.bridge2_pos]:
 		var m := _world_to_map(bp.x, bp.z)
-		draw_rect(Rect2(m - Vector2(6, 4), Vector2(12, 8)), Color(0.72, 0.50, 0.26))
+		draw_rect(Rect2(m - Vector2(6, 4), Vector2(12, 8)), Color(0.50, 0.34, 0.19))
 	var cm := _world_to_map(terrain.path.creek_pos.x, terrain.path.creek_pos.z)
-	draw_circle(cm, 6.0, Color(0.28, 0.62, 0.72, 0.85))
+	draw_circle(cm, 6.0, Color(0.32, 0.62, 0.74, 0.92))
 
-	# Highlighted active selected contract path (glowing animated gold)
+	# Highlight real winding road path from TrailRouter
 	if from_id != "" and to_id != "":
 		var poly_w: PackedVector2Array = terrain.path.get_route_polyline(from_id, to_id)
 		var gline := PackedVector2Array()
 		for wp in poly_w: gline.append(_world_to_map(wp.x, wp.y))
 		if gline.size() >= 2:
-			var glow_a: float = 0.36 + 0.16 * sin(_pulse)
-			draw_polyline(gline, Color(0.98, 0.78, 0.24, glow_a), 11.0, true)
-			draw_polyline(gline, Color(1.0, 0.84, 0.34, 0.96), 4.0, true)
+			draw_polyline(gline, Color(0.95, 0.68, 0.18, 0.44 + 0.16 * sin(_pulse)), 10.5, true)
+			draw_polyline(gline, Color(0.14, 0.65, 0.58, 0.98), 4.0, true)
 
-	# All 6 named checkposts
 	var font: Font = ThemeDB.fallback_font
 	for cp in terrain.path.checkposts:
-		var cid: String = str(cp["id"])
-		var p: Vector3 = cp["pos"]
-		var mp: Vector2 = _world_to_map(p.x, p.z)
+		var cid: String = str(cp["id"]); var p: Vector3 = cp["pos"]; var mp: Vector2 = _world_to_map(p.x, p.z)
 		if cid == to_id:
-			var pr: float = 9.0 + sin(_pulse * 1.4) * 4.5
-			draw_arc(mp, pr, 0.0, TAU, 24, Color(0.98, 0.80, 0.28, 0.85), 2.5)
-			draw_circle(mp, 6.0, Color(0.28, 0.92, 0.48))
+			draw_arc(mp, 9.0 + sin(_pulse * 1.4) * 4.0, 0.0, TAU, 24, UiTheme.RISK_SAFE, 2.5)
+			draw_circle(mp, 6.0, UiTheme.RISK_SAFE)
 		elif cid == from_id:
-			draw_circle(mp, 6.5, Color(1.0, 0.82, 0.34))
-			draw_arc(mp, 8.5, 0.0, TAU, 20, Color(0.96, 0.92, 0.84), 2.0)
+			draw_circle(mp, 6.5, UiTheme.CTA_BG)
+			draw_arc(mp, 8.5, 0.0, TAU, 20, UiTheme.TEXT_CREAM, 2.0)
 		else:
-			draw_circle(mp, 4.2, Color(0.66, 0.77, 0.68))
+			draw_circle(mp, 4.2, Color(0.45, 0.52, 0.42))
 		if font != null:
 			draw_string(font, mp + Vector2(-34.0, -10.0), str(cp["label"]), HORIZONTAL_ALIGNMENT_CENTER, 68, 10, UiTheme.TEXT_CREAM)

@@ -162,8 +162,9 @@ func _fill_engine(spd: float, load_v: float) -> void:
 	if _eng_pb == null:
 		return
 	var avail: int = mini(_eng_pb.get_frames_available(), 512)
-	var rpm_hz: float = lerpf(42.0, 118.0, clampf(spd / 7.2, 0.0, 1.0)) + load_v * 14.0
-	var amp: float = lerpf(0.16, 0.30, maxf(clampf(spd / 7.2, 0.0, 1.0), load_v * 0.6))
+	var rpm_r: float = truck.rpm_ratio if truck != null else clampf(spd / 7.2, 0.0, 1.0)
+	var rpm_hz: float = lerpf(40.0, 128.0, clampf(rpm_r, 0.0, 1.0)) + load_v * 10.0
+	var amp: float = lerpf(0.15, 0.30, maxf(rpm_r, load_v * 0.5))
 	for _i in range(avail):
 		_eng_phase += TAU * rpm_hz / MIX_RATE
 		var s: float = (sin(_eng_phase) * 0.62 + sin(_eng_phase * 2.0) * 0.28 + sin(_eng_phase * 0.5) * 0.16) * amp

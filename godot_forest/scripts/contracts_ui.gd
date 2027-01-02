@@ -130,7 +130,7 @@ func _style_risk_tabs() -> void:
 	for i in range(_risk_btns.size()):
 		var b: Button = _risk_btns[i]; var acc: Color = b.get_meta("accent")
 		var active: bool = (i == _risk_idx)
-		UiTheme.style_cta_button(b, acc if active else UiTheme.CARD_BG, acc.lightened(0.12), UiTheme.CTA_TEXT if active else UiTheme.TEXT_CREAM)
+		UiTheme.style_cta_button(b, acc if active else UiTheme.CARD_BG, acc.lightened(0.08), UiTheme.TEXT_LIGHT if active else UiTheme.TEXT_CREAM)
 
 
 func _rebuild_list() -> void:

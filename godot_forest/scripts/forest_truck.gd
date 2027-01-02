@@ -1,19 +1,24 @@
 extends VehicleBody3D
 class_name ForestTruck
 
-## Drivable VehicleBody3D supporting Trail Pickup (4x4), Mud Buggy (4x4 high-clearance),
-## and Timber Truck (6x6), live paint/accessories, upgrades & stacked RigidBody3D cargo.
+## Drivable VehicleBody3D supporting RANGER (4x4), CRAWLER (4x4), and TITAN (6x6),
+## 4-gear progressive transmission (R/N/1/2/3/4), reliable R reset & stacked cargo.
 
 signal horn_triggered(world_pos: Vector3)
 signal lights_toggled(enabled: bool)
+signal truck_reset
+signal gear_shifted
 
 const WHEEL_REST: float = 0.16; const MAX_STEER_RAD: float = 0.48; const STEER_RATE: float = 2.5
-const MAX_REV_MPS: float = 3.33; const BASE_LINEAR_DAMP: float = 0.15; const BRAKE_FORCE: float = 72.0
+const BASE_LINEAR_DAMP: float = 0.15; const BRAKE_FORCE: float = 72.0
 
 var terrain: ForestTerrain = null; var save_store: SaveStore = null
 var truck_id: String = "trail_pickup"; var headlights_on: bool = true; var crane_locked: bool = false
 var weather_friction: float = 2.8; var max_speed_mps: float = 7.22; var engine_force_base: float = 4350.0
 var mud_resist: float = 1.0; var crates: Array[RigidBody3D] = []; var wheels: Array[VehicleWheel3D] = []
+var transmission := TruckTransmission.new()
+var current_gear_label: String = "N"
+var rpm_ratio: float = 0.14
 
 var _active_bogs: Dictionary = {}; var _mud_blend: float = 0.0; var _spec: Dictionary = {}
 var _visual_root: Node3D = null; var _col_nodes: Array[CollisionShape3D] = []
@@ -39,9 +44,7 @@ func apply_vehicle_spec(p_id: String, p_store: SaveStore = null, crate_count: in
 	engine_force_base = float(_spec["engine_force"]); mud_resist = float(_spec["mud_resist"])
 	if save_store != null and save_store.has_upgrade("mud_tires"): mud_resist *= 0.60
 	if save_store != null and save_store.is_acc_equipped("snorkel_exhaust"): mud_resist *= 0.80
-	_clear_vehicle_nodes()
-	_build_colliders_for_spec()
-	_mount_model_and_wheels()
+	_clear_vehicle_nodes(); _build_colliders_for_spec(); _mount_model_and_wheels()
 	var front_z: float = 2.84 if bool(_spec["is_6x6"]) else (1.68 if p_id == "mud_buggy" else 1.94)
 	_headlights = TruckCargo.build_headlights(self, front_z, 1.05 if bool(_spec["is_6x6"]) else 0.78)
 	_flood_light = TruckCargo.mount_accessories(self, _spec, save_store, _acc_nodes)
@@ -82,7 +85,7 @@ func _attach_crate(rb: RigidBody3D, _idx: int, local_off: Vector3) -> void:
 
 func set_spawn(xf: Transform3D) -> void:
 	_reset_xf = xf; global_transform = xf; linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO
-	_reset_crates()
+	_active_bogs.clear(); _mud_blend = 0.0; transmission.reset(); _sync_trans_fields(); _reset_crates()
 
 
 func get_grounded_wheel_count() -> int:
@@ -135,9 +138,12 @@ func reset_to_trail() -> void:
 		var b2: Vector2 = terrain.path.get_bridge2_local(cp.x, cp.z)
 		if absf(b1.y) < 4.8 and absf(b1.x) < 2.2: gy = ForestPath.BRIDGE_DECK_Y
 		elif absf(b2.y) < 4.8 and absf(b2.x) < 2.2: gy = ForestPath.BRIDGE2_DECK_Y
-		xf = Transform3D(Basis(Vector3.UP, atan2(t.x, t.z)), Vector3(cp.x, gy + 0.14, cp.z))
+		xf = Transform3D(Basis(Vector3.UP, atan2(t.x, t.z)), Vector3(cp.x, gy + 0.85, cp.z))
 	global_transform = xf; linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO
-	_steer_cur = 0.0; steering = 0.0; _reset_crates()
+	_active_bogs.clear(); _mud_blend = 0.0; linear_damp = BASE_LINEAR_DAMP
+	_steer_cur = 0.0; steering = 0.0; engine_force = 0.0; brake = 0.0
+	transmission.reset(); _sync_trans_fields(); _reset_crates()
+	truck_reset.emit()
 
 
 func _reset_crates() -> void:
@@ -191,10 +197,24 @@ func _mount_model_and_wheels() -> void:
 			(orig_w as Node3D).transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), Vector3.ZERO)
 
 
+func _input(event: InputEvent) -> void:
+	# R reset works regardless of UI focus
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and (ke.physical_keycode == KEY_R or ke.keycode == KEY_R):
+			reset_to_trail(); return
+	if event.is_action_pressed("reset_truck") and not event.is_echo():
+		reset_to_trail()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_lights"): toggle_lights()
 	elif event.is_action_pressed("horn"): trigger_horn()
-	elif event.is_action_pressed("reset_truck"): reset_to_trail()
+
+
+func _sync_trans_fields() -> void:
+	current_gear_label = transmission.current_gear_label
+	rpm_ratio = transmission.rpm_ratio
 
 
 func _physics_process(delta: float) -> void:
@@ -204,23 +224,18 @@ func _physics_process(delta: float) -> void:
 	var eff_fric: float = lerpf(weather_friction, lerpf(weather_friction, 1.25, mud_resist), _mud_blend)
 	for w in wheels: w.wheel_friction_slip = eff_fric
 	linear_damp = lerpf(BASE_LINEAR_DAMP, lerpf(BASE_LINEAR_DAMP, 2.8, mud_resist), _mud_blend)
-
 	if crane_locked:
-		engine_force = 0.0; brake = BRAKE_FORCE; return
+		engine_force = 0.0; brake = BRAKE_FORCE; transmission.reset(); _sync_trans_fields(); return
+
 	var steer_in: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 	_steer_cur = move_toward(_steer_cur, steer_in * MAX_STEER_RAD, STEER_RATE * delta); steering = _steer_cur
 	var thr: float = Input.get_action_strength("throttle"); var rev: float = Input.get_action_strength("reverse")
 	var hb: float = Input.get_action_strength("handbrake"); var fwd_v: float = get_forward_speed()
 	var hill_comp: float = clampf(global_transform.basis.z.y * mass * 9.8, 0.0, 2800.0) * (1.0 - _mud_blend)
 
-	if hb > 0.2: engine_force = 0.0; brake = BRAKE_FORCE
-	elif thr > 0.05:
-		if fwd_v < -0.5: engine_force = 0.0; brake = BRAKE_FORCE * 0.75
-		else:
-			var gov: float = clampf((max_speed_mps - fwd_v) / 0.85, 0.0, 1.0)
-			engine_force = (engine_force_base + hill_comp) * thr * (gov if _mud_blend < 0.1 else 0.56)
-			brake = 8.0 if (fwd_v > max_speed_mps + 0.35 and _mud_blend < 0.1) else 0.0
-	elif rev > 0.05:
-		if fwd_v > 0.5: engine_force = 0.0; brake = BRAKE_FORCE * 0.75
-		else: engine_force = -engine_force_base * 0.72 * rev * clampf((MAX_REV_MPS + fwd_v) / 0.85, 0.0, 1.0); brake = 0.0
-	else: engine_force = 0.0; brake = 10.5
+	if hb > 0.2:
+		engine_force = 0.0; brake = BRAKE_FORCE; rpm_ratio = lerpf(rpm_ratio, 0.14, delta * 5.0); return
+	var res: Dictionary = transmission.step(delta, thr, rev, fwd_v, max_speed_mps, _mud_blend > 0.15, func(): gear_shifted.emit())
+	_sync_trans_fields()
+	engine_force = (engine_force_base + (hill_comp if float(res["force_mul"]) > 0.0 else 0.0)) * float(res["force_mul"])
+	brake = float(res["brake"])

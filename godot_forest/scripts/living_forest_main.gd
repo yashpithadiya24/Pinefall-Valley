@@ -67,6 +67,8 @@ func _ready() -> void:
 	director.initialize({"terrain": terrain, "scenery": scenery, "truck": truck, "cam": cam, "audio": audio, "sun": sun_light, "env": world_env})
 
 	truck.horn_triggered.connect(_on_horn_triggered)
+	truck.truck_reset.connect(func(): if winch != null: winch.detach())
+	truck.gear_shifted.connect(func(): if audio != null: audio.play_sfx("shift_clunk", -8.0, 0.95))
 	_build_pollen_motes(); _build_ambient_birds()
 
 

@@ -18,6 +18,7 @@ var contracts: ContractManager = null
 var save_store: SaveStore = null
 var minimap: MinimapUi = null
 var hud_bar: HudBar = null
+var speedo: SpeedometerUi = null
 var is_muted: bool = false
 
 var _pill_label: Label = null
@@ -42,6 +43,7 @@ func _ready() -> void:
 	add_child(hud_bar)
 
 	_build_minimap_slot()
+	_build_speedometer_slot()
 	_build_bottom_pill()
 
 
@@ -49,28 +51,34 @@ func _build_minimap_slot() -> void:
 	minimap = MinimapUi.new()
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	minimap.offset_left = 14; minimap.offset_bottom = -14
-	minimap.offset_top = -190; minimap.offset_right = 190
+	minimap.offset_top = -230; minimap.offset_right = 202
 	add_child(minimap)
+
+
+func _build_speedometer_slot() -> void:
+	speedo = SpeedometerUi.new()
+	speedo.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	speedo.offset_right = -16; speedo.offset_bottom = -16
+	speedo.offset_left = -168; speedo.offset_top = -168
+	add_child(speedo)
 
 
 func bind_minimap(p_terrain: ForestTerrain, p_truck: ForestTruck, p_cam: TruckCamera, p_cm: ContractManager) -> void:
 	terrain = p_terrain; truck = p_truck; cam = p_cam; contracts = p_cm
 	minimap.terrain = p_terrain; minimap.truck = p_truck; minimap.cam = p_cam; minimap.contracts = p_cm
+	if speedo != null: speedo.truck = p_truck
 
 
 func _build_bottom_pill() -> void:
 	var margin := MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	margin.offset_top = -50; margin.offset_bottom = -14; margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.offset_top = -48; margin.offset_bottom = -14; margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(margin)
 	var center := CenterContainer.new(); center.mouse_filter = Control.MOUSE_FILTER_IGNORE; margin.add_child(center)
-	var panel := PanelContainer.new(); var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.10, 0.08, 0.78); sb.border_color = Color(0.32, 0.44, 0.34, 0.65)
-	sb.set_border_width_all(1); sb.set_corner_radius_all(18)
-	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 6; sb.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", sb); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; center.add_child(panel)
-	_pill_label = Label.new(); _pill_label.add_theme_font_size_override("font_size", 13)
-	_pill_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.88))
-	_pill_label.text = "0 km/h | E Winch | L Lights | C Cam | H Horn | R Reset"
+	var panel := PanelContainer.new(); panel.add_theme_stylebox_override("panel", UiTheme.panel_box(16, 16, 6))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; center.add_child(panel)
+	_pill_label = Label.new(); _pill_label.add_theme_font_size_override("font_size", 12)
+	_pill_label.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
+	_pill_label.text = "E Winch  |  L Lights  |  C Cam  |  H Horn  |  R Reset"
 	panel.add_child(_pill_label)
 
 
@@ -82,7 +90,7 @@ func _process(_delta: float) -> void:
 	var kmh: float = truck.get_speed_kmh()
 	var w_txt: String = "ON" if (winch != null and winch.is_attached()) else "OFF"
 	var l_txt: String = "ON" if truck.headlights_on else "OFF"
-	_pill_label.text = "%2d km/h  |  E Winch (%s)  |  L Lights (%s)  |  C Cam (%s)  |  H Horn  |  R Reset" % [int(round(kmh)), w_txt, l_txt, cam.get_mode_name()]
+	_pill_label.text = "E Winch (%s)  |  L Lights (%s)  |  C Cam (%s)  |  H Horn  |  R Reset" % [w_txt, l_txt, cam.get_mode_name()]
 	var is_ck: bool = (cam.mode == TruckCamera.Mode.COCKPIT)
 	_cockpit_ctrl.visible = is_ck
 	if is_ck:

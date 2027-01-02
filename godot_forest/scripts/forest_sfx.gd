@@ -32,6 +32,7 @@ func _ready() -> void:
 	_streams["crane_beep"] = _gen_beep(920.0, 0.24)
 	_streams["strap_click"] = _gen_ratchet()
 	_streams["ui_click"] = _gen_beep(660.0, 0.08)
+	_streams["shift_clunk"] = _gen_beep(165.0, 0.11)
 
 
 func _exit_tree() -> void:

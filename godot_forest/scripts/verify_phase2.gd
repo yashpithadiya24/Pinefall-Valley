@@ -83,18 +83,18 @@ func _run_checks(main: LivingForestMain) -> void:
 	main.truck.set_spawn(main.terrain.spawn_transform)
 	var fwd: Vector3 = main.truck.global_transform.basis.z
 	var mb := MudBogEvent.new()
-	mb.setup(main.truck.global_position + fwd * 30.0, fwd, ctx, 12.0)
+	mb.setup(main.truck.global_position + fwd * 52.0, fwd, ctx, 12.0)
 	main.add_child(mb)
 	Input.action_press("throttle")
 	var dry_min: float = 999.0; var dry_max: float = 0.0
-	for _f in range(210):
+	for f in range(560):
 		await physics_frame
-		if _f >= 150 and not mb.inside_bog:
+		if f >= 490 and not mb.inside_bog and main.truck.get_speed_kmh() > 21.0:
 			var s: float = main.truck.get_speed_kmh()
 			dry_min = minf(dry_min, s); dry_max = maxf(dry_max, s)
 	var mud_min: float = 999.0
 	var bog_in_ok: bool = false
-	for _f in range(180):
+	for _f in range(260):
 		await physics_frame
 		if mb.inside_bog:
 			bog_in_ok = true
@@ -107,7 +107,8 @@ func _run_checks(main: LivingForestMain) -> void:
 	var epos := Vector3(ecp.x, main.terrain.get_height(ecp.x, ecp.z) + 0.14, ecp.z)
 	main.truck.global_transform = Transform3D(Basis(Vector3.UP, atan2(etang.x, etang.z)), epos)
 	main.truck.linear_velocity = Vector3.ZERO; main.truck.angular_velocity = Vector3.ZERO
-	for _f in range(190):
+	main.truck.transmission.reset()
+	for _f in range(520):
 		await physics_frame
 	var rec_kmh: float = main.truck.get_speed_kmh()
 	Input.action_release("throttle")

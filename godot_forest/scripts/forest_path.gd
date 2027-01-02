@@ -37,6 +37,7 @@ var bridge2_pos: Vector3 = Vector3.ZERO; var bridge2_fwd: Vector3 = Vector3.FORW
 
 var _all_segs: Array[Dictionary] = []
 var _grid: Array = []
+var router: TrailRouter = TrailRouter.new()
 
 const OUTER_CTRL: Array[Vector2] = [
 	Vector2(0.0, 118.0),    # 0 BASECAMP (South, exits straight East)
@@ -84,6 +85,7 @@ func _init() -> void:
 	_build_spur(SPUR_EW_CTRL, 120, false)
 	_build_spur(SPUR_SN_CTRL, 120, true)
 	_build_spatial_grid()
+	router.build_from_path(self)
 
 
 func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
@@ -232,12 +234,4 @@ func get_checkpost(cp_id: String) -> Dictionary:
 
 
 func get_route_polyline(from_id: String, to_id: String) -> PackedVector2Array:
-	var a: Vector3 = get_checkpost(from_id)["pos"]; var b: Vector3 = get_checkpost(to_id)["pos"]
-	var r: Vector3 = get_checkpost("river_stn")["pos"]
-	var line := PackedVector2Array([Vector2(a.x, a.z)])
-	if (from_id == "basecamp" and to_id == "firewatch") or (from_id == "firewatch" and to_id == "basecamp") or from_id == "river_stn" or to_id == "river_stn":
-		line.append(Vector2(r.x, r.z))
-	else:
-		line.append(Vector2((a.x + b.x) * 0.52, (a.z + b.z) * 0.52))
-	line.append(Vector2(b.x, b.z))
-	return line
+	return router.get_route_polyline(from_id, to_id)

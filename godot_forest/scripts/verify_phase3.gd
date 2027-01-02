@@ -91,12 +91,35 @@ func _run_checks(main: LivingForestMain) -> void:
 	main.contracts_ui._select_risk(1); var p2: int = main.contracts_ui.get_selected_payout_total()
 	main.contracts_ui._select_risk(2); var p3: int = main.contracts_ui.get_selected_payout_total()
 	var map_ok: bool = (main.contracts_ui._map_view.to_id == main.contracts.available[2]["to_id"] and p2 > p1 and p3 > p2)
-	print("CHECK 4 [UI+Showroom]: names=%s locked_prev=%s zoom_ok=%s map_pay=%s (%d/%d/%d)" % [names_ok, lock_prev_ok, zoom_ok, map_ok, p1, p2, p3])
-	if not names_ok or not lock_prev_ok or not zoom_ok or not map_ok: failures += 1
+	var router_pts: int = main.terrain.path.get_route_polyline("basecamp", "summit").size()
+	var auto_rot_off: bool = (not main.garage.showroom.auto_rotate)
+	main.garage.showroom._orbit_yaw = 1.9
+	main.garage.showroom.reset_view(true)
+	var reset_cam_ok: bool = is_equal_approx(float(main.garage.showroom.get_camera_state()["yaw"]), GarageViewport.HERO_YAW)
+	print("CHECK 4 [UI+Showroom]: names=%s locked_prev=%s zoom_ok=%s map_pay=%s (%d/%d/%d) router_pts=%d auto_rot_off=%s cam_reset=%s" % [names_ok, lock_prev_ok, zoom_ok, map_ok, p1, p2, p3, router_pts, auto_rot_off, reset_cam_ok])
+	if not names_ok or not lock_prev_ok or not zoom_ok or not map_ok or router_pts < 6 or not auto_rot_off or not reset_cam_ok: failures += 1
 
-	# CHECK 5: Line limit guard (< 250 lines across all scripts & shaders)
+	# CHECK 5: Progressive 4-gear acceleration (>3.5 s to reach 20 km/h) + R reset upright
+	main.truck.apply_vehicle_spec("trail_pickup", null, 2)
+	main.truck.set_spawn(main.terrain.spawn_transform)
+	Input.action_press("throttle")
+	var t_to_20: float = -1.0
+	for f in range(620):
+		await physics_frame
+		if t_to_20 < 0.0 and main.truck.get_speed_kmh() >= 20.0:
+			t_to_20 = float(f) / 60.0
+	var top_gear: String = main.truck.current_gear_label
+	Input.action_release("throttle")
+	main.truck.global_position += Vector3(0.0, 4.0, 0.0)
+	main.truck.rotation_degrees = Vector3(180.0, 0.0, 0.0)
+	main.truck.reset_to_trail()
+	var r_ok: bool = (main.truck.global_transform.basis.y.y > 0.95 and main.truck.linear_velocity.length() < 0.05)
+	print("CHECK 5 [4Gear+Reset]: t_to_20=%.2fs gear=%s r_reset_ok=%s" % [t_to_20, top_gear, r_ok])
+	if t_to_20 < 3.5 or top_gear != "4" or not r_ok: failures += 1
+
+	# CHECK 6: Line limit guard (< 250 lines across all scripts & shaders)
 	var over: int = _check_lines()
-	print("CHECK 5 [LineLimits]: over_250=%d" % over)
+	print("CHECK 6 [LineLimits]: over_250=%d" % over)
 	if over > 0: failures += 1
 
 	if failures > 0:
