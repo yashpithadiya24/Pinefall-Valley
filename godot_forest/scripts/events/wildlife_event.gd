@@ -112,7 +112,8 @@ func _physics_process(delta: float) -> void:
 		if d_truck < 2.65 and _charge_cd <= 0.0:
 			_charge_cd = 1.6
 			var push_dir: Vector3 = (truck.global_position - _animal.global_position).normalized()
-			truck.apply_central_impulse(Vector3(push_dir.x, 0.25, push_dir.z).normalized() * 3400.0)
+			var bull_mul: float = 0.45 if (truck.save_store != null and truck.save_store.is_acc_equipped("heavy_bullbar")) else 1.0
+			truck.apply_central_impulse(Vector3(push_dir.x, 0.25, push_dir.z).normalized() * (3400.0 * bull_mul))
 			var cam: TruckCamera = ctx["cam"]
 			if cam != null:
 				cam.add_shake(0.45)

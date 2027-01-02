@@ -56,8 +56,9 @@ func _run_checks(main_node: Node3D) -> void:
 		var q: Dictionary = terrain.path.query(cent.x, cent.z)
 		if q["dist"] <= q["half_w"]:
 			var bl: Vector2 = terrain.path.get_bridge_local(cent.x, cent.z)
-			if absf(bl.y) < ForestPath.BRIDGE_SPAN_HALF and absf(bl.x) < 2.5:
-				continue # road surface here is the flat wooden bridge deck (normal.y = 1.0)
+			var bl2: Vector2 = terrain.path.get_bridge2_local(cent.x, cent.z)
+			if (absf(bl.y) < ForestPath.BRIDGE_SPAN_HALF and absf(bl.x) < 2.5) or (absf(bl2.y) < ForestPath.BRIDGE_SPAN_HALF and absf(bl2.x) < 2.5):
+				continue # road surface here is a flat wooden bridge deck (normal.y = 1.0)
 			# CW winding in Godot -> outward normal is (c - a).cross(b - a)
 			var n: Vector3 = (c - a).cross(b - a).normalized()
 			min_ny = minf(min_ny, n.y)

@@ -29,6 +29,9 @@ func _ready() -> void:
 	_streams["plank_snap"] = _gen_plank_snap()
 	_streams["winch_clink"] = _gen_clink()
 	_streams["winch_ratchet"] = _gen_ratchet()
+	_streams["crane_beep"] = _gen_beep(920.0, 0.24)
+	_streams["strap_click"] = _gen_ratchet()
+	_streams["ui_click"] = _gen_beep(660.0, 0.08)
 
 
 func _exit_tree() -> void:
@@ -182,4 +185,14 @@ func _gen_ratchet() -> AudioStreamWAV:
 				var dt: float = t - ct
 				click += (sin(TAU * 1420.0 * dt) * 0.5 + _rng.randf_range(-1.0, 1.0) * 0.35) * exp(-dt * 85.0)
 		out[i] = clampf(click * 0.65, -0.9, 0.9)
+	return _pack(out)
+
+
+func _gen_beep(freq: float, dur: float) -> AudioStreamWAV:
+	var n: int = int(RATE * dur)
+	var out := PackedFloat32Array(); out.resize(n)
+	for i in range(n):
+		var t: float = float(i) / float(RATE)
+		var env: float = clampf(t / 0.012, 0.0, 1.0) * clampf((dur - t) / 0.025, 0.0, 1.0)
+		out[i] = sin(TAU * freq * t) * env * 0.36
 	return _pack(out)

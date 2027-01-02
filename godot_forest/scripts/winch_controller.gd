@@ -151,16 +151,17 @@ func _physics_process(delta: float) -> void:
 	var e_reel: bool = holding_e and _hold_time > 0.35
 
 	var dir: Vector3 = vec / dist
+	var mult: float = 2.0 if (truck.save_store != null and truck.save_store.has_upgrade("heavy_winch")) else 1.0
 	if _attached_movable and _attached_node is RigidBody3D:
 		var rb := _attached_node as RigidBody3D
 		if Input.is_action_pressed("reverse") or e_reel or force_reel:
 			var pull_dir: Vector3 = -dir
 			rb.sleeping = false
-			rb.apply_central_force(Vector3(pull_dir.x, 0.14, pull_dir.z).normalized() * LOG_DRAG_FORCE)
+			rb.apply_central_force(Vector3(pull_dir.x, 0.14, pull_dir.z).normalized() * (LOG_DRAG_FORCE * mult))
 			_tick_ratchet()
 	else:
 		if Input.is_action_pressed("throttle") or e_reel or force_reel:
-			truck.apply_central_force(dir * ANCHOR_PULL_FORCE)
+			truck.apply_central_force(dir * (ANCHOR_PULL_FORCE * mult))
 			_tick_ratchet()
 
 
