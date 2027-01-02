@@ -1,21 +1,23 @@
 extends Control
 class_name GarageController
 
-## Racing-Game Live 3D Showroom Garage: spinning 3D preview SubViewport, Bottom Rail
-## (3 trucks lock/unlock/select), Left Rail (Upgrades), Right Rail (Accessories & 5 paints).
+## Redesigned Racing-Game Live 3D Showroom Garage: 1-word names (RANGER, CRAWLER, TITAN),
+## locked-truck inspection, 360° orbit + part zoom, 3-bar stats, icons & glossy paint swatches.
 
 var save_store: SaveStore = null
 var truck: ForestTruck = null
 var audio: ForestAudio = null
+var showroom: GarageViewport = null
 
 var _panel: PanelContainer = null
 var _coins_lbl: Label = null
-var _preview_pivot: Node3D = null
-var _preview_acc: Array[Node3D] = []
 var _left_box: VBoxContainer = null
 var _right_box: VBoxContainer = null
+var _stats_box: VBoxContainer = null
 var _bottom_box: HBoxContainer = null
+var _action_btn: Button = null
 var _preview_id: String = "trail_pickup"
+var _sel_part: String = ""
 
 
 func _ready() -> void:
@@ -30,6 +32,14 @@ func bind(p_store: SaveStore, p_truck: ForestTruck, p_audio: ForestAudio) -> voi
 	_rebuild_all()
 
 
+func preview_truck(tid: String) -> void:
+	if not TruckCatalog.TRUCKS.has(tid): return
+	_preview_id = tid; _sel_part = ""
+	if audio != null: audio.play_sfx("ui_click", -5.0, 1.02)
+	if showroom != null: showroom.reset_view()
+	_rebuild_all()
+
+
 func toggle_open() -> void:
 	if audio != null: audio.play_sfx("ui_click", -5.0, 1.0)
 	if _panel.visible:
@@ -37,125 +47,161 @@ func toggle_open() -> void:
 		tw.tween_callback(func(): _panel.visible = false)
 	else:
 		_preview_id = save_store.active_truck if save_store != null else "trail_pickup"
-		_rebuild_all()
+		_sel_part = ""; _rebuild_all()
 		_panel.visible = true; _panel.modulate.a = 0.0
 		create_tween().tween_property(_panel, "modulate:a", 1.0, 0.18)
-
-
-func _process(delta: float) -> void:
-	if _panel != null and _panel.visible and _preview_pivot != null:
-		_preview_pivot.rotation.y += delta * 0.55
 
 
 func _build_ui() -> void:
 	var c := CenterContainer.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(c)
-	_panel = PanelContainer.new(); _panel.custom_minimum_size = Vector2(920, 490)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.08, 0.96); sb.border_color = Color(0.42, 0.56, 0.42, 0.85)
-	sb.set_border_width_all(1); sb.set_corner_radius_all(14)
-	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 10; sb.content_margin_bottom = 12
-	_panel.add_theme_stylebox_override("panel", sb); _panel.visible = false; c.add_child(_panel)
+	_panel = PanelContainer.new(); _panel.custom_minimum_size = Vector2(1010, 560)
+	_panel.add_theme_stylebox_override("panel", UiTheme.panel_box(16, 16, 12))
+	_panel.visible = false; c.add_child(_panel)
 
-	var root_v := VBoxContainer.new(); root_v.add_theme_constant_override("separation", 8); _panel.add_child(root_v)
-	var hdr := HBoxContainer.new(); root_v.add_child(hdr)
-	var t := Label.new(); t.text = "SHOWROOM GARAGE"; t.add_theme_font_size_override("font_size", 18)
+	var rv := VBoxContainer.new(); rv.add_theme_constant_override("separation", 8); _panel.add_child(rv)
+	var hdr := HBoxContainer.new(); hdr.add_theme_constant_override("separation", 8); rv.add_child(hdr)
+	var t := Label.new(); t.text = "SHOWROOM GARAGE"
+	t.add_theme_font_size_override("font_size", 20); t.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hdr.add_child(t)
-	_coins_lbl = Label.new(); _coins_lbl.text = "120 c"; _coins_lbl.add_theme_font_size_override("font_size", 16); hdr.add_child(_coins_lbl)
-	var xb := Button.new(); xb.text = "X"; xb.pressed.connect(toggle_open); hdr.add_child(xb)
+	var crow := UiTheme.make_coin_row("120", 26, 20); _coins_lbl = crow.get_child(1) as Label; hdr.add_child(crow)
+	var rvb := Button.new(); rvb.custom_minimum_size = Vector2(36, 36); rvb.tooltip_text = "Reset View"
+	rvb.icon = UiIcons.get_icon("reset_view"); rvb.expand_icon = true; UiTheme.style_icon_button(rvb, false)
+	rvb.pressed.connect(func(): _sel_part = ""; showroom.reset_view(); _rebuild_all()); hdr.add_child(rvb)
+	var xb := Button.new(); xb.custom_minimum_size = Vector2(36, 36); xb.icon = UiIcons.get_icon("close")
+	xb.expand_icon = true; UiTheme.style_icon_button(xb, false); xb.pressed.connect(toggle_open); hdr.add_child(xb)
 
 	var mid := HBoxContainer.new(); mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_theme_constant_override("separation", 10); root_v.add_child(mid)
-	_left_box = VBoxContainer.new(); _left_box.custom_minimum_size = Vector2(215, 0)
-	_left_box.add_theme_constant_override("separation", 6); mid.add_child(_left_box)
-	mid.add_child(_build_showroom_viewport())
-	_right_box = VBoxContainer.new(); _right_box.custom_minimum_size = Vector2(215, 0)
-	_right_box.add_theme_constant_override("separation", 6); mid.add_child(_right_box)
+	mid.add_theme_constant_override("separation", 12); rv.add_child(mid)
+	_left_box = VBoxContainer.new(); _left_box.custom_minimum_size = Vector2(236, 0)
+	_left_box.add_theme_constant_override("separation", 7); mid.add_child(_left_box)
 
-	_bottom_box = HBoxContainer.new(); _bottom_box.add_theme_constant_override("separation", 10)
-	root_v.add_child(_bottom_box)
+	var center_col := VBoxContainer.new(); center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_col.add_theme_constant_override("separation", 6); mid.add_child(center_col)
+	showroom = GarageViewport.new(); center_col.add_child(showroom)
+	_stats_box = VBoxContainer.new(); _stats_box.add_theme_constant_override("separation", 3); center_col.add_child(_stats_box)
+	_action_btn = Button.new(); _action_btn.custom_minimum_size = Vector2(0, 40)
+	_action_btn.pressed.connect(_on_stage_cta); center_col.add_child(_action_btn)
 
-
-func _build_showroom_viewport() -> SubViewportContainer:
-	var svc := SubViewportContainer.new(); svc.stretch = true
-	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; svc.custom_minimum_size = Vector2(460, 310)
-	var vp := SubViewport.new(); vp.own_world_3d = true; vp.size = Vector2i(460, 310)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	svc.add_child(vp)
-
-	var env := Environment.new(); env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.08, 0.12, 0.11); env.ambient_light_color = Color(0.55, 0.65, 0.62)
-	env.ambient_light_energy = 0.9
-	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
-
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 35, 0); sun.light_energy = 1.45; vp.add_child(sun)
-	var ped := MeshInstance3D.new(); var cyl := CylinderMesh.new()
-	cyl.top_radius = 3.2; cyl.bottom_radius = 3.4; cyl.height = 0.25
-	ped.mesh = cyl; ped.position = Vector3(0.0, -0.14, 0.0)
-	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.14, 0.17, 0.16); pm.roughness = 0.55
-	ped.material_override = pm; vp.add_child(ped)
-
-	_preview_pivot = Node3D.new(); vp.add_child(_preview_pivot)
-	var cam := Camera3D.new(); cam.look_at_from_position(Vector3(4.6, 2.2, 5.2), Vector3(0.0, 0.85, 0.0), Vector3.UP)
-	vp.add_child(cam)
-	return svc
+	_right_box = VBoxContainer.new(); _right_box.custom_minimum_size = Vector2(236, 0)
+	_right_box.add_theme_constant_override("separation", 7); mid.add_child(_right_box)
+	_bottom_box = HBoxContainer.new(); _bottom_box.add_theme_constant_override("separation", 10); rv.add_child(_bottom_box)
 
 
-func _refresh_preview_model() -> void:
-	if _preview_pivot == null or save_store == null: return
-	for ch in _preview_pivot.get_children(): ch.queue_free()
-	_preview_acc.clear()
-	var spec: Dictionary = TruckCatalog.TRUCKS[_preview_id]
-	var sc: PackedScene = load(spec["glb"])
-	if sc == null: return
-	var vis: Node3D = sc.instantiate(); vis.scale = Vector3.ONE * float(spec["scale"])
-	_preview_pivot.add_child(vis)
-	if save_store.paint_idx != 0:
-		TruckCargo.apply_paint(vis, spec["paint_nodes"], save_store.get_paint_color())
-	TruckCargo.mount_accessories(_preview_pivot, spec, save_store, _preview_acc)
+func _build_part_card(id: String, title: String, desc: String, icon_nm: String, cost: int, owned: bool, eq: bool, is_acc: bool) -> PanelContainer:
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", UiTheme.card_box(_sel_part == id, false, 11))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); card.add_child(v)
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 7); v.add_child(top)
+	var ic := TextureRect.new(); ic.texture = UiIcons.get_icon(icon_nm); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.custom_minimum_size = Vector2(28, 28); top.add_child(ic)
+	var tv := VBoxContainer.new(); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(tv)
+	var nl := Label.new(); nl.text = title; nl.add_theme_font_size_override("font_size", 13)
+	nl.add_theme_color_override("font_color", UiTheme.TEXT_CREAM); tv.add_child(nl)
+	if desc != "":
+		var dl := Label.new(); dl.text = desc; dl.add_theme_font_size_override("font_size", 10)
+		dl.add_theme_color_override("font_color", UiTheme.TEXT_SAGE); tv.add_child(dl)
+
+	var bt := Button.new(); bt.custom_minimum_size = Vector2(0, 32)
+	if owned:
+		bt.text = ("ON" if eq else "OFF") if is_acc else "OWNED"
+		bt.disabled = not is_acc
+		UiTheme.style_cta_button(bt, UiTheme.RISK_SAFE if (eq or not is_acc) else UiTheme.CARD_HOVER, UiTheme.RISK_SAFE.lightened(0.1), UiTheme.TEXT_CREAM)
+	else:
+		bt.text = "  %d" % cost; bt.icon = UiIcons.get_icon("coin"); bt.expand_icon = true
+		bt.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		bt.add_theme_constant_override("icon_max_width", 20)
+		bt.disabled = save_store.coins < cost
+		UiTheme.style_cta_button(bt)
+	bt.pressed.connect(func():
+		_sel_part = id; showroom.zoom_to_part(id)
+		if is_acc: _toggle_or_buy_acc(id)
+		else: _buy_upgrade(id)
+	)
+	v.add_child(bt)
+	card.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_sel_part = id; showroom.zoom_to_part(id); _rebuild_all()
+	)
+	return card
 
 
 func _rebuild_all() -> void:
 	if save_store == null: return
-	_coins_lbl.text = "%d c" % save_store.coins
-	_refresh_preview_model()
-	for box in [_left_box, _right_box, _bottom_box]:
+	_coins_lbl.text = "%d" % save_store.coins
+	showroom.show_truck(_preview_id, save_store)
+	for box in [_left_box, _right_box, _stats_box, _bottom_box]:
 		for ch in box.get_children(): ch.queue_free()
 
-	var l_hdr := Label.new(); l_hdr.text = "UPGRADES"; _left_box.add_child(l_hdr)
+	var lh := Label.new(); lh.text = "UPGRADES"; lh.add_theme_color_override("font_color", UiTheme.PANEL_BORDER); _left_box.add_child(lh)
 	for uid in TruckCatalog.UPGRADES.keys():
 		var u: Dictionary = TruckCatalog.UPGRADES[uid]
-		var owned: bool = save_store.has_upgrade(uid)
-		var b := Button.new()
-		b.text = "%s\n%s" % [u["name"], "OWNED" if owned else ("%d c • %s" % [u["cost"], u["desc"]])]
-		b.disabled = owned or save_store.coins < int(u["cost"])
-		b.pressed.connect(_buy_upgrade.bind(uid))
-		_left_box.add_child(b)
+		_left_box.add_child(_build_part_card(uid, u["name"], u["desc"], u["icon"], int(u["cost"]), save_store.has_upgrade(uid), true, false))
 
-	var r_hdr := Label.new(); r_hdr.text = "ACCESSORIES"; _right_box.add_child(r_hdr)
+	var rh := Label.new(); rh.text = "ACCESSORIES"; rh.add_theme_color_override("font_color", UiTheme.PANEL_BORDER); _right_box.add_child(rh)
 	for aid in TruckCatalog.ACCESSORIES.keys():
 		var a: Dictionary = TruckCatalog.ACCESSORIES[aid]
-		var owned: bool = save_store.is_acc_owned(aid); var eq: bool = save_store.is_acc_equipped(aid)
-		var b := Button.new()
-		b.text = "%s (%s)" % [a["name"], ("ON" if eq else "OFF") if owned else "%d c" % a["cost"]]
-		b.disabled = (not owned and save_store.coins < int(a["cost"]))
-		b.pressed.connect(_toggle_or_buy_acc.bind(aid))
-		_right_box.add_child(b)
+		_right_box.add_child(_build_part_card(aid, a["name"], "", a["icon"], int(a["cost"]), save_store.is_acc_owned(aid), save_store.is_acc_equipped(aid), true))
 
-	var p_hdr := Label.new(); p_hdr.text = "PAINT"; _right_box.add_child(p_hdr)
-	var prow := HBoxContainer.new(); _right_box.add_child(prow)
+	var ph := Label.new(); ph.text = "PAINT"; ph.add_theme_color_override("font_color", UiTheme.PANEL_BORDER); _right_box.add_child(ph)
+	var prow := HBoxContainer.new(); prow.add_theme_constant_override("separation", 8); _right_box.add_child(prow)
 	for i in range(TruckCatalog.PAINTS.size()):
-		var sw := Button.new(); sw.text = TruckCatalog.PAINTS[i]["name"].substr(0, 1)
-		sw.modulate = TruckCatalog.PAINTS[i]["color"]; sw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sw.pressed.connect(_set_paint.bind(i)); prow.add_child(sw)
+		var sw := Button.new(); sw.custom_minimum_size = Vector2(36, 36); sw.tooltip_text = TruckCatalog.PAINTS[i]["name"]
+		var sb := StyleBoxFlat.new(); sb.bg_color = TruckCatalog.PAINTS[i]["color"]; sb.set_corner_radius_all(18)
+		sb.border_color = UiTheme.CARD_SEL_BORDER if save_store.paint_idx == i else Color(1, 1, 1, 0.25)
+		sb.set_border_width_all(3 if save_store.paint_idx == i else 1)
+		sw.add_theme_stylebox_override("normal", sb); sw.add_theme_stylebox_override("hover", sb); sw.add_theme_stylebox_override("pressed", sb)
+		sw.pressed.connect(func(): save_store.paint_idx = i; _apply_and_save()); prow.add_child(sw)
+
+	var sp: Dictionary = TruckCatalog.TRUCKS[_preview_id]; var stats: Dictionary = sp["stats"]
+	for sk in [["TRACTION", stats["traction"]], ["TORQUE", stats["torque"]], ["CARGO", stats["cargo"]]]:
+		var sr := HBoxContainer.new(); sr.add_theme_constant_override("separation", 8)
+		var sl := Label.new(); sl.text = sk[0]; sl.custom_minimum_size = Vector2(74, 0); sl.add_theme_font_size_override("font_size", 11)
+		sl.add_theme_color_override("font_color", UiTheme.TEXT_SAGE); sr.add_child(sl)
+		var bar := ProgressBar.new(); bar.max_value = 100.0; bar.value = float(sk[1]); bar.show_percentage = false
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.custom_minimum_size = Vector2(0, 8)
+		var fill := StyleBoxFlat.new(); fill.bg_color = UiTheme.CTA_BG; fill.set_corner_radius_all(4)
+		var bg := StyleBoxFlat.new(); bg.bg_color = Color(0.14, 0.20, 0.16); bg.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("fill", fill); bar.add_theme_stylebox_override("background", bg); sr.add_child(bar); _stats_box.add_child(sr)
+
+	var p_owned: bool = save_store.has_truck(_preview_id); var p_active: bool = (save_store.active_truck == _preview_id)
+	_action_btn.icon = null if p_owned else UiIcons.get_icon("coin")
+	_action_btn.expand_icon = true
+	_action_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_action_btn.add_theme_constant_override("icon_max_width", 24)
+	_action_btn.text = "ACTIVE" if p_active else ("EQUIP " + sp["name"] if p_owned else "  UNLOCK %s  •  %d" % [sp["name"], int(sp["cost"])])
+	_action_btn.disabled = p_active or (not p_owned and save_store.coins < int(sp["cost"]))
+	UiTheme.style_cta_button(_action_btn, UiTheme.RISK_SAFE if p_active else UiTheme.CTA_BG, UiTheme.CTA_HOVER, UiTheme.TEXT_CREAM if p_active else UiTheme.CTA_TEXT)
 
 	for tid in TruckCatalog.TRUCK_ORDER:
-		var sp: Dictionary = TruckCatalog.TRUCKS[tid]; var owned: bool = save_store.has_truck(tid)
-		var active: bool = (save_store.active_truck == tid)
-		var b := Button.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text = "%s\n%s" % [sp["name"], "ACTIVE" if active else ("SELECT" if owned else "UNLOCK %d c" % sp["cost"])]
-		b.disabled = (not owned and save_store.coins < int(sp["cost"]))
-		b.pressed.connect(_select_or_buy_truck.bind(tid)); _bottom_box.add_child(b)
+		var t_sp: Dictionary = TruckCatalog.TRUCKS[tid]; var owned: bool = save_store.has_truck(tid)
+		var card := PanelContainer.new(); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UiTheme.card_box(_preview_id == tid, false, 12))
+		var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", 8); card.add_child(h)
+		if not owned:
+			var lk := TextureRect.new(); lk.texture = UiIcons.get_icon("lock"); lk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			lk.custom_minimum_size = Vector2(20, 20); h.add_child(lk)
+		var nm := Label.new(); nm.text = t_sp["name"]; nm.add_theme_font_size_override("font_size", 16)
+		nm.add_theme_color_override("font_color", UiTheme.TEXT_CREAM); h.add_child(nm)
+		h.add_child(UiTheme.make_coin_row("%d" % int(t_sp["cost"]), 18, 13) if not owned else _badge("ACTIVE" if save_store.active_truck == tid else "OWNED"))
+		card.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				preview_truck(tid)
+		)
+		_bottom_box.add_child(card)
+
+
+func _badge(txt: String) -> Label:
+	var l := Label.new(); l.text = txt; l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_color_override("font_color", UiTheme.RISK_SAFE if txt == "ACTIVE" else UiTheme.TEXT_SAGE)
+	return l
+
+
+func _on_stage_cta() -> void:
+	if not save_store.has_truck(_preview_id):
+		var cost: int = int(TruckCatalog.TRUCKS[_preview_id]["cost"])
+		if save_store.coins < cost: return
+		save_store.coins -= cost; save_store.unlocked_trucks.append(_preview_id)
+	save_store.active_truck = _preview_id; _apply_and_save()
 
 
 func _apply_and_save() -> void:
@@ -179,15 +225,3 @@ func _toggle_or_buy_acc(aid: String) -> void:
 	else:
 		save_store.equipped_accessories[aid] = not save_store.is_acc_equipped(aid)
 	_apply_and_save()
-
-
-func _set_paint(idx: int) -> void:
-	save_store.paint_idx = idx; _apply_and_save()
-
-
-func _select_or_buy_truck(tid: String) -> void:
-	if not save_store.has_truck(tid):
-		var cost: int = int(TruckCatalog.TRUCKS[tid]["cost"])
-		if save_store.coins < cost: return
-		save_store.coins -= cost; save_store.unlocked_trucks.append(tid)
-	save_store.active_truck = tid; _preview_id = tid; _apply_and_save()

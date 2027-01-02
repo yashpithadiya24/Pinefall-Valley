@@ -15,7 +15,10 @@ var cam: TruckCamera = null
 var winch: Node = null
 var terrain: ForestTerrain = null
 var contracts: ContractManager = null
+var save_store: SaveStore = null
 var minimap: MinimapUi = null
+var hud_bar: HudBar = null
+var is_muted: bool = false
 
 var _pill_label: Label = null
 var _cockpit_ctrl: _DashControl = null
@@ -25,33 +28,21 @@ func _ready() -> void:
 	layer = 4
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cockpit_ctrl = _DashControl.new()
-	_cockpit_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cockpit_ctrl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cockpit_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cockpit_ctrl.visible = false
 	add_child(_cockpit_ctrl)
 
-	_build_top_right_bar()
+	hud_bar = HudBar.new()
+	hud_bar.open_contracts.connect(func(): open_contracts.emit())
+	hud_bar.open_garage.connect(func(): open_garage.emit())
+	hud_bar.toggle_mute.connect(func(): toggle_mute.emit())
+	hud_bar.toggle_pause.connect(func(): toggle_pause.emit())
+	hud_bar.back_to_camp.connect(func(): back_to_camp.emit())
+	add_child(hud_bar)
+
 	_build_minimap_slot()
 	_build_bottom_pill()
-
-
-func _build_top_right_bar() -> void:
-	var hb := HBoxContainer.new()
-	hb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	hb.offset_left = -360; hb.offset_right = -14; hb.offset_top = 12; hb.offset_bottom = 44
-	hb.add_theme_constant_override("separation", 6)
-	add_child(hb)
-	var items: Array[Array] = [
-		["Contracts", func(): open_contracts.emit()],
-		["Garage", func(): open_garage.emit()],
-		["Mute", func(): toggle_mute.emit()],
-		["Pause", func(): toggle_pause.emit()],
-		["Camp", func(): back_to_camp.emit()],
-	]
-	for it in items:
-		var b := Button.new(); b.text = it[0]
-		b.add_theme_font_size_override("font_size", 12)
-		b.pressed.connect(it[1]); hb.add_child(b)
 
 
 func _build_minimap_slot() -> void:
@@ -84,6 +75,9 @@ func _build_bottom_pill() -> void:
 
 
 func _process(_delta: float) -> void:
+	if hud_bar != null:
+		var coins_v: int = save_store.coins if save_store != null else 0
+		hud_bar.update_state(coins_v, is_muted, get_tree().paused)
 	if truck == null or cam == null: return
 	var kmh: float = truck.get_speed_kmh()
 	var w_txt: String = "ON" if (winch != null and winch.is_attached()) else "OFF"

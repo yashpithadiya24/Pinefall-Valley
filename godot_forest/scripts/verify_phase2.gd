@@ -79,6 +79,7 @@ func _run_checks(main: LivingForestMain) -> void:
 
 	# CHECK 5: Dry flat cruise holds steady 22-26 km/h, then 12 m MudBog OBB drops < 10 km/h & recovers
 	main.director._clear_events()
+	main.truck.apply_vehicle_spec("trail_pickup", null, 3) # test stock RANGER regardless of user save
 	main.truck.set_spawn(main.terrain.spawn_transform)
 	var fwd: Vector3 = main.truck.global_transform.basis.z
 	var mb := MudBogEvent.new()

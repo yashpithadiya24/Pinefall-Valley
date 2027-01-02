@@ -52,7 +52,7 @@ func _ready() -> void:
 	contracts = ContractManager.new(); contracts.name = "ContractManager"; add_child(contracts)
 	contracts.setup(terrain, checkposts, truck, save_store)
 
-	hud = CockpitHud.new(); hud.name = "CockpitHud"; hud.winch = winch; add_child(hud)
+	hud = CockpitHud.new(); hud.name = "CockpitHud"; hud.winch = winch; hud.save_store = save_store; add_child(hud)
 	hud.bind_minimap(terrain, truck, cam, contracts)
 	contracts_ui = ContractsUi.new(); hud.add_child(contracts_ui); contracts_ui.bind(contracts, audio)
 	garage = GarageController.new(); hud.add_child(garage); garage.bind(save_store, truck, audio)
@@ -73,10 +73,13 @@ func _ready() -> void:
 func _on_toggle_mute() -> void:
 	_muted = not _muted
 	AudioServer.set_bus_mute(0, _muted)
+	if hud != null: hud.is_muted = _muted
+	if audio != null: audio.play_sfx("ui_click", -5.0, 0.95 if _muted else 1.08)
 
 
 func _on_toggle_pause() -> void:
 	get_tree().paused = not get_tree().paused
+	if audio != null: audio.play_sfx("ui_click", -5.0, 1.0)
 
 
 func _on_back_to_camp() -> void:

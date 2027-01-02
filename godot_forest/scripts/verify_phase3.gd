@@ -73,9 +73,30 @@ func _run_checks(main: LivingForestMain) -> void:
 	print("CHECK 3 [Contract+Save]: started=%s gps_pts=%d total=+%dc bonus=+%dc rt_ok=%s" % [started, gps_pts, int(payout.get("total", 0)), int(payout.get("bonus", 0)), rt_ok])
 	if not started or gps_pts < 2 or not pay_ok or not rt_ok: failures += 1
 
-	# CHECK 4: Line limit guard (< 250 lines across all scripts & shaders)
+	# CHECK 4: Redesigned UI checks (1-word names, locked preview, part zoom targets, contract map & 1x/2x/3x payouts)
+	var names_ok: bool = (
+		TruckCatalog.TRUCKS["trail_pickup"]["name"] == "RANGER" and
+		TruckCatalog.TRUCKS["mud_buggy"]["name"] == "CRAWLER" and
+		TruckCatalog.TRUCKS["timber_truck"]["name"] == "TITAN"
+	)
+	main.garage.save_store = st
+	main.garage.preview_truck("timber_truck")
+	var lock_prev_ok: bool = (main.garage.showroom.active_truck_id == "timber_truck" and not st.has_truck("timber_truck"))
+	var zoom_ok: bool = true
+	for part_id in ["mud_tires", "heavy_winch", "cargo_straps", "roof_lightbar", "snorkel_exhaust", "heavy_bullbar"]:
+		if not main.garage.showroom.zoom_to_part(part_id): zoom_ok = false
+	main.contracts.refresh_contracts()
+	main.contracts_ui.select_contract(2)
+	main.contracts_ui._select_risk(0); var p1: int = main.contracts_ui.get_selected_payout_total()
+	main.contracts_ui._select_risk(1); var p2: int = main.contracts_ui.get_selected_payout_total()
+	main.contracts_ui._select_risk(2); var p3: int = main.contracts_ui.get_selected_payout_total()
+	var map_ok: bool = (main.contracts_ui._map_view.to_id == main.contracts.available[2]["to_id"] and p2 > p1 and p3 > p2)
+	print("CHECK 4 [UI+Showroom]: names=%s locked_prev=%s zoom_ok=%s map_pay=%s (%d/%d/%d)" % [names_ok, lock_prev_ok, zoom_ok, map_ok, p1, p2, p3])
+	if not names_ok or not lock_prev_ok or not zoom_ok or not map_ok: failures += 1
+
+	# CHECK 5: Line limit guard (< 250 lines across all scripts & shaders)
 	var over: int = _check_lines()
-	print("CHECK 4 [LineLimits]: over_250=%d" % over)
+	print("CHECK 5 [LineLimits]: over_250=%d" % over)
 	if over > 0: failures += 1
 
 	if failures > 0:
