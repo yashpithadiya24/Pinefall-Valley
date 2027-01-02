@@ -14,14 +14,15 @@ const MAX_STEER_RAD: float = 0.48
 const STEER_RATE: float = 2.5
 const MAX_SPEED_MPS: float = 7.22  # 26.0 km/h strict forward cap
 const MAX_REV_MPS: float = 3.33    # 12.0 km/h reverse cap
-const ENGINE_FORCE: float = 4100.0
+const BASE_LINEAR_DAMP: float = 0.15
+const ENGINE_FORCE: float = 4350.0
 const BRAKE_FORCE: float = 72.0
 
 var terrain: ForestTerrain = null
 var headlights_on: bool = true
 var weather_friction: float = 2.8
-var mud_friction_cap: float = 9.9
-var mud_extra_damp: float = 0.0
+var _active_bogs: Dictionary = {}
+var _mud_blend: float = 0.0
 var crates: Array[RigidBody3D] = []
 var wheels: Array[VehicleWheel3D] = []
 var _cab_nodes: Array[Node3D] = []
@@ -38,7 +39,7 @@ func _ready() -> void:
 	collision_mask = 3
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.28, 0.02)
-	linear_damp = 0.08
+	linear_damp = BASE_LINEAR_DAMP
 	angular_damp = 0.55
 	can_sleep = false
 	_reset_xf = global_transform
@@ -116,22 +117,16 @@ func reset_to_trail() -> void:
 
 
 func _build_colliders() -> void:
-	# Chassis core + hollow bed walls so 3 RigidBody3D crates sit snugly in the truck bed
+	# Chassis slab + hood + cab + hollow bed walls keeping 3 RigidBody3D crates snug
 	var boxes: Array[Array] = [
-		[Vector3(1.50, 0.24, 3.68), Vector3(0.0, 0.50, 0.0)],      # chassis slab
-		[Vector3(1.48, 0.58, 1.38), Vector3(0.0, 0.88, 1.14)],     # hood / front bay
-		[Vector3(1.42, 0.58, 1.02), Vector3(0.0, 1.28, 0.16)],     # cab
-		[Vector3(1.26, 0.08, 1.44), Vector3(0.0, 0.62, -1.10)],    # bed floor
-		[Vector3(0.10, 0.42, 1.46), Vector3(0.68, 0.85, -1.10)],   # bed left wall
-		[Vector3(0.10, 0.42, 1.46), Vector3(-0.68, 0.85, -1.10)],  # bed right wall
-		[Vector3(1.36, 0.42, 0.10), Vector3(0.0, 0.85, -0.36)],    # bed front wall
-		[Vector3(1.36, 0.36, 0.10), Vector3(0.0, 0.82, -1.84)],    # rear tailgate
+		[Vector3(1.50, 0.24, 3.68), Vector3(0.0, 0.50, 0.0)], [Vector3(1.48, 0.58, 1.38), Vector3(0.0, 0.88, 1.14)],
+		[Vector3(1.42, 0.58, 1.02), Vector3(0.0, 1.28, 0.16)], [Vector3(1.26, 0.08, 1.44), Vector3(0.0, 0.62, -1.10)],
+		[Vector3(0.10, 0.42, 1.46), Vector3(0.68, 0.85, -1.10)], [Vector3(0.10, 0.42, 1.46), Vector3(-0.68, 0.85, -1.10)],
+		[Vector3(1.36, 0.42, 0.10), Vector3(0.0, 0.85, -0.36)], [Vector3(1.36, 0.36, 0.10), Vector3(0.0, 0.82, -1.84)],
 	]
 	for b in boxes:
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new(); bs.size = b[0]
-		cs.shape = bs; cs.position = b[1]
-		add_child(cs)
+		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = b[0]
+		cs.shape = bs; cs.position = b[1]; add_child(cs)
 
 
 func _mount_pickup_and_wheels() -> void:
@@ -164,19 +159,12 @@ func _mount_pickup_and_wheels() -> void:
 	]
 	for sp in specs:
 		var vw := VehicleWheel3D.new()
-		vw.name = "vw_" + sp["name"]
-		vw.position = sp["pos"]
-		vw.use_as_steering = sp["steer"]
-		vw.use_as_traction = true
-		vw.wheel_radius = WHEEL_RADIUS
-		vw.wheel_rest_length = WHEEL_REST
-		vw.wheel_friction_slip = 2.8
-		vw.suspension_travel = 0.28
-		vw.suspension_stiffness = 34.0
-		vw.damping_compression = 4.2
-		vw.damping_relaxation = 5.0
-		add_child(vw)
-		wheels.append(vw)
+		vw.name = "vw_" + sp["name"]; vw.position = sp["pos"]
+		vw.use_as_steering = sp["steer"]; vw.use_as_traction = true
+		vw.wheel_radius = WHEEL_RADIUS; vw.wheel_rest_length = WHEEL_REST; vw.wheel_friction_slip = 2.8
+		vw.suspension_travel = 0.28; vw.suspension_stiffness = 34.0
+		vw.damping_compression = 4.2; vw.damping_relaxation = 5.0
+		add_child(vw); wheels.append(vw)
 		var orig_w: Node = visual.find_child(sp["name"], true, false)
 		if orig_w is Node3D:
 			orig_w.get_parent().remove_child(orig_w)
@@ -204,42 +192,51 @@ func _unhandled_input(event: InputEvent) -> void:
 		reset_to_trail()
 
 
+func set_in_mud(bog_id: int, inside: bool) -> void:
+	if inside: _active_bogs[bog_id] = true
+	else: _active_bogs.erase(bog_id)
+
+
+func is_in_mud() -> bool:
+	return not _active_bogs.is_empty()
+
+
 func _physics_process(delta: float) -> void:
 	_horn_cooldown = maxf(0.0, _horn_cooldown - delta)
-	var eff_fric: float = minf(weather_friction, mud_friction_cap)
+	var mud_target: float = 1.0 if not _active_bogs.is_empty() else 0.0
+	_mud_blend = move_toward(_mud_blend, mud_target, delta / (0.12 if mud_target > 0.5 else 0.35))
+	var eff_fric: float = lerpf(weather_friction, 1.25, _mud_blend)
 	for w in wheels:
 		w.wheel_friction_slip = eff_fric
-	linear_damp = 0.08 + mud_extra_damp
+	linear_damp = lerpf(BASE_LINEAR_DAMP, 2.8, _mud_blend)
+
 	var steer_in: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
-	var steer_target: float = steer_in * MAX_STEER_RAD
-	_steer_cur = move_toward(_steer_cur, steer_target, STEER_RATE * delta)
+	_steer_cur = move_toward(_steer_cur, steer_in * MAX_STEER_RAD, STEER_RATE * delta)
 	steering = _steer_cur
 
 	var thr: float = Input.get_action_strength("throttle")
 	var rev: float = Input.get_action_strength("reverse")
 	var hb: float = Input.get_action_strength("handbrake")
 	var fwd_v: float = get_forward_speed()
+	var hill_comp: float = clampf(global_transform.basis.z.y * mass * 9.8, 0.0, 2100.0) * (1.0 - _mud_blend)
 
 	if hb > 0.2:
 		engine_force = 0.0; brake = BRAKE_FORCE
 	elif thr > 0.05:
 		if fwd_v < -0.5:
 			engine_force = 0.0; brake = BRAKE_FORCE * 0.75
-		elif fwd_v > MAX_SPEED_MPS:
-			engine_force = 0.0; brake = 22.0 * clampf((fwd_v - MAX_SPEED_MPS) * 2.0, 0.25, 1.0)
 		else:
-			var taper: float = clampf((MAX_SPEED_MPS - fwd_v) / 1.4, 0.0, 1.0)
-			engine_force = ENGINE_FORCE * thr * taper
-			brake = 0.0
+			# Zero braking spikes on normal cruise; smooth proportional governor + uphill torque
+			var err: float = MAX_SPEED_MPS - fwd_v
+			var gov: float = clampf(err / 0.85, 0.0, 1.0)
+			engine_force = (ENGINE_FORCE + hill_comp) * thr * (gov if _mud_blend < 0.1 else 0.88)
+			brake = 8.0 if (fwd_v > MAX_SPEED_MPS + 0.35 and _mud_blend < 0.1) else 0.0
 	elif rev > 0.05:
 		if fwd_v > 0.5:
 			engine_force = 0.0; brake = BRAKE_FORCE * 0.75
-		elif fwd_v < -MAX_REV_MPS:
-			engine_force = 0.0; brake = 18.0
 		else:
-			var rtaper: float = clampf((MAX_REV_MPS + fwd_v) / 1.2, 0.0, 1.0)
-			engine_force = -ENGINE_FORCE * 0.72 * rev * rtaper
+			var rgov: float = clampf((MAX_REV_MPS + fwd_v) / 0.85, 0.0, 1.0)
+			engine_force = -ENGINE_FORCE * 0.72 * rev * (rgov if _mud_blend < 0.1 else 0.55)
 			brake = 0.0
 	else:
-		engine_force = 0.0
-		brake = 10.5
+		engine_force = 0.0; brake = 10.5

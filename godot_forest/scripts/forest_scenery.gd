@@ -9,6 +9,7 @@ var counts: Dictionary = {"pines": 0, "ferns": 0, "bushes": 0, "stones": 0, "bou
 var min_trunk_dist: float = 999.0
 var trunk_positions: PackedVector3Array = PackedVector3Array()
 var fern_material: ShaderMaterial = null
+var tree_wind_materials: Array[ShaderMaterial] = []
 
 var _terrain: ForestTerrain = null
 var _rng := RandomNumberGenerator.new()
@@ -97,8 +98,8 @@ func _populate_pines() -> void:
 		_add_pine(x, z, q["dist"], xfs_a, cols_a, xfs_b, cols_b, trunk_body, trunk_shape)
 
 	add_child(trunk_body)
-	ForestMeshUtils.spawn_multimesh_parts(self, "PineA", ForestMeshUtils.extract_glb_parts("res://assets/models/pine_tree_a.glb"), xfs_a, cols_a, null, true, true)
-	ForestMeshUtils.spawn_multimesh_parts(self, "PineB", ForestMeshUtils.extract_glb_parts("res://assets/models/pine_tree_b.glb"), xfs_b, cols_b, null, true, true)
+	tree_wind_materials.append_array(ForestMeshUtils.spawn_multimesh_parts(self, "PineA", ForestMeshUtils.extract_glb_parts("res://assets/models/pine_tree_a.glb"), xfs_a, cols_a, null, true, true))
+	tree_wind_materials.append_array(ForestMeshUtils.spawn_multimesh_parts(self, "PineB", ForestMeshUtils.extract_glb_parts("res://assets/models/pine_tree_b.glb"), xfs_b, cols_b, null, true, true))
 	counts["pines"] = xfs_a.size() + xfs_b.size()
 
 
@@ -218,14 +219,7 @@ func _populate_stones_and_boulders() -> void:
 
 
 func _populate_mud_and_wildlife() -> void:
-	for idx in [64, 155, 212, 340, 412]:
-		var p: Vector3 = _terrain.path.pts[idx]
-		var tang: Vector3 = _terrain.path.tangents[idx]
-		var mud: Node3D = (load("res://assets/models/mud_rut_patch.glb") as PackedScene).instantiate()
-		mud.position = Vector3(p.x, _terrain.get_height(p.x, p.z) - 0.04, p.z)
-		mud.rotation.y = atan2(tang.x, tang.z)
-		mud.scale = Vector3(0.76, 0.55, 1.0)
-		add_child(mud)
+	# Dynamic deep mud bogs are owned exclusively by MudBogEvent (no decoy non-physics patches)
 	_place_prop("res://assets/models/valley_stag.glb", _terrain.path.pts[110] + Vector3(8.5, 0.0, -4.0), 1.3, 1.15)
 	_place_prop("res://assets/models/grizzly_bear.glb", _terrain.path.pts[255] + Vector3(-11.0, 0.0, 6.0), -0.9, 1.12)
 

@@ -22,20 +22,26 @@ static func make_mossy_granite_mat() -> StandardMaterial3D:
 	return mat
 
 
-static func make_pine_foliage_mat(src: Material) -> ShaderMaterial:
+static func make_pine_wind_mat(src: Material, is_trunk: bool) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
-	sm.shader = load("res://shaders/foliage_wind.gdshader")
-	var col := Color(0.14, 0.24, 0.16)
-	if src is StandardMaterial3D:
-		col = (src as StandardMaterial3D).albedo_color.darkened(0.32)
-		col.r *= 0.88
-		col.g = minf(col.g * 0.95, 0.34)
-		col.b = minf(col.b * 1.15, 0.28)
-	sm.set_shader_parameter("base_tint", col)
-	sm.set_shader_parameter("wind_strength", 0.06)
-	sm.set_shader_parameter("wind_speed", 0.95)
-	sm.set_shader_parameter("backlight_amount", 0.26)
-	sm.set_shader_parameter("height_factor", 5.5)
+	sm.shader = load("res://shaders/tree_wind.gdshader")
+	if is_trunk:
+		sm.set_shader_parameter("base_tint", Color(0.24, 0.17, 0.12))
+		sm.set_shader_parameter("roughness_val", 0.94)
+		sm.set_shader_parameter("backlight_amount", 0.0)
+		sm.set_shader_parameter("is_trunk", 1.0)
+	else:
+		var col := Color(0.14, 0.24, 0.16)
+		if src is StandardMaterial3D:
+			col = (src as StandardMaterial3D).albedo_color.darkened(0.32)
+			col.r *= 0.88
+			col.g = minf(col.g * 0.95, 0.34)
+			col.b = minf(col.b * 1.15, 0.28)
+		sm.set_shader_parameter("base_tint", col)
+		sm.set_shader_parameter("roughness_val", 0.86)
+		sm.set_shader_parameter("backlight_amount", 0.26)
+		sm.set_shader_parameter("is_trunk", 0.0)
+	sm.set_shader_parameter("wind_strength", 0.35)
 	return sm
 
 
@@ -60,9 +66,10 @@ static func _collect_meshes(node: Node, parent_xf: Transform3D, out: Array[Dicti
 		_collect_meshes(ch, xf, out)
 
 
-static func spawn_multimesh_parts(parent: Node3D, label: String, parts: Array[Dictionary], xfs: Array[Transform3D], colors: Array[Color], mat_override: Material = null, is_foliage: bool = false, cast_sh: bool = true) -> void:
+static func spawn_multimesh_parts(parent: Node3D, label: String, parts: Array[Dictionary], xfs: Array[Transform3D], colors: Array[Color], mat_override: Material = null, is_foliage: bool = false, cast_sh: bool = true) -> Array[ShaderMaterial]:
+	var tree_mats: Array[ShaderMaterial] = []
 	if xfs.is_empty() or parts.is_empty():
-		return
+		return tree_mats
 	for p in parts:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -79,13 +86,12 @@ static func spawn_multimesh_parts(parent: Node3D, label: String, parts: Array[Di
 		mmi.multimesh = mm
 		if mat_override != null:
 			mmi.material_override = mat_override
-		elif is_foliage and p["name"] != "trunk":
-			mmi.material_override = make_pine_foliage_mat(p["mat"])
+		elif is_foliage:
+			var tmat: ShaderMaterial = make_pine_wind_mat(p["mat"], p["name"] == "trunk")
+			mmi.material_override = tmat
+			tree_mats.append(tmat)
 		else:
-			var m_dup: Material = p["mat"].duplicate() if p["mat"] != null else null
-			if m_dup is StandardMaterial3D and p["name"] == "trunk":
-				(m_dup as StandardMaterial3D).albedo_color = Color(0.24, 0.17, 0.12)
-				(m_dup as StandardMaterial3D).roughness = 0.94
-			mmi.material_override = m_dup
+			mmi.material_override = p["mat"].duplicate() if p["mat"] != null else null
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mmi)
+	return tree_mats

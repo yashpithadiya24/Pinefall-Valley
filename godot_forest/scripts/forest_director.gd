@@ -41,8 +41,8 @@ func _clear_events() -> void:
 
 func _pick_slot(rng: RandomNumberGenerator, path: ForestPath, used_indices: Array[int]) -> int:
 	for _try in range(40):
-		var idx: int = rng.randi_range(56, ForestPath.SAMPLES - 36)
-		if absi(idx - path.pineridge_idx) < 28 or absi(idx - path.bridge_idx) < 20:
+		var idx: int = rng.randi_range(64, ForestPath.SAMPLES - 36)
+		if absi(idx - path.pineridge_idx) < 28 or absi(idx - path.bridge_idx) < 26:
 			continue
 		var ok: bool = true
 		for ui in used_indices:
@@ -85,7 +85,7 @@ func _roll_schedule() -> void:
 		match ev_type:
 			"falling_tree":
 				var ft := FallingTreeEvent.new()
-				ft.setup(pos, fwd, side, rng.randf_range(26.0, 32.0), _ctx)
+				ft.setup(pos, fwd, side, rng.randf_range(13.0, 17.0), _ctx)
 				add_child(ft); falling_tree_events.append(ft)
 			"weather":
 				weather_event = WeatherEvent.new()
@@ -93,12 +93,12 @@ func _roll_schedule() -> void:
 				add_child(weather_event)
 			"mud_bog":
 				var mb := MudBogEvent.new()
-				mb.setup(pos, fwd, _ctx)
+				mb.setup(pos, fwd, _ctx, rng.randf_range(10.0, 14.0))
 				add_child(mb); mud_events.append(mb)
 				if rng.randf() < 0.55:
 					var idx2: int = _pick_slot(rng, path, used)
 					var mb2 := MudBogEvent.new()
-					mb2.setup(path.pts[idx2], path.tangents[idx2], _ctx)
+					mb2.setup(path.pts[idx2], path.tangents[idx2], _ctx, rng.randf_range(10.0, 14.0))
 					add_child(mb2); mud_events.append(mb2)
 			"stag", "bear":
 				var wl := WildlifeEvent.new()

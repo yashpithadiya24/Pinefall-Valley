@@ -101,9 +101,13 @@ func apply_intensity(v: float) -> void:
 		for k in _base_water_y.keys():
 			if terrain.water_nodes.has(k):
 				(terrain.water_nodes[k] as Node3D).position.y = float(_base_water_y[k]) + 0.32 * intensity
-	if scenery != null and scenery.fern_material != null:
-		scenery.fern_material.set_shader_parameter("wind_strength", lerpf(0.075, 0.075 * 2.5, intensity))
-		scenery.fern_material.set_shader_parameter("wind_speed", lerpf(1.8, 3.2, intensity))
+	if scenery != null:
+		if scenery.fern_material != null:
+			scenery.fern_material.set_shader_parameter("wind_strength", lerpf(0.075, 0.075 * 2.5, intensity))
+			scenery.fern_material.set_shader_parameter("wind_speed", lerpf(1.8, 3.2, intensity))
+		var tw: float = lerpf(0.35, 1.15, intensity)
+		for tm in scenery.tree_wind_materials:
+			tm.set_shader_parameter("wind_strength", tw)
 	if audio != null:
 		audio.rain_intensity = intensity
 	if _rain != null:
